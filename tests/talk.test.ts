@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { frontsDone, daysLeft } from '../src/career'
-import { FRONTS, MEDAL_RULE } from '../src/data-career'
+import { ELITES, FRONTS, MEDAL_RULE } from '../src/data-career'
 import { TALK, TALKERS } from '../src/data-talk'
 import type { PlayRun } from '../src/rules'
 import { defaultSave, type Save } from '../src/save'
@@ -29,11 +29,20 @@ describe('대사 목록', () => {
   it('모든 줄이 언젠가는 나온다', () => {
     const worlds = [0, 1, 2, 3, 4, 5].flatMap((n) => [0, 4].map((extra) => {
       const held = [0, 1, 2, 3, 4].map((i) => (i < n ? 10 : i === n ? extra : 0))
-      const s: Partial<Save> = { held, bestWave: 10, runs: 50, unlocked: ['rifle', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal', 'miner', 'mortar'], elites: ['commando'], medals: { gate: 1, first: 1, intact: 1, comeback: 1, counter: 1, armor: 1 } }
+      const s: Partial<Save> = { held, bestWave: 10, runs: 50, unlocked: ['rifle', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal', 'miner', 'mortar'], elites: ELITES.map((e) => e.id), medals: { gate: 1, first: 1, intact: 1, comeback: 1, counter: 1, armor: 1 } }
       return [ctx(s, [run('win')]), ctx(s, [run('lose'), run('lose'), run('lose')])]
     })).flat()
     // 전투가 아직 없는 전선의 이야기는 그 전선이 열리면 나온다
     for (const l of TALK.filter((x) => FRONTS[x.when?.front ?? 0]!.ready)) expect(worlds.some((w) => fits(l, w)), l.id).toBe(true)
+  })
+})
+
+describe('정예를 알아보는 말(T-146)', () => {
+  it('정예마다 두 사람이 두 가지씩 알아보고, 증명하지 않은 정예의 말은 하지 않는다', () => {
+    for (const who of ['park', 'lee'] as const) for (const e of ELITES) expect(of(who).filter((l) => l.when?.elite === e.id).length, `${who} ${e.id}`).toBe(2)
+    const c = ctx({ elites: ['commando'] })
+    const now = TALK.filter((l) => typeof l.when?.elite === 'string' && fits(l, c))
+    expect(new Set(now.map((l) => l.when?.elite))).toEqual(new Set(['commando']))
   })
 })
 

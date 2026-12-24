@@ -1,7 +1,7 @@
 // 생활관 대사(T-142). 고르는 계산은 talk.ts. id는 저장(Save.heard)에 남으므로 바꾸지 않는다
 // 전투 이야기는 data.ts의 SOLDIER_INTRO·BRANCHES·ENEMY_GUIDE에 있는 규칙만 말한다. 수치는 바뀔 수 있어 적지 않는다
 import type { CardKey } from './data'
-import type { MedalId } from './data-career'
+import type { EliteId, MedalId } from './data-career'
 
 export type Talker = 'park' | 'lee'
 export const TALKERS: Record<Talker, { name: string; role: string }> = {
@@ -17,7 +17,7 @@ export type TalkWhen = {
   promoted?: number // 끝낸 전선이 꼭 이만큼이다(그 계급이 되었다)
   card?: CardKey // 이 병과가 열렸다
   medal?: MedalId
-  elite?: true // 정예 병과를 증명했다
+  elite?: true | EliteId // 정예 병과를 증명했다(true: 아무 정예나, id: 바로 그 정예)
   days?: readonly [number, number] // 남은 날
   done?: readonly [number, number] // 끝낸 전선 수
   front?: number // 이번에 나갈 전선
@@ -88,6 +88,16 @@ export const TALK: readonly Talk[] = [
   { id: 'p-medal', who: 'park', text: '훈장 받았냐. 관물대에 걸어라. 냄비 옆 말고.', when: { medal: 'first' } },
   { id: 'p-comeback', who: 'park', text: '졌던 데서 이겼다며. 그게 진짜 맛이다.', when: { medal: 'comeback' } },
   { id: 'p-elite', who: 'park', text: '정예가 따라온다고? 네가 잘하니까 오는 거다. 밥값 했다.', when: { elite: true } },
+  { id: 'p-commando1', who: 'park', text: '특임대원이 밥 먹으러 왔다. 발소리가 없어서 국 쏟을 뻔했다.', when: { elite: 'commando' } },
+  { id: 'p-commando2', who: 'park', text: '하나도 안 내줬다며. 특임대원이 네 옆자리를 달라더라.', when: { elite: 'commando' } },
+  { id: 'p-shingung1', who: 'park', text: '신궁이라길래 활 쏘는 줄 알았다. 하늘을 보는 사람이더라.', when: { elite: 'shingung' } },
+  { id: 'p-shingung2', who: 'park', text: '신궁 사수는 밥 먹을 때도 하늘을 본다. 국에 비친 하늘까지.', when: { elite: 'shingung' } },
+  { id: 'p-k91', who: 'park', text: '자주포가 네 말을 듣는다고? 난 압력솥도 겨우 다룬다.', when: { elite: 'k9' } },
+  { id: 'p-k92', who: 'park', text: '그 포가 쏘면 냄비 뚜껑이 춤춘다. 쏘기 전에 말 좀 해라.', when: { elite: 'k9' } },
+  { id: 'p-ugv1', who: 'park', text: '무인 차량은 밥을 안 먹는다. 편한데, 좀 서운하다.', when: { elite: 'ugv' } },
+  { id: 'p-ugv2', who: 'park', text: '무인 차량에 국통 실어 봤다. 한 방울도 안 흘리더라.', when: { elite: 'ugv' } },
+  { id: 'p-heli1', who: 'park', text: '헬기가 널 보고 내려왔다며. 빨래 다 날아갔다. 그래도 축하한다.', when: { elite: 'heli' } },
+  { id: 'p-heli2', who: 'park', text: '저 헬기, 아무나 부른다고 오는 거 아니다. 네가 불러서 왔다.', when: { elite: 'heli' } },
 
   // ---- 이상병: 말수 적은 저격수 ----
   // 전투
@@ -143,4 +153,14 @@ export const TALK: readonly Talk[] = [
   { id: 'l-counter', who: 'lee', text: '조준을 그렇게 많이 끊었다고. 눈이 좋다.', when: { medal: 'counter' } },
   { id: 'l-intact', who: 'lee', text: '저지선을 하나도 안 내줬다. 나도 못 해 봤다.', when: { medal: 'intact' } },
   { id: 'l-elite', who: 'lee', text: '정예가 널 인정했다. 흔한 일이 아니다.', when: { elite: true } },
+  { id: 'l-commando1', who: 'lee', text: '특임대원과 걷는군. 이제 네 뒤는 걱정 안 한다.', when: { elite: 'commando' } },
+  { id: 'l-commando2', who: 'lee', text: '그 사람 섬광탄은 조준을 끊는다. 던지면 눈 감아라.', when: { elite: 'commando' } },
+  { id: 'l-shingung1', who: 'lee', text: '신궁 사수. 나는 땅을 보고, 그쪽은 하늘을 본다. 좋은 짝이다.', when: { elite: 'shingung' } },
+  { id: 'l-shingung2', who: 'lee', text: '떠 있는 건 그쪽에 맡겨라. 그 사람은 안 놓친다.', when: { elite: 'shingung' } },
+  { id: 'l-k91', who: 'lee', text: '자주포를 움직이는 신병이라. 처음 봤다.', when: { elite: 'k9' } },
+  { id: 'l-k92', who: 'lee', text: '멀리서 울리면 다들 네 이름을 말한다.', when: { elite: 'k9' } },
+  { id: 'l-ugv1', who: 'lee', text: '무인 차량은 숨도 안 쉰다. 저격수로는 부럽다.', when: { elite: 'ugv' } },
+  { id: 'l-ugv2', who: 'lee', text: '그 차가 앞에 서면 사람이 덜 다친다. 잘 데려왔다.', when: { elite: 'ugv' } },
+  { id: 'l-heli1', who: 'lee', text: '하늘에서 네 편이 내려온다. 나도 한참 올려다봤다.', when: { elite: 'heli' } },
+  { id: 'l-heli2', who: 'lee', text: '다섯 번째 자리까지 채울 줄은 몰랐다. …대단하다.', when: { elite: 'heli' } },
 ]

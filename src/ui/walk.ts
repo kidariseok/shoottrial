@@ -4,14 +4,15 @@ import { BlendModes, Math as PMath, Scene, type GameObjects, type Input, type Ty
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { loadRuns } from '../battle/persist'
-import { awardMedals, careerRank, careerTitle, daysLeft, dDay, frontsDone, hasMedal, servedRatio } from '../career'
+import { awardMedals, careerRank, careerTitle, daysLeft, dDay, eliteOf, elitesOf, frontsDone, hasMedal, servedRatio } from '../career'
 import { medalsOwed } from '../medals'
 import { debug } from '../debug'
-import { FRONTS, MEDALS, MEDAL_RULE, type MedalId } from '../data-career'
+import { ELITES, FRONTS, MEDALS, MEDAL_RULE, type EliteId, type MedalId } from '../data-career'
 import { TALKERS, type Talk, type Talker } from '../data-talk'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
 import { goalLabel, nextGoal } from '../goals'
 import { openLocker } from './locker'
+import { drawElite, eliteSprite } from './medal'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
 import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, trainableNow, updateSave, type PanelKind } from './lobby'
@@ -122,6 +123,7 @@ const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
 const HUD_H = 92
+const HONOR = { x: 0.5, y: 0.655 } // 정예가 서는 자리: 통로 한가운데라 켜자마자 신병 앞에 보인다
 const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
@@ -132,12 +134,14 @@ export class WalkScene extends Scene {
   private pos: Vec = { x: 0, y: 0 }
   private player!: GameObjects.Container
   private hud?: GameObjects.Container
+  private honors?: GameObjects.Container[] // 정예 휘장 줄, 서 있는 정예, 출전 단추 위의 이름
   private rookie!: Actor
   private npcs = new Map<string, Actor>()
   private stride = 's'
   private talking: string | null = null
   private talkUntil = 0
-  private colliders: Rect[] = []
+  private walls: Rect[] = [] // 가구
+  private colliders: Rect[] = [] // 가구와 서 있는 정예
   private bounds: Rect = { x: 0, y: 0, w: 0, h: 0 }
   private zones: Hot[] = []
   private current: Hot | null = null
@@ -191,7 +195,7 @@ export class WalkScene extends Scene {
     const px = (nx: number): number => nx * W
     const py = (ny: number): number => ny * MAP_H + this.offY
     const rect = (r: Rect): Rect => ({ x: px(r.x), y: py(r.y), w: r.w * W, h: r.h * MAP_H })
-    this.colliders = L.colliders.map(rect)
+    this.colliders = this.walls = L.colliders.map(rect)
     this.bounds = rect(L.bounds)
     this.zones = L.spots.map((s) => ({ id: s.id, x: px(s.x), y: py(s.y), r: s.r, spot: s }))
     // 동료는 침상 가장자리에 둔다. 침상만 충돌하며 통로에 NPC 충돌을 추가하지 않는다.
@@ -199,6 +203,7 @@ export class WalkScene extends Scene {
     this.current = null
     this.said = []
     this.approach = 'none'
+    this.honors = undefined
     this.hud = undefined // 씬을 다시 열면 예전 것은 이미 지워졌다
     this.lines = {}
     this.stickOrigin = null
@@ -287,6 +292,7 @@ export class WalkScene extends Scene {
   // 창을 닫을 때마다 부른다: 전선·호칭·레벨·정예를 바꿨을 수 있다
   private refresh(): void {
     this.makeHud()
+    this.makeHonors()
     this.goSub.setText(`${nowFront().name} 방면`)
     const can = trainableNow().length > 0
     for (const dot of this.trainDots) dot.setVisible(can)
@@ -515,6 +521,64 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     this.hud = this.add.container(0, 0, [...parts, gear]).setDepth(900)
   }
 
+  // 정예 그림: ally_<id>_idle이 있으면 그것, 없으면 지금 쓰는 병사 그림, 탈것은 금빛 모형
+  private elitePic(id: EliteId, got: boolean): GameObjects.Image {
+    const key = `elite_crest_${id}_${got ? 1 : 0}`
+    if (!this.textures.exists(key)) {
+      const sheet = eliteSprite(id)
+      const tex = this.textures.createCanvas(key, 128, 128)!
+      drawElite(tex.context, id, got, sheet && hasArt(sheet) ? (this.textures.get(sheet).getSourceImage() as HTMLImageElement) : null)
+      tex.refresh()
+    }
+    return this.add.image(0, 0, key)
+  }
+
+  // 증명한 정예: 벽의 휘장 다섯 자리, 통로에 선 정예, 출전 단추 위의 금색 이름
+  private makeHonors(): void {
+    for (const c of this.honors ?? []) c.destroy()
+    const save = getLobbySave()
+    const has = elitesOf(save)
+    const going = eliteOf(save)
+    const text = (y: number, s: string, size: number, color: string): GameObjects.Text =>
+      this.add.text(0, y, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setOrigin(0.5)
+
+    const cell = 58
+    const w = cell * ELITES.length + 8
+    const wall = this.add.container(W / 2, this.hudBottom + 92).setDepth(19).setName('elites')
+    wall.add(this.add.rectangle(0, 0, w, 66, 0x12161b, 0.94).setStrokeStyle(has.length ? 3 : 2, has.length ? 0xe8c35a : 0x4a4532))
+    ELITES.forEach((e, i) => {
+      const x = (i - (ELITES.length - 1) / 2) * cell
+      const got = has.includes(e.id)
+      if (got) wall.add(this.add.rectangle(x, 0, cell - 6, 56, 0x5a4312).setStrokeStyle(2, 0xffe08a))
+      wall.add(this.elitePic(e.id, got).setPosition(x, 0).setScale(0.4))
+    })
+    this.honors = [wall]
+
+    const stands = going ?? has.at(-1)
+    this.colliders = this.walls
+    if (stands) {
+      const x = HONOR.x * W
+      const y = HONOR.y * MAP_H + this.offY
+      this.colliders = [...this.walls, { x: x - 40, y: y - 20, w: 80, h: 24 }]
+      const box = this.add.container(x, y).setDepth(y).setName('elite')
+      for (const [ew, eh, a] of [[210, 66, 0.1], [160, 48, 0.16], [110, 32, 0.24]] as const) box.add(this.add.ellipse(0, 0, ew, eh, 0xffd45e, a).setBlendMode(BlendModes.ADD))
+      const real = [`ally_${stands}_idle`, eliteSprite(stands)].find((k) => k && hasArt(k))
+      const pic = real ? this.add.image(0, 0, real, 0).setOrigin(0.5, 116 / 128) : this.elitePic(stands, true).setOrigin(0.5, 0.82)
+      pic.setScale(146 / pic.height)
+      const name = text(-pic.displayHeight - 4, ELITES.find((e) => e.id === stands)!.name, 23, '#ffe08a').setStroke('#1a1206', 6)
+      box.add([pic, name])
+      this.honors.push(box)
+    }
+
+    if (going) {
+      const tag = this.add.container(W - 110, this.scale.height - this.safeBottom - 118).setDepth(959).setName('going')
+      const label = text(0, `★ ${ELITES.find((e) => e.id === going)!.name} 동행`, 20, '#2a1c02')
+      if (label.width > 178) label.setScale(178 / label.width)
+      tag.add([this.add.rectangle(0, 0, 194, 32, 0xf0c851).setStrokeStyle(2, 0xfff1b8), label])
+      this.honors.push(tag)
+    }
+  }
+
   private makeBubble(): void {
     const text = (size: number, color: string, bold = false): GameObjects.Text =>
       this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : '', color, lineSpacing: 6 })
@@ -592,7 +656,8 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
     text(x + pad, top + 8, goalLabel(goal), 17, '#e8c35a')
     text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
-    text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    const say = text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    if (say.width > w - pad * 2) say.setScale((w - pad * 2) / say.width) // 긴 정예 조건도 한 줄에
     const gap = 4
     const cell = (w - pad * 2 - gap * (goal.of - 1)) / goal.of
     for (let i = 0; i < goal.of; i++)
