@@ -1,0 +1,97 @@
+// 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
+// 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
+// 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
+// patch는 ECONOMY·ENEMY_COMBAT·ENEMIES·CARDS만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다
+import { start, stop, page } from './cdp.mjs'
+import { writeFileSync } from 'node:fs'
+const [dir, port, chromePort, profile, out, seedsN, casesFile, workers] = process.argv.slice(2)
+import { readFileSync } from 'node:fs'
+async function run(o) {
+  const D = await import('/src/data.ts'); const { refill } = await import('/src/battle/shop.ts'); const { collectAllies } = await import('/src/battle/units.ts')
+  const { CARDS, LAYOUT, RANKS, SPECIALTIES } = D
+  const s = window.__S, C = LAYOUT.cols, R = LAYOUT.deployRows
+  if (o.unlocked) { s.unlocked = o.unlocked; s.pool = o.unlocked; refill(s.store, s.pool); s.syncShop() }
+  let rs = o.seed * 7 + 1; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff }
+  const SPEC = { rifle: 'A', sniper: 'B', blower: 'A', cook: 'A', miner: 'A', chem: 'A', medic: 'A', mortar: 'A', antitank: 'A', signal: 'A' }
+  const pick = () => {
+    let g = 0
+    while (s.selecting && g++ < 40) {
+      const u = s.selectionUnit; const want = o.mode === 'smart' ? SPEC[u.card] : rnd() < 0.5 ? 'A' : 'B'
+      const btns = [...document.querySelectorAll('.specialty-option')]
+      if (!btns.length) throw new Error('특기 버튼 없음')
+      btns[want === 'A' ? 0 : 1].click()
+    }
+  }
+  const units = () => s.board.units()
+  const merges = () => { for (;;) { const us = units(); let did = false
+    for (let a = 0; a < us.length && !did; a++) for (let b = a + 1; b < us.length && !did; b++) {
+      const x = us[a], y = us[b]
+      if (x.unit.card !== y.unit.card || x.unit.rank !== y.unit.rank || x.unit.rank >= RANKS.max) continue
+      const [k, g] = x.zone === 'deploy' || y.zone !== 'deploy' ? [x, y] : [y, x]
+      s.board.promote(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
+    if (!did) return } }
+  const colOrder = [2, 1, 3, 0, 4]
+  const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem'].includes(c) ? [1, 0, 2] : [2, 1, 0]
+  const place = () => { for (const b of units().filter((u) => u.zone === 'bench')) { let done = false
+    for (const r of rowsFor(b.unit.card)) { for (const c of (o.mode === 'smart' ? colOrder : [0, 1, 2, 3, 4])) { const i = r * C + c
+      if (units().some((u) => u.zone === 'deploy' && u.i === i)) continue
+      s.board.move({ zone: 'bench', i: b.i }, { zone: 'deploy', i }); done = true; break } if (done) break } } }
+  const count = (c) => units().filter((u) => u.unit.card === c).length
+  const score = (c) => { // 똑똑한 봇: 역할을 섞고 합성 가능한 카드를 우선
+    if (o.mode !== 'smart') return -CARDS[c].cost
+    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2 }[c]
+    const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1 }[c]
+    const twin = units().some((u) => u.unit.card === c && u.unit.rank === 1)
+    if (cap && count(c) >= cap && !twin) return -99
+    return base + (twin ? 2 : 0) - count(c) * 0.3 }
+  const buyAll = () => { let any = false; for (let g = 0; g < 40; g++) { let best = -1
+    s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= s.supply && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
+    if (best < 0) return any
+    const before = s.supply; s.buy(best); pick(); if (s.supply === before) return any; any = true; merges(); place() } return any }
+  const prep = () => {
+    if (o.ads && s.store.supplyAdsLeft > 0) s.adSupply()
+    for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
+    for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
+    s.go() }
+  const waves = []; let cur = null, steps = 0, revived = 0
+  while (!s.result && steps < 30000) {
+    if (s.selecting) { pick(); continue }
+    if (s.modal) { const btn = [...document.querySelectorAll('.ui-modal-backdrop:not(.hidden) .modal-actions button')]
+      if (o.ads && !revived) { revived = 1; s.revive(); document.querySelectorAll('.ui-modal-backdrop:not(.hidden)').forEach((e) => e.classList.add('hidden')); continue }
+      btn[1].click(); continue }
+    if (s.phase === 'prep') { if (cur) waves.push(cur); prep(); cur = { w: s.wave, hp0: s.baseHp, units: s.board.deployed().length, sec: 0 }; continue }
+    if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 열 하나에 적이 많이 쌓이면 화력 지원
+      const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' ? 4 : 1
+      const c = by.indexOf(Math.max(...by)); if (by[c] >= 5 && s.wave >= 5) { s.fireSupport(); s.pickColumn(c) } }
+    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1 }
+    if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.hp1 = Math.max(0, s.baseHp); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
+    if (steps % 200 === 0) for (const ch of [...s.children.list]) if (ch.type === 'Container' && !ch.getData('slot') && !s.enemies.some((e) => e.view === ch) && ch.getData('base')) ch.destroy()
+    if (s.phase === 'fight' && s.clock > 240) return { result: 'stall', wave: s.wave, sec: s.wallSec, waves, seed: o.seed }
+  }
+  if (cur) waves.push(cur)
+  const buys = {}; for (const e of s.runEvents) if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1
+  const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, buys, team, waves, seed: o.seed }
+}
+
+const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
+await start({ dir, port: +port, chromePort: +chromePort, profile })
+const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => ({ ci, seed: i + 1 }))); const res = CASES.map(() => [])
+// 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
+const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
+  window.__O ??= JSON.stringify({ e: D.ECONOMY, c: D.ENEMY_COMBAT ?? {}, n: D.ENEMIES, k: D.CARDS })
+  const O = JSON.parse(window.__O); Object.assign(D.ECONOMY, O.e); if (D.ENEMY_COMBAT) Object.assign(D.ENEMY_COMBAT, O.c); for (const k in O.n) Object.assign(D.ENEMIES[k], O.n[k]); for (const k in O.k) Object.assign(D.CARDS[k], O.k[k])
+  if (o.patch) new Function('D', o.patch)(D)
+  localStorage.clear(); const s = window.__S; dbg.seed = o.seed * 100003; s.ready = false; s.scene.resume(); s.scene.restart()
+  for (let k = 0; k < 1200; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }
+  if (!s.ready) throw new Error('재시작 실패'); s.game.scene.pause('battle') }
+await Promise.all(Array.from({ length: +workers }, async () => { let p
+  while (jobs.length) { const j = jobs.shift(); const o = { ...CASES[j.ci], seed: j.seed }
+    try { p ??= await page({ port, chromePort, path: '/?scene=battle&fx=low', w: 360, h: 780 }); await p.ev(`await (${reset.toString()})(${JSON.stringify(o)})`)
+      const r = await p.ev(`return await (${run.toString()})(${JSON.stringify(o)})`); if (p.errors.length) r.errors = p.errors.splice(0, 3); res[j.ci].push(r) }
+    catch (e) { res[j.ci].push({ result: 'error', wave: 0, seed: j.seed, err: String(e).slice(0, 300) }); await p?.close(); p = undefined } }
+  await p?.close() }))
+const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
+CASES.forEach((c, i) => { const rs = res[i]; { const L = rs.filter((r) => r.waves?.length && r.result !== 'win').map((r) => r.waves[r.waves.length - 1]); const q = (k) => med(L.map((l) => l[k]).filter((v) => v !== undefined)); if (L.length) console.log(`   패배 웨이브: 아군 ${q('n')}명 중 끝에 ${q('alive')}명 생존, 절반 쓰러진 시각 ${q('half')}초(${L.filter((l) => l.half !== undefined).length}/${L.length}판), 전멸 ${q('wipe')}초(${L.filter((l) => l.wipe !== undefined).length}/${L.length}판), 끝 ${q('sec')}초, 남은 적 ${q('foes')}, 돌파 ${JSON.stringify(L.reduce((m, l) => { for (const k in l.leak ?? {}) m[k] = (m[k] ?? 0) + l.leak[k]; return m }, {}))}`) } const d = {}; for (const r of rs) d[r.wave] = (d[r.wave] ?? 0) + 1; const er = rs.find((r) => r.err || r.errors)
+  console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
+writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)

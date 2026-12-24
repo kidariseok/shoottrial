@@ -1,0 +1,28 @@
+[
+ {
+  "name": "초행자",
+  "mode": "first"
+ },
+ {
+  "name": "숙련 3종",
+  "mode": "smart",
+  "support": true
+ },
+ {
+  "name": "숙련 10종",
+  "mode": "smart",
+  "support": true,
+  "unlocked": [
+   "rifle",
+   "blower",
+   "sniper",
+   "cook",
+   "miner",
+   "chem",
+   "medic",
+   "signal",
+   "mortar",
+   "antitank"
+  ]
+ }
+]

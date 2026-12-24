@@ -41,39 +41,13 @@ export function canFireSupport(phase: Phase, support?: number): boolean {
   return phase === 'fight' && (support ?? 0) > 0
 }
 
+// 평평한 값뿐이라 문자열로 견준다. 필드가 늘어도 고칠 곳이 없다
 export function isSameHud(prev: Hud | null, next: Hud): boolean {
-  if (!prev) return false
-  if (
-    prev.wave !== next.wave ||
-    prev.waves !== next.waves ||
-    prev.defcon !== next.defcon ||
-    prev.supply !== next.supply ||
-    prev.baseHp !== next.baseHp ||
-    prev.phase !== next.phase ||
-    prev.prepLeft !== next.prepLeft ||
-    prev.speed !== next.speed ||
-    prev.support !== next.support
-  ) {
-    return false
-  }
-  if (prev.synergies.length !== next.synergies.length) {
-    return false
-  }
-  for (let i = 0; i < prev.synergies.length; i++) {
-    const p = prev.synergies[i]
-    const n = next.synergies[i]
-    if (!p || !n || p.card !== n.card || p.count !== n.count || p.on !== n.on) {
-      return false
-    }
-  }
-  return true
+  return prev !== null && JSON.stringify(prev) === JSON.stringify(next)
 }
 
 export function cloneHud(h: Hud): Hud {
-  return {
-    ...h,
-    synergies: h.synergies.map((s) => ({ ...s })),
-  }
+  return structuredClone(h)
 }
 
 export const ALL_CARDS = CARD_KEYS

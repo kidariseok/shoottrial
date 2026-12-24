@@ -39,6 +39,15 @@ export type Hud = {
   speed: 1 | 2
   synergies: { card: string; count: number; on: boolean }[]
   support?: number
+  // ---- v2 (docs/V2-DESIGN.md §4·§5). 전부 선택 필드라 넘기지 않으면 예전 화면 그대로다 ----
+  command?: number // 지휘력 0~100(정수)
+  focusCooldown?: number // 집중 사격 남은 초(올림). 0이면 쓸 수 있다
+  grenadeCost?: number
+  coverCost?: number // 전원 엄폐 비용
+  buildCost?: number // 엄폐물 세우기 보급 비용(준비 단계)
+  aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
+  orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
+  boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
 }
 export type Offer = { card: string; cost: number } | null
 
@@ -898,7 +907,23 @@ export type BattleCtl = {
   adReroll(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 무료 리롤 1회를 적용한다
   adSupply(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 보급 +5를 적용한다
   fireSupport?(): void  // M3(선택): HUD "화력 지원" 버튼
+  // v2(선택). 없으면 버튼을 그리지 않는다
+  grenade?(): void      // 전투: 던질 지점 고르기 시작. 다시 누르면 취소
+  takeCover?(): void    // 전투: 전원 엄폐 즉시 발동
+  buildCover?(): void   // 준비: 엄폐물 세울 칸 고르기 시작. 다시 누르면 취소
 }
+
+// v2 작전 카드 3장 중 1장 고르기. null이면 닫고 콜백을 버린다. 고르는 동안 게임시간은 A가 멈춘다
+// ponytail: T-131이 선택창을 채우기 전까지는 첫 장을 바로 고른다(전투가 멈춘 채 남지 않게)
+export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3 }
+export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) => void): void {
+  const first = offers?.[0]
+  if (first) onPick?.(first.id)
+}
+
+// v2 첫 판 안내 한 줄. null이면 닫는다. anchor는 가리킬 곳이다. T-131이 채운다
+export type CoachStep = { id: string; text: string; anchor: 'field' | 'shop' | 'go' | 'command' }
+export function coach(_step: CoachStep | null): void {}
 
 export function bindBattle(ctl: BattleCtl | null): void {
   if (ctl !== currentCtl || ctl === null) chooseSpecialty(null)
