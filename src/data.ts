@@ -81,16 +81,16 @@ export const CARDS: Record<
   mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 150, atk: 7, interval: 0.35, range: 5 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
   engineer: { name: '공병', initial: '공', color: 0x7a8a4e, cost: 2, hp: 110, atk: 0, interval: 2, range: 1 }, // interval마다 모래주머니 수리(ENGINEER)
   // 정예(V2-DESIGN §6.9). 다른 병과처럼 이등병 기준이다. 실제로는 늘 ELITE.rank로 서고 웨이브마다 ELITE.perWave씩 세진다
-  commando: { name: '특임대원', initial: '특', color: 0x3a4650, cost: 5, hp: 130, atk: 14, interval: 1.3, range: 5 }, // 한 번에 ELITE.commando.burst발
-  shingung: { name: '신궁 사수', initial: '신', color: 0x5a7a66, cost: 5, hp: 90, atk: 16, interval: 0.8, range: 4.5 }, // 날아오는 것이 없을 때의 소총
-  k9: { name: 'K9 자주포반', initial: 'K9', color: 0x66724a, cost: 5, hp: 200, atk: 40, interval: 10, range: 12 }, // atk는 포탄 한 발. 판 전체에 닿는다
+  commando: { name: '특임대원', initial: '특', color: 0x3a4650, cost: 6, hp: 95, atk: 4.5, interval: 1.3, range: 5 }, // 한 번에 ELITE.commando.burst발
+  shingung: { name: '신궁 사수', initial: '신', color: 0x5a7a66, cost: 6, hp: 80, atk: 9, interval: 0.8, range: 4.5 }, // 날아오는 것이 없을 때의 소총
+  k9: { name: 'K9 자주포반', initial: 'K9', color: 0x66724a, cost: 7, hp: 160, atk: 23, interval: 10, range: 12 }, // atk는 포탄 한 발. 판 전체에 닿는다
 }
 
 // 정예 병과(V2-DESIGN §6.9). 판에 한 번 보급 cost(CARDS)로 부른다. 겹치지 않고 팔 수 없고 특기도 없다
 // perWave: 웨이브마다 더하는 공격력·HP의 비율. 적 HP는 웨이브마다 +70%씩 오르지만 보통 병사는 진급으로 따라가므로 그보다 작다
 export const ELITE = {
   rank: 4,
-  perWave: 0.15,
+  perWave: 0.1,
   // flash: 던지는 간격(초), radius: 터지는 반지름(칸), stun: 멈추는 초, crowd: 조준하는 적이 없어도 던지는 수, reach: 던지는 거리(칸), flight: 날아가는 초
   commando: { burst: 3, flash: 12, radius: 1.6, stun: 1.5, crowd: 3, reach: 6, flight: 0.35 },
   // sam: 유도탄 간격(초), flight: 날아가 맞기까지(초), airMult: 날아다니는 적에게 주는 피해 배율(소총 한 발 기준)
