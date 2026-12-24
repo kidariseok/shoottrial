@@ -135,7 +135,7 @@ export function syncBattleCameraForShop(open = battleShopOpen, immediate = false
     logicalHeight: battle.scale.height,
     shopTopCss,
     shopOpen: true,
-    maxScrollY: battle.scale.height - LAYOUT.baseHeight + UI.shopScroll, // 화면이 길면 판 위가 비어 있어 그만큼 더 올려도 된다
+    maxScrollY: battle.scale.height - LAYOUT.baseHeight + UI.shopScroll + (bottomPx * battle.scale.height) / canvasRect.height, // 긴 화면의 빈 위쪽과 상점이 떠 있는 아래 여백만큼 더 올린다
   })
   setBattleCameraScrollY(targetY, immediate)
 }

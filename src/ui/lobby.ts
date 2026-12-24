@@ -338,7 +338,12 @@ export async function showLobby(): Promise<void> {
   if (debug.uiStep === 'squad') {
     debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
     deploy()
-  } else if (offersTraining(currentSave) && debug.coach !== false) offerTraining()
+  }
+}
+
+// 생활관 그림을 다 받은 뒤 WalkScene이 부른다. 받는 중에 훈련으로 넘어가면 같은 그림을 두 번 받는다
+export function lobbyReady(): void {
+  if (!panelOpen && offersTraining(currentSave) && debug.coach !== false) offerTraining()
 }
 
 // 이미 플레이한 저장에 한 번만 권한다. 띄우는 순간 적어 두어 어떻게 닫아도 다시 묻지 않는다

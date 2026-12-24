@@ -1,7 +1,7 @@
 // 병사 소개 카드(docs/V2-DESIGN.md §6.7). 처음 살 때, 도감, 출전 편성, 상점 "i"가 같은 카드를 쓴다
 import { RANKS, SOLDIER_INTRO, type CardKey } from '../data'
 import { rankPerks, reachCells } from '../rules'
-import { getCardName, getCardRoleMeta, getShopCardInfoRows } from './helpers'
+import { getCardName, getCardRoleMeta, getCharacterIntro, getShopCardInfoRows } from './helpers'
 
 const FRAME = 128 // docs/ART.md: 그림 띠 한 프레임의 px
 
@@ -66,7 +66,7 @@ export function soldierSheet(card: CardKey, person: string, close: () => void): 
   brief.append(view, el('p', 'soldier-does', intro.does), facts([[intro.helper ? '이럴 때 좋다' : '잘 잡는 적', intro.good], ['좋은 자리', intro.spot]]), ranks)
 
   const table = el('div', 'card-sheet-grid')
-  for (const [k, v] of getShopCardInfoRows(card)) table.append(el('div', 'card-sheet-label', k), el('div', 'card-sheet-val', v))
+  for (const [k, v] of [['인물', `${person} · ${getCharacterIntro(card)}`], ['핵심 활용', role.tip], ...getShopCardInfoRows(card)] as [string, string][]) table.append(el('div', 'card-sheet-label', k), el('div', 'card-sheet-val', v))
   table.addEventListener('click', (e) => e.stopPropagation())
 
   const more = el('button', 'mil-btn soldier-more', '자세한 수치') as HTMLButtonElement

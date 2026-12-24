@@ -5,7 +5,7 @@ import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, openPanel, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, type PanelKind } from './lobby'
 import {
   getRankName,
   loadAlarmFx,
@@ -220,6 +220,7 @@ export class WalkScene extends Scene {
     this.game.events.on('blur', release)
     this.events.once('shutdown', () => this.game.events.off('blur', release))
     if (this.alarmOn) playSfx('sfx_siren')
+    lobbyReady()
   }
 
   update(time: number, delta: number): void {

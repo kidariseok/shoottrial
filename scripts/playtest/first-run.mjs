@@ -262,7 +262,16 @@ const PATHS = {
     if ((await t.saved()).met) t.fail('"i"로 본 것을 처음 산 것으로 적었다')
     for (let k = 1; k <= 5; k++) await t.get(`(()=>{const c=document.querySelector('.shop-card:nth-child(${k}) .shop-card-art');if(!c)return true;const r=c.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!c.contains(e))throw new Error('그림 가운데가 가렸다');return true})()`)
     if (await t.get(`[...document.querySelectorAll('.shop-card')].some(c=>c.getBoundingClientRect().bottom>document.querySelector('.ui-shop').getBoundingClientRect().bottom)`)) t.fail('상점 카드가 상점 아래로 삐져나왔다')
-    if (await t.get(`(()=>{const r=G.canvas.getBoundingClientRect();return r.top+(G.scale.height-120-S.cameras.main.scrollY)*r.height/G.scale.height>document.querySelector('.ui-shop').getBoundingClientRect().top+1})()`)) t.fail('상점이 대기석을 가린다')
+    // 아래 여백(홈 표시줄 34px, 안드로이드 버튼 바 48px)이 있어도 상점이 대기석을 가리지 않고, 배치 구역이 표시 줄에 가리지 않는다
+    for (const sa of [0, 34, 48]) {
+      await t.get(`(document.documentElement.style.setProperty('--sa-bottom','${sa}px'),true)`)
+      await sleep(300)
+      const q = await t.get(`(await import(u)).syncBattleCameraForShop(true,true)??(()=>{const r=G.canvas.getBoundingClientRect(),at=(y)=>r.top+(y-S.cameras.main.scrollY)*r.height/G.scale.height;return {sa:Number.parseFloat(getComputedStyle(document.querySelector('.ui-shop')).bottom),bench:at(G.scale.height-120),shop:document.querySelector('.ui-shop').getBoundingClientRect().top,front:at(S.board.toScreen(0,3).y),hud:document.querySelector('.ui-hud').getBoundingClientRect().bottom}})()`)
+      if (Math.abs(q.sa - sa) > 1) t.fail(`아래 여백 ${sa}px을 넣지 못했다(${q.sa}px)`)
+      if (q.bench > q.shop + 1) t.fail(`아래 여백 ${sa}px에서 상점이 대기석을 ${Math.round(q.bench - q.shop)}px 가린다`)
+      if (q.front < q.hud) t.fail(`아래 여백 ${sa}px에서 표시 줄이 배치 구역을 가린다`)
+      if (sa === 48) await t.shot('shop-sa48')
+    }
   },
 }
 // 소개 카드가 잘리거나 스크롤 없이 화면 안에 다 보이는가
@@ -293,11 +302,7 @@ const results = await Promise.all(names.map(async (n) => {
   try {
     t = await walker(n)
     await PATHS[n](t)
-    // 생활관이 그림을 받는 중에 전투로 넘어가면 같은 그림을 두 번 받아 이 경고가 난다. 먼저 온 그림을 쓰므로 그림이 다 있는지만 본다
-    const twice = (e) => e.includes('Texture key already in use')
-    if (t.p.errors.some(twice) && (await t.get(`(await import('/src/battle/art.ts')).art.size`)) < 150) t.fail('그림이 빠졌다')
-    const errors = t.p.errors.filter((e) => !twice(e))
-    if (errors.length) throw new Error(`[${n}] 콘솔 오류: ${errors.join(' / ')}`)
+    if (t.p.errors.length) throw new Error(`[${n}] 콘솔 오류: ${t.p.errors.join(' / ')}`)
     console.log(`통과 ${n}: ${t.log.join(' → ')}`)
     return true
   } catch (e) {
