@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { AIM, COMMAND, COMBAT, COVER, DOWN, ENEMIES, ENEMY_COMBAT, LAYOUT, ORDERS, ORDER_WAVES, SUPPRESS, type EnemyType } from '../src/data'
 import { RUBBLE } from '../src/stages'
 import { createRng } from '../src/debug'
-import { coachId, aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, focusTarget, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
+import { coachId, aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, focusTarget, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, mgteamRange, engageRange, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
 
 const none = orderMods([])
 
@@ -70,6 +70,16 @@ describe('v2 조준 예고와 압박', () => {
     expect(pressRange('rpg', 0)).toBe(ENEMIES.rpg.range)
     expect(pressRange('rpg', ENEMY_COMBAT.pressAfter)).toBe(ENEMIES.rpg.range)
     expect(pressRange('rpg', ENEMY_COMBAT.pressAfter + 4)).toBeCloseTo(ENEMIES.rpg.range - 4 * ENEMY_COMBAT.pressRate)
+    // 조준을 시작한 순간의 사거리를 끝까지 지키고, 쏘고 나면 그동안 밀린 만큼 한꺼번에 줄어든다
+    for (const t of ['rpg', 'marksman'] as const) {
+      const from = ENEMY_COMBAT.pressAfter + 1
+      const at = engageRange(t, from, false)
+      const shot = from + AIM[t]!
+      expect(engageRange(t, from + 0.02, false)).toBeLessThan(at) // 조준 전에는 계속 줄어든다
+      expect([engageRange(t, from + 0.02, false, from), engageRange(t, shot, false, from)]).toEqual([at, at])
+      expect(engageRange(t, shot, false)).toBeCloseTo(at - AIM[t]! * ENEMY_COMBAT.pressRate)
+    }
+    expect(engageRange('mgteam', 12, true, 0)).toBe(mgteamRange(12, true)) // 기관총조는 자기 규칙을 쓴다
     for (const t of Object.keys(ENEMIES) as EnemyType[]) expect(pressRange(t, 9999)).toBe(Math.min(ENEMIES[t].range, COMBAT.meleeReach))
   })
 })

@@ -2,7 +2,7 @@ import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
-import { behindSandbag, blastThrough, commanded, commandHaste, mgteamRange, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
@@ -31,7 +31,7 @@ export type Enemy = {
   dogMoved: boolean
   shocked: boolean
   supp: Suppression // v2 §3 제압
-  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line; ring: GameObjects.Ellipse } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다). 거치·폭약 설치도 여기 싣는다
+  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line; ring: GameObjects.Ellipse; held: number } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다). 거치·폭약 설치도 여기 싣는다
   lane: number | null // 기관총조가 거치를 마치고 쏘는 열
   plant: number // 폭파조가 폭약을 설치한 누적 초
   planted: boolean // 폭약을 이미 썼다(한 번뿐)
@@ -162,7 +162,7 @@ function startAim(ctx: Ctx, e: Enemy, at: Pos, radius: number): void {
     : ctx.scene.add.line(0, 0, e.view.x, e.view.y, p.x, p.y, aim.color, aim.line).setOrigin(0, 0).setLineWidth(aim.sniperW)
   const ring = ctx.scene.add.ellipse(0, 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
   e.view.add(ring)
-  e.aim = { col: at.col, y: at.y, mark: mark.setDepth(UI.fx.fxDepth), ring }
+  e.aim = { col: at.col, y: at.y, mark: mark.setDepth(UI.fx.fxDepth), ring, held: e.held }
 }
 
 // 쏠 때가 가까울수록(near 0→1) 진해지고 고리가 조여 든다
@@ -307,9 +307,8 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
     // 기관총조는 거치를 시작한 열만 노린다. 그 열이 비면 걷다가 다시 거치한다
     const lane = e.lane ?? (e.type === 'mgteam' ? e.aim?.col : undefined)
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), e.type === 'mgteam' ? mgteamRange(e.held, lane !== undefined) : pressRange(e.type, e.held))
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), engageRange(e.type, e.held, lane !== undefined, e.aim?.held))
     if (foe) {
-      e.held += dt
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
       const attack = enemyAttackStep(e.type, e.ready, dt * haste, !e.aim && e.lane === null && e.target !== foe.unit)
@@ -317,6 +316,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
       if (!attack.fire && !e.aim && e.lane === null && aimStarts(e.type, e.ready)) startAim(ctx, e, foe, ENEMIES[e.type].splash)
+      e.held += dt // 조준이 시작한 순간의 held를 적어 둔 뒤에 늘린다
       if (e.aim) {
         const sec = AIM[e.type] ?? 1
         const left = Math.max(0, ENEMIES[e.type].interval - e.ready)
