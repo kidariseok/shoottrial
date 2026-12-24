@@ -153,6 +153,7 @@ export class WalkScene extends Scene {
   private bubbleCount!: GameObjects.Text
   private actBtn!: GameObjects.Container
   private actLabel!: GameObjects.Text
+  private goSub!: GameObjects.Text
   private stickGfx!: GameObjects.Graphics
   private stickOrigin: Vec | null = null
   private stickDir: Vec = { x: 0, y: 0 }
@@ -247,6 +248,7 @@ export class WalkScene extends Scene {
   update(time: number, delta: number): void {
     if (this.approach === 'there' && !isPanelOpen()) this.leaveLocker()
     const open = this.blocked()
+    if (!open) this.goSub.setText(`${nowFront().name} 방면`) // 게시판 지도에서 전선을 바꿨을 수 있다. 같은 글이면 Phaser가 다시 그리지 않는다
     const dir = open ? { x: 0, y: 0 } : this.readDir()
     if (this.talking && (open || dir.x !== 0 || dir.y !== 0 || time >= this.talkUntil)) this.talking = null
     const before = this.pos
@@ -561,7 +563,8 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const go = this.add.container(W - 110, bottomBase - 56).setDepth(960)
     go.add(this.add.rectangle(0, 0, 190, 84, 0x4a5a22).setStrokeStyle(4, 0xc9a24a))
     go.add(this.add.text(0, -12, '출전 준비', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
-    go.add(this.add.text(0, 22, `${nowFront().name} 방면`, { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
+    this.goSub = this.add.text(0, 22, `${nowFront().name} 방면`, { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5)
+    go.add(this.goSub)
     go.setSize(190, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && deploy())
   }
 

@@ -10,6 +10,7 @@ import { clock, josa, notWonWith, RESULT_NAMES } from '../goals'
 import { WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection } from '../platform'
+import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { frontMapBody } from './front-map'
 import { itemSvg } from './locker'
@@ -308,16 +309,16 @@ export const isPanelOpen = (): boolean => panelOpen
 
 // 출전 준비: 걷는 화면 어디서나 같은 동작. 갈 수 있는 전선이 둘 이상이면 지도에서 먼저 고른다
 export function deploy(): void {
-  if (FRONTS.filter((_, i) => frontOpen(currentSave, i)).length > 1) openMap()
+  if (FRONTS.filter((_, i) => frontOpen(currentSave, i)).length > 1) openMap(pickSquad)
   else pickSquad()
 }
 
-// 전선 지도. 갈 수 있는 전선을 고르면 적어 두고 편성으로 넘어간다
-function openMap(): void {
+// 전선 지도. 갈 수 있는 전선을 고르면 적어 두고 닫는다. 출전 준비로 열었으면 편성으로 이어진다
+function openMap(next?: () => void): void {
   showPanel('전선 지도', frontMapBody(currentSave, (front) => {
     updateSave((s) => ({ ...s, front }))
     closePanel()
-    pickSquad()
+    next?.()
   }))
 }
 // 이번에 나갈 전선. 단추·출입구·방송이 이것에 맞춘다
@@ -513,7 +514,7 @@ function boardBody(): HTMLElement {
   const notice = el('p', 'lobby-panel-note', `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
   const map = el('button', 'mil-btn action-go lobby-map-btn', '전선 지도') as HTMLButtonElement
   map.type = 'button'
-  map.addEventListener('click', openMap)
+  map.addEventListener('click', () => openMap())
   const rebrief = el('button', 'mil-btn lobby-rebrief-btn', '브리핑 다시 보기') as HTMLButtonElement
   rebrief.type = 'button'
   rebrief.addEventListener('click', () => {
@@ -631,9 +632,10 @@ function pxBody(): HTMLElement {
       row.append(pic, text, buy)
       shelf.append(row)
     }
+    const next = nextUnlock(squadUnlocked(), FRONTS.length - 1)
     const note = el('p', 'lobby-panel-note', said)
     note.setAttribute('role', 'status')
-    box.replaceChildren(purse, note, shelf, el('p', 'lobby-panel-note px-how', '유공은 웨이브를 막아 내면 얻습니다. 처음 막은 웨이브에서 많이 받습니다.'))
+    box.replaceChildren(purse, note, shelf, el('p', 'lobby-panel-note px-how', '유공은 웨이브를 막아 내면 얻습니다. 처음 막은 웨이브에서 많이 받습니다.'), el('p', 'lobby-panel-note px-next', next ? `다음 병과 ${getCardName(next)}: ${unlockText(next)}` : '보급 병과를 모두 열었습니다.'))
   }
   paint()
   return box
