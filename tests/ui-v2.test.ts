@@ -16,9 +16,9 @@ const FIGHT: Hud = {
   support: 2,
   command: 60,
   focusCooldown: 0,
-  coverCost: 35,
-  grenadeCost: 50,
-  buildCost: 2,
+  coverCost: 25,
+  grenadeCost: 60,
+  buildCost: 1,
   aiming: null,
   orders: [],
   boss: null,
@@ -26,10 +26,10 @@ const FIGHT: Hud = {
 
 describe('명령 버튼이 보여 줄 것', () => {
   it('지휘력이 비용에 닿아야 켜지고, 전투 중에만 켜진다', () => {
-    expect(commandView('cover', FIGHT)).toMatchObject({ sub: '지휘력 35', ready: true })
-    expect(commandView('cover', { ...FIGHT, command: 34 }).ready).toBe(false)
-    expect(commandView('cover', { ...FIGHT, command: 35 }).ready).toBe(true)
-    expect(commandView('grenade', { ...FIGHT, command: 49 }).ready).toBe(false)
+    expect(commandView('cover', FIGHT)).toMatchObject({ sub: '지휘력 25', ready: true })
+    expect(commandView('cover', { ...FIGHT, command: 24 }).ready).toBe(false)
+    expect(commandView('cover', { ...FIGHT, command: 25 }).ready).toBe(true)
+    expect(commandView('grenade', { ...FIGHT, command: 59 }).ready).toBe(false)
     expect(commandView('cover', { ...FIGHT, phase: 'settle' }).ready).toBe(false)
     expect(commandView('support', { ...FIGHT, support: 0 })).toMatchObject({ sub: '남은 횟수 0', ready: false })
   })
@@ -40,9 +40,17 @@ describe('명령 버튼이 보여 줄 것', () => {
   })
 
   it('엄폐물은 준비 단계에 보급이 있을 때만 켜진다', () => {
-    expect(commandView('build', { ...FIGHT, phase: 'prep' })).toMatchObject({ sub: '보급 2', ready: true })
-    expect(commandView('build', { ...FIGHT, phase: 'prep', supply: 1 }).ready).toBe(false)
+    expect(commandView('build', { ...FIGHT, phase: 'prep' })).toMatchObject({ sub: '보급 1', ready: true })
+    expect(commandView('build', { ...FIGHT, phase: 'prep', supply: 0 }).ready).toBe(false)
     expect(commandView('build', FIGHT).ready).toBe(false)
+  })
+
+  it('비용은 화면에 박아 두지 않고 전투가 넘긴 값을 그대로 쓴다', () => {
+    const h: Hud = { ...FIGHT, command: 41, supply: 6, coverCost: 41, grenadeCost: 42, buildCost: 7 }
+    expect(commandView('cover', h)).toMatchObject({ sub: '지휘력 41', ready: true })
+    expect(commandView('grenade', h)).toMatchObject({ sub: '지휘력 42', ready: false })
+    expect(commandView('build', { ...h, phase: 'prep' })).toMatchObject({ sub: '보급 7', ready: false })
+    expect(commandNote({ ...h, focusCooldown: 9 })?.text).toBe('집중 사격 9초 뒤')
   })
 
   it('v2 값을 넘기지 않는 전투에서는 비용을 적지 않고 막지도 않는다', () => {
@@ -69,10 +77,11 @@ describe('결과 화면 한 줄', () => {
     expect(resultHighlight(false, null)).toBeNull()
   })
 
-  it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 말하지 않는다', () => {
+  it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 저지를 알려 준다', () => {
     expect(resultTip(FIGHT)).toContain('화력 지원이 2회')
     expect(resultTip({ ...FIGHT, support: 0 })).toContain('전원 엄폐')
-    expect(resultTip({ ...FIGHT, support: 0, command: 10 })).toBeNull()
+    expect(resultTip({ ...FIGHT, support: 0, command: 10 })).toContain('조준하는 적을 누르세요')
+    expect(resultTip({ ...FIGHT, support: 0, command: undefined, focusCooldown: undefined })).toBeNull() // 저지가 없는 전투
   })
 })
 

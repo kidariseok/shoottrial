@@ -347,13 +347,13 @@ export function resultHighlight(win: boolean, last: Hud | null): string | null {
   return orders > 0 ? `작전 카드 ${orders}장으로 버팀` : null
 }
 
-// 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 null
+// 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)
 export function resultTip(last: Hud | null): string | null {
   if (!last) return null
   if ((last.support ?? 0) > 0) return `화력 지원이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
   if (last.command !== undefined && last.coverCost !== undefined && last.command >= last.coverCost)
-    return `지휘력이 ${last.command} 남아 있었습니다. 조준 예고가 여럿 뜨면 전원 엄폐를 쓰세요.`
-  return null
+    return `지휘력이 ${last.command} 남아 있었습니다. 빨간 조준이 여럿 뜨면 전원 엄폐를 쓰세요. 모래주머니도 보수됩니다.`
+  return last.focusCooldown === undefined ? null : '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊기고 지휘력을 돌려받습니다.'
 }
 
 export function getShopCardInfoRows(card: CardKey): [string, string][] {

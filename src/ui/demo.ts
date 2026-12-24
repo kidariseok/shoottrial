@@ -24,7 +24,7 @@ const mockCtl: BattleCtl = {
   adSupply: () => console.log('[BattleCtl] adSupply()'),
   fireSupport: () => console.log('[BattleCtl] fireSupport()'),
   grenade: () => applyDemoHud({ ...currentDemoHud, aiming: currentDemoHud.aiming === 'grenade' ? null : 'grenade' }),
-  takeCover: () => applyDemoHud({ ...currentDemoHud, command: Math.max(0, (currentDemoHud.command ?? 0) - 35) }),
+  takeCover: () => applyDemoHud({ ...currentDemoHud, command: Math.max(0, (currentDemoHud.command ?? 0) - (currentDemoHud.coverCost ?? 0)) }),
   buildCover: () => applyDemoHud({ ...currentDemoHud, aiming: currentDemoHud.aiming === 'build' ? null : 'build' }),
 }
 
@@ -78,9 +78,9 @@ const V2_HUD: Hud = {
   support: 2,
   command: 72,
   focusCooldown: 0,
-  coverCost: 35,
-  grenadeCost: 50,
-  buildCost: 2,
+  coverCost: 25,
+  grenadeCost: 60,
+  buildCost: 1,
   aiming: null,
   orders: [
     { id: 'ap', name: '철갑탄 지급', tier: 1 },
@@ -123,12 +123,16 @@ const V2_STEPS: Record<string, () => void> = {
     coach({ id: 'go', text: '배치가 끝나면 전투 투입!', anchor: 'go' })
   },
   'coach-field': () => {
-    v2Fight({ wave: 1, orders: [], synergies: [] })
-    coach({ id: 'focus', text: '위험한 적을 직접 누르면 모두가 그 적을 먼저 쏩니다', anchor: 'field' })
+    v2Fight({ wave: 3, orders: [], synergies: [] }) // 조준 예고를 하는 적은 3웨이브에 처음 나온다
+    coach({ id: 'counter', text: '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊깁니다', anchor: 'field' })
   },
   'coach-command': () => {
-    v2Fight({ wave: 2, orders: [] })
-    coach({ id: 'cover', text: '붉은 조준선이 여럿 보이면 전원 엄폐를 누르세요', anchor: 'command' })
+    v2Fight({ wave: 5, orders: [] })
+    coach({ id: 'cover', text: '빨간 조준이 여럿 뜨면 전원 엄폐! 서 있는 모래주머니도 보수됩니다', anchor: 'command' })
+  },
+  'coach-build': () => {
+    v2Prep({ wave: 2, orders: [], synergies: [] })
+    coach({ id: 'build', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다', anchor: 'field' })
   },
   lose: () => {
     v2Fight({ wave: 7, baseHp: 0, defcon: 1, phase: 'settle' })
@@ -143,7 +147,7 @@ const V2_STEPS: Record<string, () => void> = {
       applyDemoHud({
         ...currentDemoHud,
         command: Math.min(100, (currentDemoHud.command ?? 0) + 1),
-        focusCooldown: Math.max(0, 6 - (Math.floor(t / 10) % 9)),
+        focusCooldown: Math.max(0, 5 - (Math.floor(t / 10) % 8)),
         boss: { name: '장갑차', ratio: 1 - (t % 200) / 200 },
       })
     }, 100)
