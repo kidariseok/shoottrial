@@ -1,7 +1,7 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
 import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, ELITE, isElite, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey, type SoldierKey } from '../data'
 import { playAt } from '../audio'
-import { gunMult, isAir, activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
+import { gunMult, topMult, isAir, activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
 import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
@@ -305,9 +305,10 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
   // 집중 사격 표적이 사거리 안이면 먼저 고른다
   const seek = (a: Ally, range: number): Enemy | null => focusTarget(a, enemies, range, focus)
   // 직사 한 발: 작전 카드·집중 사격·치명타를 곱하고, 잔해에 막히고, 제압을 쌓는다
-  const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => {
-    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * gunMult(a.unit.card, e.type, a.col === e.col)
-    if (e.type === 'tank' && gunMult(a.unit.card, e.type, a.col === e.col) < 1) deflect(scene, e, ctx.clock)
+  const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean; above?: boolean }) => {
+    const plate = o.above ? topMult(e.type) : gunMult(a.unit.card, e.type, a.col === e.col)
+    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * plate
+    if (e.type === 'tank' && plate < 1) deflect(scene, e, ctx.clock)
     if (e === focus) dmg *= COMMAND.focusMult
     if (e.supp.left > 0) dmg *= 1 + mods.suppressedDmg
     const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
 import { CARD_KEYS, CARDS, COMBAT, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, strafed, strafeLane, suppressAmount, turnTo, unitInfoRows, waveHp } from '../src/rules'
+import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, strafed, strafeLane, suppressAmount, topMult, turnTo, unitInfoRows, waveHp } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -98,6 +98,14 @@ describe('K9 자주포반의 표적', () => {
     expect(busiestCol([foe(0, 1), foe(3, 4)])).toBe(3)
     expect(busiestCol([foe(1, 1, 0)])).toBe(-1)
     expect(busiestCol([])).toBe(-1)
+  })
+})
+
+describe('위에서 떨어지는 포탄', () => {
+  it('전차의 정면 장갑을 지나치고, 다른 적에게는 그대로다', () => {
+    expect(topMult('tank')).toBe(ELITE.top)
+    expect(topMult('tank')).toBeGreaterThan(gunMult('heli', 'tank', true))
+    for (const type of ['infantry', 'boss', 'drone'] as const) expect(topMult(type)).toBe(1)
   })
 })
 

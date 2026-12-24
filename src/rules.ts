@@ -1191,6 +1191,8 @@ export function gunMult(card: CardKey, type: EnemyType, sameCol = false): number
   if (isAir(type)) return AIR.guns.includes(card) ? AIR.mult : 1
   return type === 'tank' && sameCol && TANK.guns.includes(card) ? TANK.front : 1
 }
+// 위에서 떨어지는 정예의 포탄은 전차의 정면 장갑을 지나친다
+export const topMult = (type: EnemyType): number => type === 'tank' ? ELITE.top : 1
 export const isHeavy = (type: EnemyType): boolean => HEAVY.includes(type)
 // "전차 2대 · 장갑차 1대". 없으면 빈 글
 export function heavyText(types: readonly EnemyType[]): string { // 이름과 수는 줄이 바뀌어도 붙어 다닌다(\u00a0)

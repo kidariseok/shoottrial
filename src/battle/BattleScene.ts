@@ -3,7 +3,7 @@ import { forecastStrip, type Forecast, guideBottom, hudBottom, scoutStrip } from
 import { SCOUT, TRAINING, COACH, COMMAND, COVER, ELITE, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, isElite, type EliteKey, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { heavyText, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { heavyText, topMult, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { awardMedals, eliteOf, frontOf, levelOf, proveElite, recordHeld } from '../career'
 import { CAREER, FRONTS, LEVELS } from '../data-career'
 import { medalsEarned } from '../medals'
@@ -1080,7 +1080,7 @@ export class BattleScene extends Scene {
     stopSfx(s) // 2배속이면 낙하음이 첫 포탄보다 길다
     playAt(s.gun ? BATTLE_AUDIO.explosion : BATTLE_AUDIO.supportBlast, s.col)
     for (const e of supportHits(s.col, y, s.gun ? this.enemies.filter((o) => !isAir(o.type)) : this.enemies)) {
-      hurtEnemy(this, e, supportHit(s.damage, e.type), s.gun?.unit)
+      hurtEnemy(this, e, supportHit(s.damage, e.type) * (s.gun ? topMult(e.type) : 1), s.gun?.unit)
       if (e.hp <= 0) s.kills += 1
     }
     explosion(this, p.x, p.y)

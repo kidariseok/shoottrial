@@ -95,6 +95,8 @@ export const ELITE = {
   perWave: 0.1,
   // flash: 던지는 간격(초), radius: 터지는 반지름(칸), stun: 멈추는 초, crowd: 조준하는 적이 없어도 던지는 수, reach: 던지는 거리(칸), flight: 날아가는 초
   commando: { burst: 3, flash: 12, radius: 1.6, stun: 1.5, crowd: 3, reach: 6, flight: 0.35 },
+  // 위에서 떨어지는 포탄(K9 자주포반·공격헬기)은 전차의 정면 장갑을 지나친다: 전차에 주는 피해 배율
+  top: 2.5,
   // sam: 유도탄 간격(초), flight: 날아가 맞기까지(초), airMult: 날아다니는 적에게 주는 피해 배율(소총 한 발 기준)
   shingung: { sam: 2, flight: 0.14, airMult: 12 },
   // delay: 첫 포탄이 떨어지기까지(초). 떨어지는 자리·간격·장갑 배율은 플레이어의 포격(SUPPORT)과 같고 한 발 피해만 CARDS.k9.atk다

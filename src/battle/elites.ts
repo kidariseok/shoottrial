@@ -12,7 +12,7 @@ import type { Ally } from './units'
 import { gunMouth, heliBoom, heliCall, heliPass, heliShot, kickGun, turnGun } from './vehicles'
 
 // 정예 병과의 싸우는 법(docs/V2-DESIGN.md §6.9). 부상·기절·엄폐·공격 간격(iv)은 units.ts가 보통 병사와 똑같이 처리한 뒤에 부른다
-type Shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => void
+type Shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean; above?: boolean }) => void
 export type EliteCtx = {
   scene: Scene
   board: Board
@@ -161,7 +161,7 @@ function callHeli(ctx: EliteCtx, a: Ally, atk: number): boolean {
     for (const e of strafed(ctx.enemies, x, y, done)) {
       done.add(e)
       heliBoom(ctx.scene, e.view.x, e.view.y)
-      ctx.shoot(a, e, atk * mult, {})
+      ctx.shoot(a, e, atk * mult, { above: true })
     }
   })
   return true
