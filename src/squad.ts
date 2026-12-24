@@ -18,6 +18,12 @@ export function shopPool(squad: readonly CardKey[], newUnlock: CardKey | null): 
 // "추천 편성" 단추가 담는 병과. 해금하지 않은 자리는 squadPool이 지금 규칙대로 채운다
 export const RECOMMENDED: readonly CardKey[] = ['rifle', 'sniper', 'blower', 'cook', 'mortar', 'antitank', 'mg', 'engineer']
 
+// 지금 고른 병과가 추천 편성과 같은가. 해금하지 않은 자리를 채운 것까지 견준다
+export const isRecommended = (unlocked: readonly CardKey[], picked: readonly CardKey[]): boolean => {
+  const want = squadPool(unlocked, RECOMMENDED)
+  return want.length === picked.length && want.every((c) => picked.includes(c))
+}
+
 // 없으면 곤란한 역할, 급한 순서. 하나만 알려 준다
 const NEEDS: readonly { cards: readonly CardKey[]; text: string }[] = [
   { cards: ['antitank'], text: '장갑차를 상대할 병과가 없습니다.' },

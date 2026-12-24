@@ -2,9 +2,12 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
+import { loadRuns } from '../battle/persist'
+import { clock, notWonWith, RESULT_NAMES } from '../goals'
+import { WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
-import { RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -419,6 +422,23 @@ function codexBody(): HTMLElement {
   return grid
 }
 
+// 최근 다섯 판, 새 판이 위. 훈련은 판 기록에 남지 않는다
+const RECENT = 5
+function recentRuns(): HTMLElement {
+  const runs = loadRuns().slice(-RECENT).reverse()
+  if (runs.length === 0) return el('p', 'lobby-panel-note recent-empty', '아직 기록이 없습니다. 이 창을 닫고 오른쪽 아래 "출전 준비"를 누르면 첫 판이 시작됩니다.')
+  const box = el('div', 'recent-runs')
+  box.append(el('div', 'lobby-record-label', '최근 전적 (맨 위가 마지막 판)'))
+  for (const r of runs) {
+    const row = el('div', `recent-run ${r.result}`)
+    const bar = el('div', 'goal-bar')
+    for (let w = 1; w <= WAVES.length; w++) bar.append(el('span', w <= r.wave ? 'on' : ''))
+    row.append(el('strong', 'recent-result', RESULT_NAMES[r.result]), bar, el('span', 'recent-wave', `${r.wave}웨이브`), el('span', 'recent-time', clock(r.sec)))
+    box.append(row)
+  }
+  return box
+}
+
 function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
@@ -433,7 +453,7 @@ function boardBody(): HTMLElement {
   const retrain = el('button', 'mil-btn lobby-rebrief-btn lobby-retrain-btn', '훈련 다시 하기') as HTMLButtonElement
   retrain.type = 'button'
   retrain.addEventListener('click', startTraining)
-  box.append(row, notice, rebrief, retrain)
+  box.append(row, recentRuns(), notice, rebrief, retrain)
   return box
 }
 
@@ -586,6 +606,8 @@ function openSquad(unlocked: CardKey[]): void {
   const advice = el('div', 'squad-advice')
   advice.append(gap, branches)
   const items = new Map<CardKey, HTMLElement>()
+  const notWon = notWonWith(currentSave)
+  if (notWon.length > 0) grid.append(el('p', 'squad-goal', `아직 함께 이기지 않은 병과 ${notWon.length}종: ${notWon.map(getCardName).join(' · ')}`))
   // 누르면 화면의 선택만 바뀐다. 저장은 "이대로 출전"에서 한다
   const rec = el('button', 'mil-btn squad-rec', '추천 편성') as HTMLButtonElement
   rec.type = 'button'
@@ -606,6 +628,9 @@ function openSquad(unlocked: CardKey[]): void {
     note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
     note.classList.toggle('warn', warning !== undefined)
     go.disabled = left > 0
+    const same = isRecommended(unlocked, [...picked])
+    rec.replaceChildren(el('span', '', '추천 편성'), ...(same ? [el('small', '', '지금 편성')] : []))
+    rec.setAttribute('aria-pressed', String(same))
     const lack = squadGap([...picked])
     gap.textContent = lack ?? '장갑차 상대·치료·앞줄 병과가 모두 있습니다.'
     gap.classList.toggle('warn', lack !== null)
@@ -626,6 +651,7 @@ function openSquad(unlocked: CardKey[]): void {
       el('div', 'lobby-codex-sub', `보급 ${CARDS[card].cost} · ${role.role}`),
       el('div', 'lobby-codex-sub', fixed ? '고정 · 시작 신병' : role.summary)
     )
+    if (notWon.includes(card)) item.append(el('div', 'lobby-codex-sub squad-new', '☆ 첫 승리 전'))
     item.addEventListener('click', () => {
       if (fixed) return paint('소총수는 시작 신병과 합쳐야 해서 늘 함께 갑니다.')
       if (!picked.has(card) && picked.size >= SQUAD.size) return paint(`${SQUAD.size}종이 찼습니다. 뺄 병과를 먼저 누르세요.`)

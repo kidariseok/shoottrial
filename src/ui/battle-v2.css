@@ -1229,3 +1229,9 @@
     animation: none;
   }
 }
+
+/* T-140 장갑차가 여럿일 때: 같은 줄을 나눠 쓴다 */
+.hud-boss-list { flex: 1; min-width: 0; display: flex; gap: 10px; }
+.hud-boss-list.hidden, .hud-boss-track.hidden { display: none; }
+.hud-boss-part { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; }
+.hud-boss-val { font-variant-numeric: tabular-nums; }

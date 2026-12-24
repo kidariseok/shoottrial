@@ -4,7 +4,7 @@ import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'pha
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
-import { nextGoal } from '../goals'
+import { goalLabel, nextGoal } from '../goals'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
 import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, type PanelKind } from './lobby'
 import {
@@ -124,6 +124,7 @@ const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
 const HUD_H = 84
+const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
   private offY = 0
@@ -318,11 +319,12 @@ export class WalkScene extends Scene {
       this.add.rectangle(0, this.offY, W, MAP_H, 0x2a2f26).setOrigin(0, 0).setDepth(-10)
       for (const c of this.colliders) this.add.rectangle(c.x, c.y, c.w, c.h, 0x4b5320).setOrigin(0, 0).setDepth(-9).setStrokeStyle(3, 0x6f7a36)
     }
+    const signMax = H - this.safeBottom - GOAL.up - GOAL.h / 2 - 26 // 짧은 화면에서는 팻말을 목표 상자 위로 올린다
     for (const z of this.zones) {
       if (z.spot.kind === 'npc') continue
       const marker = z.spot.marker
       const x = marker ? marker.x * W : z.x
-      const y = marker ? marker.y * MAP_H + this.offY : z.y
+      const y = Math.min(signMax, marker ? marker.y * MAP_H + this.offY : z.y)
       this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
     }
   }
@@ -474,12 +476,12 @@ export class WalkScene extends Scene {
   // 왼쪽 아래: 다음 목표 하나와 진행 막대. "출전 준비" 버튼과 같은 높이다
   private makeGoal(bottomBase: number): void {
     const goal = nextGoal(getLobbySave(), squadUnlocked())
-    const x = 16, w = 480, h = 84, pad = 14
-    const top = bottomBase - 56 - h / 2
+    const x = 16, w = 480, h = GOAL.h, pad = 14
+    const top = bottomBase - GOAL.up - h / 2
     const text = (tx: number, ty: number, s: string, size: number, color: string): GameObjects.Text =>
       this.add.text(tx, ty, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setDepth(906)
     this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
-    text(x + pad, top + 8, '다음 목표', 17, '#e8c35a')
+    text(x + pad, top + 8, goalLabel(goal), 17, '#e8c35a')
     text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
     text(x + pad, top + 31, goal.text, 24, '#ece6d3')
     const gap = 4

@@ -86,9 +86,20 @@ describe('결과 화면 한 줄', () => {
   it('마지막 HUD에서 확실한 것만 말한다', () => {
     expect(resultHighlight(true, FIGHT)).toContain('하나도 잃지 않고')
     expect(resultHighlight(true, { ...FIGHT, lines: [false, false, true, true, false] })).toContain('저지선 2개')
-    expect(resultHighlight(false, FIGHT)).toContain('소총수 4명')
-    expect(resultHighlight(false, { ...FIGHT, synergies: [] })).toBeNull()
     expect(resultHighlight(false, null)).toBeNull()
+  })
+
+  it('진 판의 활약은 실제로 해낸 일만 말하고, 없으면 숨긴다', () => {
+    const clear = (wave: number) => ({ e: 'wave_clear' as const, wave, supply: 0 })
+    const lost = (wave: number) => ({ e: 'line_lost' as const, wave, col: 0 })
+    const shot = (kills: number) => ({ e: 'fire_support' as const, wave: 2, col: 0, kills })
+    const orders = [{ id: 'rapid', name: '속사 훈련', tier: 1 as const }]
+    expect(resultHighlight(false, { ...FIGHT, orders }, [lost(1)])).toBeNull() // 연계를 켜고 작전 카드를 골라도 막아 낸 웨이브가 없다
+    expect(resultHighlight(false, { ...FIGHT, synergies: [], orders }, [lost(1), clear(1), shot(1)])).toBeNull()
+    expect(resultHighlight(false, FIGHT, [lost(1), clear(1)])).toContain('소총수 4명')
+    expect(resultHighlight(false, FIGHT, [lost(1), { e: 'merge', card: 'mg', rank: 3 }, { e: 'merge', card: 'sniper', rank: 4 }])).toBe('저격수 한 명을 병장까지 키움')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), lost(3), clear(3)])).toBe('2웨이브까지 저지선을 모두 지킴')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), shot(2), shot(6)])).toBe('K9 포격 한 번으로 적 6명 격퇴')
   })
 
   it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 저지를 알려 준다', () => {
@@ -252,6 +263,21 @@ describe('전투 화면 동작', () => {
     expect(commands()[1]!.classList.contains('aiming')).toBe(true)
   })
 
+  it('장갑차가 둘이면 열과 체력을 나눠 적고, 목록이 없으면 지금 막대로 돌아간다', () => {
+    screens.bindBattle(v2())
+    const boss = { name: '장갑차', ratio: 0.84 }
+    screens.hud({ ...FIGHT, boss, bosses: [{ col: 1, hp: 2010, maxHp: 2400 }, { col: 3, hp: 2400, maxHp: 2400 }] })
+    expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['2열 84%', '4열 100%'])
+    expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, false])
+    screens.hud({ ...FIGHT, bosses: [{ col: 3, hp: 1, maxHp: 2400 }] })
+    expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['4열 1%'])
+    screens.hud({ ...FIGHT, boss })
+    expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, true])
+    expect(ui.one('hud-boss').textContent).toContain('84%')
+    screens.hud({ ...FIGHT, bosses: [] })
+    expect(hidden('hud-boss')).toBe(true)
+  })
+
   it('보스가 살아 있을 때만 체력 막대가 나오고, 고른 작전 카드는 HUD에 남는다', () => {
     screens.bindBattle(v2())
     screens.hud({ ...FIGHT, boss: { name: '장갑차', ratio: 0.421 }, orders: [{ id: 'ap', name: '철갑탄 지급', tier: 1 }] })
@@ -336,6 +362,21 @@ describe('전투 화면 동작', () => {
     expect(hidden('order-tip')).toBe(true)
   })
 
+  it('가장 많이 잡은 병사가 있으면 활약의 첫 줄이고, 0명이거나 포기했으면 말하지 않는다', () => {
+    screens.hud(FIGHT)
+    const show = (o: object) => screens.result({ win: true, wave: 10, kills: 37, ...o }, vi.fn(), vi.fn())
+    show({ ace: { name: '문기관', card: 'mg', kills: 23 } })
+    expect(ui.one('result-best').textContent).toBe('문기관(기관총사수)이 23명을 막아 냈습니다')
+    expect(ui.all('result-ace')).toHaveLength(1)
+    show({ ace: { name: '이소라', card: 'rifle', kills: 1 } })
+    expect(ui.one('result-best').textContent).toBe('이소라(소총수)가 1명을 막아 냈습니다')
+    show({ ace: { name: '문기관', card: 'mg', kills: 0 } })
+    expect(ui.one('result-best').textContent).toContain('저지선')
+    expect(ui.all('result-ace')).toHaveLength(0)
+    show({ win: false, gaveUp: true, ace: { name: '문기관', card: 'mg', kills: 5 } })
+    expect(ui.all('result-best')).toHaveLength(0)
+  })
+
   it('결과 화면에 도달 웨이브·처치·활약이 나오고, 포기하면 활약을 말하지 않는다', () => {
     screens.bindBattle(v2())
     screens.hud(FIGHT)
@@ -343,7 +384,9 @@ describe('전투 화면 동작', () => {
     screens.result({ win: false, wave: 4, kills: 37 }, vi.fn(), vi.fn())
     expect(ui.all('result-num').map((n) => n.textContent)).toEqual(['4 / 10', '37명'])
     expect(ui.all('result-step').map((s) => s.className.replace('result-step', '').trim())).toEqual(['done', 'done', 'done', 'lost', '', '', '', '', '', ''])
-    expect(ui.one('result-best').textContent).toContain('소총수 4명')
+    expect(ui.all('result-best')).toHaveLength(0) // 판 기록이 없으면 내세울 것도 없다
+    screens.result({ win: true, wave: 10, kills: 37 }, vi.fn(), vi.fn())
+    expect(ui.one('result-best').textContent).toContain('하나도 잃지 않고')
     screens.result({ win: false, wave: 4, kills: 37, gaveUp: true }, vi.fn(), vi.fn())
     expect(ui.all('result-best')).toHaveLength(0)
     expect(ui.all('result-tip')).toHaveLength(0)

@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
+import { CARDS, ENEMIES, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -17,6 +17,7 @@ import {
   getRankBars,
   getRankName,
   isSameHud,
+  aceText,
   resultHighlight,
   resultTip,
   hudChips,
@@ -27,7 +28,7 @@ import { soldierSheet } from './soldier-card'
 import { loadRuns } from '../battle/persist'
 import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
-import { lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
+import { betterText, goalLabel, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
 import { squadPool } from '../squad'
 import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
@@ -59,6 +60,7 @@ export type Hud = {
   aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
+  bosses?: { col: number; hp: number; maxHp: number }[] // 살아 있는 장갑차마다 하나. col은 0부터. 없으면 boss로 그린다
   training?: { no: number; of: number } // 훈련 중이면 웨이브 대신 몇 번째인지 보여 준다
 }
 export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
@@ -143,6 +145,8 @@ interface UiRefs {
   bossName: HTMLElement
   bossFill: HTMLElement
   bossVal: HTMLElement
+  bossTrack: HTMLElement
+  bossList: HTMLElement
   synergyRail: HTMLElement
   ordersEl: HTMLElement
   orderTip: HTMLElement
@@ -257,7 +261,8 @@ function ensureRefs(): UiRefs | null {
   const bossFill = el('div', 'hud-boss-fill')
   bossTrack.append(bossFill)
   const bossVal = el('span', '')
-  bossEl.append(bossName, bossTrack, bossVal)
+  const bossList = el('div', 'hud-boss-list hidden')
+  bossEl.append(bossName, bossTrack, bossVal, bossList)
   const synergyRail = el('div', 'ui-synergy-rail')
   const ordersEl = el('button', 'hud-orders')
   ordersEl.type = 'button'
@@ -429,6 +434,8 @@ function ensureRefs(): UiRefs | null {
     bossName,
     bossFill,
     bossVal,
+    bossTrack,
+    bossList,
     synergyRail,
     ordersEl,
     orderTip,
@@ -570,6 +577,27 @@ function openPauseModal(): void {
   r.pauseBackdrop.classList.remove('hidden')
 }
 
+// 장갑차가 여럿이면 한 줄을 나눠 열 번호와 체력을 따로 적는다. 대수가 같으면 칸을 다시 만들지 않아 막대가 이어서 줄어든다
+function drawBosses(list: HTMLElement, bosses: NonNullable<Hud['bosses']>): void {
+  if (list.children.length !== bosses.length) {
+    list.replaceChildren(
+      ...bosses.map(() => {
+        const part = el('div', 'hud-boss-part')
+        const track = el('div', 'hud-boss-track')
+        track.append(el('div', 'hud-boss-fill'))
+        part.append(track, el('span', 'hud-boss-val'))
+        return part
+      })
+    )
+  }
+  bosses.forEach((b, i) => {
+    const part = list.children[i] as HTMLElement
+    const ratio = b.maxHp > 0 ? Math.max(0, Math.min(1, b.hp / b.maxHp)) : 0
+    part.style.setProperty('--boss', String(ratio))
+    part.children[1]!.textContent = `${b.col + 1}열 ${Math.ceil(ratio * 100)}%`
+  })
+}
+
 export function hud(h: Hud): void {
   const r = ensureRefs()
   if (!r) return
@@ -627,7 +655,9 @@ export function hud(h: Hud): void {
   r.noteEl.textContent = note?.text ?? ''
   r.statusEl.classList.toggle('hidden', h.command === undefined && note === null)
 
-  const boss = h.boss ?? null
+  const bosses = h.bosses ?? []
+  const split = bosses.length > 0
+  const boss = split ? { name: ENEMIES.boss.name, ratio: 0 } : h.boss ?? null
   r.hudEl.classList.toggle('has-boss', boss !== null)
   r.bossEl.classList.toggle('hidden', boss === null)
   if (boss) {
@@ -635,6 +665,9 @@ export function hud(h: Hud): void {
     r.bossFill.style.setProperty('--boss', String(Math.max(0, Math.min(1, boss.ratio))))
     r.bossVal.textContent = `${Math.ceil(boss.ratio * 100)}%`
   }
+  for (const one of [r.bossTrack, r.bossVal]) one.classList.toggle('hidden', split)
+  r.bossList.classList.toggle('hidden', !split)
+  drawBosses(r.bossList, bosses)
 
   const orders = h.orders ?? []
   const chips = hudChips(h)
@@ -970,7 +1003,7 @@ export function banner(text: string, kind: 'flag' | 'defcon' | 'info'): void {
 }
 
 export function result(
-  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean },
+  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean; ace?: { name: string; card: CardKey; kills: number } },
   onAgain: () => void,
   onLobby: () => void
 ): void {
@@ -1014,10 +1047,23 @@ export function result(
   }
   body.append(tiles, steps)
 
-  const best = r.gaveUp ? null : resultHighlight(r.win, lastHud)
+  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
+  const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
+  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
+  const ace = !r.gaveUp && r.ace && r.ace.kills >= 1 ? r.ace : null
+  const best = r.gaveUp ? null : ace ? aceText(ace) : resultHighlight(r.win, lastHud, run?.events)
   if (best) {
     const line = el('div', 'result-line')
     line.append(el('div', 'result-cap', '이번 판의 활약'), el('div', 'result-best', best))
+    if (ace) {
+      const face = document.createElement('img')
+      face.className = 'result-ace'
+      face.alt = ''
+      face.src = `/assets/card_${ace.card}.png`
+      face.addEventListener('error', () => face.remove(), { once: true })
+      line.classList.add('with-ace')
+      line.append(face)
+    }
     body.append(line)
   }
   if (r.unlocked) {
@@ -1025,21 +1071,21 @@ export function result(
     line.append(el('div', 'result-cap', '새 해금 카드'), el('div', 'result-best', getCardName(r.unlocked)))
     body.append(line)
   }
-  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
-  const last = loadRuns().at(-1)
-  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
   const before = getLobbySave()
   const unlocked = squadUnlocked()
   const squad = squadPool(unlocked, debug.squad ?? before.squad)
-  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events)
+  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events, r.wave)
   if (loss) {
-    const advice = waveAdvice(loss.wave, unlocked, squad)
-    body.append(el('div', 'result-line result-tip result-why', [lossText(loss), advice].filter(Boolean).join(' ')))
+    const advice = waveAdvice(loss.wave, unlocked, squad, loss.by)
+    const why = el('div', 'result-line result-tip result-why')
+    why.append(el('div', '', lossText(loss)))
+    if (advice) why.append(el('div', 'result-advice', advice))
+    body.append(why)
   } else {
     const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
     if (tip) body.append(el('div', 'result-line result-tip', tip))
   }
-  const record = recordText(before.bestWave, r.wave)
+  const record = recordText(before.bestWave, r.wave) ?? (run ? betterText(prev, run) : null)
   if (record) steps.after(el('div', 'result-record', record))
   // 이긴 기록은 진짜 판이 끝났을 때만 한 번 적는다
   const left = lastHud?.lines.filter(Boolean).length ?? 0
@@ -1049,7 +1095,7 @@ export function result(
   const goalBox = el('div', 'result-line goal')
   const bar = el('div', 'goal-bar')
   for (let i = 0; i < goal.of; i++) bar.append(el('span', i < goal.now ? 'on' : ''))
-  goalBox.append(el('div', 'result-cap', '다음 목표'), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
+  goalBox.append(el('div', 'result-cap', goalLabel(goal)), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
   body.append(goalBox)
 
   const actions = document.createElement('div')

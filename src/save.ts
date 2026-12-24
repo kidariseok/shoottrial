@@ -119,19 +119,25 @@ async function read(): Promise<Save> {
   return parseSave(raw)
 }
 
-export async function save(data: Save): Promise<void> {
-  const done = prefsSet(SAVE_KEY, JSON.stringify(data))
+// 아직 끝나지 않은 patchSave들. 그 사이에 부른 save()의 값에는 이 변경이 들어 있을 수 없다
+const patching = new Set<(s: Save) => Save>()
+
+// 앞선 쓰기 뒤에 줄을 선다. 값은 부른 순간의 것이고, 끝나지 않은 patchSave의 변경을 얹어 적는다
+export function save(data: Save): Promise<void> {
+  const text = JSON.stringify([...patching].reduce((s, change) => change(s), data))
+  const done = writing.then(() => prefsSet(SAVE_KEY, text))
   writing = done.catch(() => {})
-  await done
+  return done
 }
 
 // 저장된 값을 읽어 고쳐 쓴다. 앞선 쓰기가 끝난 뒤에 읽고, 다음 읽기는 이 쓰기를 기다린다
 export function patchSave(change: (s: Save) => Save): Promise<Save> {
+  patching.add(change)
   const done = writing.then(async () => {
     const next = change(await read())
     await prefsSet(SAVE_KEY, JSON.stringify(next))
     return next
-  })
+  }).finally(() => patching.delete(change))
   writing = done.catch(() => {})
   return done
 }

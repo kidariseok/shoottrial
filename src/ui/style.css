@@ -1672,3 +1672,23 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
 
 /* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
 .briefing-tap-hint { margin-top: auto; min-width: 150px; }
+
+/* T-140 게시판 최근 전적 */
+.recent-runs { display: flex; flex-direction: column; gap: 6px; }
+.recent-run { display: grid; grid-template-columns: 34px 1fr 58px 64px; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--text-cream); white-space: nowrap; }
+.recent-run .goal-bar { margin: 0; }
+.recent-run.win .recent-result { color: var(--gold-bright); }
+.recent-run:not(.win) .goal-bar span.on { background: var(--text-dim); }
+.recent-wave, .recent-time { text-align: right; font-variant-numeric: tabular-nums; }
+.recent-empty, .result-record, .result-best { word-break: keep-all; }
+/* T-140 가장 많이 잡은 병사 */
+.with-ace { position: relative; min-height: 44px; padding-left: 52px; }
+.result-ace { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; object-fit: contain; }
+.result-why { word-break: keep-all; }
+.result-advice { margin-top: 6px; }
+
+/* T-140 편성 화면: 함께 이기지 않은 병과와 추천 편성의 상태 */
+.squad-goal { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 18px; word-break: keep-all; color: var(--gold-bright); }
+.squad-card .squad-new { color: var(--gold-bright); font-weight: 800; }
+.squad-rec { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.squad-rec small { font-size: 12px; color: var(--gold-bright); }
