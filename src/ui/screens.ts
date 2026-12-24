@@ -38,6 +38,7 @@ import { dDay, proveElite, recordHeld, servedRatio, type Gain } from '../career'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, MEDALS, type EliteId, type MedalId } from '../data-career'
 import { stageOf } from '../stages'
 import { eliteIcon, medalIcon } from './medal'
+import { endingBack, endingFirst } from './ending'
 import { frontScene } from './front-map'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
@@ -1145,7 +1146,7 @@ export function result(
   againBtn.addEventListener('click', () => {
     stopCount()
     refsObj.resultBackdrop.classList.add('hidden')
-    onAgain()
+    endingFirst(onAgain)
   })
 
   const lobbyBtn = document.createElement('button')
@@ -1546,6 +1547,7 @@ export function confirmExit(onYes: () => void, onNo: () => void): void {
 }
 
 export function handleBack(onExit: () => void): void {
+  if (endingBack()) return
   if (closeMoments) return closeMoments()
   if (refs && !refs.cardInfoBackdrop.classList.contains('hidden')) {
     cardInfo(null)

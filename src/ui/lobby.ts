@@ -12,6 +12,7 @@ import { defaultSave, load, offersTraining, patchSave, save, type Save } from '.
 import { hapticImpact, hapticSelection } from '../platform'
 import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { endingFirst } from './ending'
 import { frontMapBody } from './front-map'
 import { itemSvg } from './locker'
 import { eliteIcon } from './medal'
@@ -380,6 +381,7 @@ export async function showLobby(): Promise<void> {
     else if (step === 'map') openMap()
     else openPanel(step as PanelKind)
   }
+  endingFirst(() => playBgm('bgm_lobby')) // 전쟁을 끝낸 사람은 전역부터 한다
 }
 
 // 생활관 그림을 다 받은 뒤 WalkScene이 부른다. 받는 중에 훈련으로 넘어가면 같은 그림을 두 번 받는다
