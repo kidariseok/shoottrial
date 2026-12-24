@@ -1,2 +1,212 @@
 // v2 연출 수치(T-132 소유). 게임 규칙 수치는 여기 두지 않는다(docs/V2-DESIGN.md §9)
-export const FX2 = {}
+// 길이는 논리 좌표 px, 시간은 게임 기준 ms(트윈이라 2배속이면 절반, 일시정지면 멈춘다)
+export const FX2 = {
+  // 모든 연출이 쓰는 텍스처 한 장(코드로 그린다). 한 장이라 휴대폰에서 텍스처를 갈아 끼우지 않는다. [x, y, 폭, 높이]
+  // dot·square·glow·plus는 data.ts FX.kinds의 tex 이름과 크기를 그대로 따른다
+  sheet: {
+    key: 'fx2',
+    w: 512,
+    h: 256,
+    frames: {
+      glow: [0, 0, 64, 64],
+      dot: [66, 0, 16, 16],
+      square: [84, 0, 12, 12],
+      plus: [66, 18, 28, 28],
+      px: [66, 50, 8, 8],
+      flake: [78, 50, 12, 12],
+      ring: [98, 0, 124, 124],
+      puff: [224, 0, 94, 94],
+      star: [320, 0, 124, 124],
+      chunk: [448, 0, 18, 14],
+      grenade: [468, 0, 20, 20],
+      shell: [490, 0, 18, 30],
+      rocket: [448, 32, 60, 22],
+      drop: [448, 56, 4, 40],
+      shadow: [454, 56, 56, 26],
+      chevron: [454, 84, 56, 38],
+      scorchA: [0, 128, 158, 96],
+      scorchB: [160, 128, 158, 96],
+      reticle: [320, 128, 124, 124],
+      streak: [0, 230, 126, 14],
+      hazard: [128, 228, 190, 20],
+    },
+  },
+  // 동시에 살아 있을 수 있는 수. 단계별 배율(auto.scale)이 곱해진다. shots가 가득 차도 로켓·수류탄(big)은 보인다
+  max: { shots: 60, big: 44, scorch: 18, weather: 90 },
+  // 스스로 줄이기: 프레임이 low 아래로 downSec 이어지면 한 단계 낮추고, high 이상이 upSec 이어지면 한 단계 올린다
+  // 다시 떨어질 때마다 올리는 데 걸리는 시간을 두 배로 늘린다(오르락내리락 방지). BattleScene의 저사양 전환(40 아래 2초)은 그대로 따로 돈다
+  auto: { low: 50, high: 57, downSec: 1, upSec: 5, upMaxSec: 60, graceSec: 3, scale: [1, 0.65, 0.4] },
+  // 넓은 번쩍임 제한: windowMs 안에 max번까지. mergeMs 안에 겹친 것은 한 번으로 본다(화력 지원 8칸 동시 폭발). 실제 시간 기준이라 2배속이어도 3Hz를 넘지 않는다
+  flash: { max: 3, windowMs: 1000, mergeMs: 60 },
+  depth: { weather: 48, shadow: 48, over: 50, overlay: 60, text: 61 },
+
+  // ---- 탄 ----
+  // 색: 아군 금색, 적 붉은색(가산 빛으로만 쓴다. 떨어지거나 땅에 남는 붉은 조각은 만들지 않는다)
+  side: {
+    ally: { tint: 0xffe066, glow: 0xfff3b0, spark: 'spark' },
+    enemy: { tint: 0xff5a3c, glow: 0xff9a6a, spark: 'sparkFoe' },
+  },
+  // len·thick은 streak 그림 배율. 피해는 이미 끝났으므로 maxMs를 짧게 둔다. spread는 탄착이 흩어지는 폭
+  bullet: {
+    pxPerMs: 3.4,
+    minMs: 80,
+    maxMs: 170,
+    startLen: 0.2, // 총구에서 짧게 시작해 늘어난다
+    rifle: { len: 0.8, thick: 0.75, spread: 0, sparks: 4, star: 46 },
+    mg: { len: 0.6, thick: 0.6, spread: 14, sparks: 2, star: 34 },
+    heavy: { len: 1.15, thick: 1.5, spread: 0, sparks: 7, star: 92 },
+    starMs: 110,
+    starAlpha: 0.9,
+    heavyRing: { from: 24, to: 110, ms: 240, alpha: 0.6 },
+  },
+  muzzle: { px: 120, ms: 90, alpha: 0.5, color: 0xffd98a }, // 총구 불빛이 주변 땅을 잠깐 비춘다
+
+  // ---- 폭발 ---- 한 곳에서 크게 터질 때만 더해지는 것(여러 칸이 한꺼번에 터지면 생략한다)
+  blast: { starPx: 300, starMs: 150, starColor: 0xfff0c0, starAlpha: 0.9, dust: { from: 60, to: 330, ms: 520, alpha: 0.4, color: 0xb7a787 } },
+
+  // ---- 로켓·수류탄 ----
+  rocket: { scale: 1.15, glowPx: 70, glowColor: 0xffa040, glowAlpha: 0.95, tail: 26, trailPx: 13, shadowDy: 30, shadowAlpha: 0.4, blastDust: 5 },
+  // arc: 높이 = 거리 x ratio(최소·최대). grow: 꼭대기에서 커지는 비율(위로 솟는 느낌)
+  lob: {
+    grenade: { frame: 'grenade', scale: 1.4, ratio: 0.4, min: 110, max: 240, grow: 0.45, spin: 9, trailPx: 0 },
+    shell: { frame: 'shell', scale: 1.3, ratio: 0.7, min: 260, max: 460, grow: 0.6, spin: 0, trailPx: 26 },
+    shadowScale: 0.8,
+    shadowAlpha: 0.5,
+    shadowMin: 0.45, // 꼭대기에서 그림자가 줄어드는 비율
+  },
+
+  // ---- 땅에 남는 그을음 ----
+  // 무채색. 오래된 것일수록 옅다. mergeRatio: 반지름의 이 비율 안에 이미 있으면 새로 만들지 않고 갱신한다
+  scorch: { alphaOld: 0.35, alphaNew: 0.92, mergeRatio: 0.55, tilt: 0.18, emberColor: 0xff8a3a, emberAlpha: 0.75, emberMs: 950, emberFrom: 1.4, emberFlat: 0.6 },
+
+  // ---- 엄폐물 ----
+  cover: { hitDust: 2, hitBits: 2, breakCloud: 2, ring: { from: 40, to: 210, ms: 380, alpha: 0.55, color: 0xcdbb95, flat: 0.55, solid: true } },
+
+  // ---- 표시 ----
+  suppress: { color: 0x9fe0ff, drop: 18, scale: 0.85, popScale: 1.4, popMs: 130, holdMs: 330, outMs: 190, textDy: 34, textColor: '#bfe9ff', textRise: 26, textMs: 650, fontPx: 26 },
+  crit: { fontPx: 44, color: '#ffd23a', rise: 64, ms: 760, starPx: 150, starMs: 200, starColor: 0xffd23a, starAlpha: 0.8 },
+
+  // ---- 큰 연출 ---- 전체 길이는 모두 1초 이하(in + hold + out)
+  streak: {
+    y: 0.3, fontPx: 52, color: '#ffe066', stroke: '#2b1d08', strokeW: 8, inMs: 140, holdMs: 520, outMs: 220, popScale: 1.6,
+    barFrom: 260, barTo: 760, barFlat: 0.14, barColor: 0xffb52e, barAlpha: 0.6, barMs: 420,
+  },
+  // y 0.5: DOM 배너(.ui-banner, 화면 38%)와 겹치지 않는다
+  boss: {
+    y: 0.5, bandH: 168, bandColor: 0x120d10, bandAlpha: 0.82, stripeH: 22, stripeTint: 0xff7a2e, inMs: 150, holdMs: 560, outMs: 200, slide: 260,
+    fontPx: 60, nameDy: 16, color: '#ffffff', stroke: '#3a0f08', strokeW: 8, tagPx: 28, tagDy: 42, tagColor: '#ffb15a', edgeColor: 0xff4a2a, edgeAlpha: 0.38, edgeW: 220,
+  },
+  final: {
+    y: 0.3, fontPx: 64, color: '#fff3c4', stroke: '#3a2a08', strokeW: 9, inMs: 160, holdMs: 560, outMs: 240, popScale: 1.8, stars: 20, embers: 12,
+    glow: { from: 120, to: 620, ms: 420, alpha: 0.95, color: 0xfff0c0 },
+    star: { from: 160, to: 520, ms: 520, alpha: 1, color: 0xfff0c0, turn: 0.39 },
+    beam: { from: 720, to: 1150, ms: 360, alpha: 0.9, color: 0xfff0c0, flat: 0.035 },
+    rings: [{ from: 60, to: 420, ms: 460, alpha: 0.85, color: 0xffe066 }, { from: 60, to: 640, ms: 620, alpha: 0.7, color: 0xffe066, delay: 110 }],
+  },
+
+  // ---- 명령 ----
+  command: {
+    focus: { frame: 'reticle', color: 0xffe066, from: 260, to: 118, turn: 1.57, inMs: 260, holdMs: 260, outMs: 160, starPx: 90, starAlpha: 0.7 },
+    grenade: { frame: 'ring', color: 0xffe066, from: 300, to: 130, turn: 0, inMs: 240, holdMs: 0, outMs: 260, starPx: 110, starAlpha: 0.9 },
+    cover: {
+      color: 0x9fe0ff, w: 640, chevrons: 5, scale: 1.2, drop: 46, stagger: 40, inMs: 140, holdMs: 160, outMs: 300, dust: 3, dustDy: 96,
+      dome: { from: 760, to: 900, ms: 620, alpha: 0.5, color: 0x9fe0ff, flat: 0.62, depth: 48 },
+    },
+  },
+
+  // ---- 날씨 ---- 화면 고정 이미터 하나. 살아 있는 수는 max.weather까지. fallMs는 화면 위에서 아래까지 걸리는 시간, windX는 옆으로 밀리는 속도(px/초)
+  weather: {
+    top: -30,
+    warmStepMs: 120, // 시작하자마자 화면이 차 있도록 미리 돌릴 때의 간격
+    snow: { frame: ['flake', 'dot'], fallMs: { min: 8000, max: 15000 }, windX: { min: -30, max: 12 }, scale: { min: 0.35, max: 1 }, alpha: { min: 0.35, max: 0.85 }, tint: [0xffffff, 0xdfeeff], rotate: 0, spreadX: 160 },
+    rain: { frame: ['drop'], fallMs: { min: 950, max: 1300 }, windX: { min: -170, max: -150 }, scale: { min: 0.7, max: 1.25 }, alpha: { min: 0.22, max: 0.5 }, tint: [0xaac8e6, 0xd2e4f5], rotate: 7, spreadX: 220 },
+  },
+
+  text: { suppress: '제압!', streak: '연속 처치', boss: '경고', final: '격퇴!' },
+
+  // ---- 더해지는 파티클 종류 ---- data.ts FX.kinds와 합쳐 같은 상한(400/200)을 나눠 쓴다
+  // zone: 이 반지름 안에 흩어져 난다(explode에 좌표를 주면 cfg의 x·y 범위는 무시되므로 emitZone을 쓴다)
+  kinds: {
+    // 적 탄이 닿은 자리: 주황 빛만, 중력 없이 짧게(붉은 방울처럼 보이지 않게)
+    sparkFoe: {
+      tex: 'dot', n: 4, over: true,
+      cfg: { speed: { min: 120, max: 300 }, angle: { min: 0, max: 360 }, lifespan: { min: 110, max: 220 }, scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0 }, tint: [0xffffff, 0xffd0a0, 0xffa060], blendMode: 'ADD' },
+    },
+    // 로켓·포탄 꼬리 연기
+    trail: {
+      tex: 'puff', n: 1, over: false,
+      cfg: { speed: { min: 4, max: 26 }, angle: { min: 0, max: 360 }, lifespan: { min: 420, max: 780 }, scale: { start: 0.16, end: 0.5 }, alpha: { start: 0.62, end: 0 }, tint: [0xc4c8cc, 0x9da2a7, 0x82878c], gravityY: -18, rotate: { min: 0, max: 360 } },
+    },
+    // 폭발 뒤 위로 오르는 뭉게 연기
+    cloud: {
+      tex: 'puff', n: 6, over: false, zone: 28,
+      cfg: { speed: { min: 18, max: 74 }, angle: { min: -130, max: -50 }, lifespan: { min: 800, max: 1500 }, scale: { start: 0.45, end: 1.35 }, alpha: { start: 0.62, end: 0 }, tint: [0x4c4f55, 0x3a3d42, 0x5d5a55], gravityY: -26, rotate: { min: 0, max: 360 } },
+    },
+    // 폭발에 튀어 오르는 흙덩이(회갈색)
+    dirt: {
+      tex: 'chunk', n: 9, over: true,
+      cfg: { speed: { min: 210, max: 520 }, angle: { min: -155, max: -25 }, lifespan: { min: 480, max: 820 }, scale: { min: 0.35, max: 0.85 }, alpha: { start: 1, end: 0 }, tint: [0x8d8068, 0x6b6252, 0x57524a], gravityY: 1050, rotate: { start: 0, end: 420 } },
+    },
+    // 폭발 불똥: 포물선으로 튀는 노란 빛
+    cinder: {
+      tex: 'dot', n: 9, over: true,
+      cfg: { speed: { min: 220, max: 560 }, angle: { min: -165, max: -15 }, lifespan: { min: 420, max: 820 }, scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0.2 }, tint: [0xfff3b0, 0xffd27a, 0xffb347], blendMode: 'ADD', gravityY: 780 },
+    },
+    // 땅을 따라 낮게 퍼지는 흙먼지
+    dustRing: {
+      tex: 'puff', n: 8, over: false,
+      cfg: { speed: { min: 110, max: 210 }, angle: { min: 0, max: 360 }, lifespan: { min: 360, max: 620 }, scale: { start: 0.25, end: 0.85 }, alpha: { start: 0.42, end: 0 }, tint: [0xa39678, 0x857a63], rotate: { min: 0, max: 360 } },
+    },
+    // 모래주머니 조각
+    sandbag: {
+      tex: 'chunk', n: 12, over: true,
+      cfg: { speed: { min: 170, max: 430 }, angle: { min: -165, max: -15 }, lifespan: { min: 520, max: 880 }, scale: { min: 0.6, max: 1.35 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088, 0xa8966f], gravityY: 1150, rotate: { start: 0, end: 360 } },
+    },
+    splinter: {
+      tex: 'chunk', n: 2, over: true,
+      cfg: { speed: { min: 110, max: 250 }, angle: { min: -150, max: -30 }, lifespan: { min: 260, max: 420 }, scale: { min: 0.28, max: 0.5 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088], gravityY: 900, rotate: { start: 0, end: 300 } },
+    },
+    // 식어 가는 그을음에서 오르는 가는 연기
+    wisp: {
+      tex: 'puff', n: 3, over: false, zone: 24,
+      cfg: { speed: { min: 14, max: 40 }, angle: { min: -105, max: -75 }, lifespan: { min: 1000, max: 1700 }, scale: { start: 0.18, end: 0.7 }, alpha: { start: 0.34, end: 0 }, tint: [0x8a8d92, 0x6e7176], gravityY: -14, rotate: { min: 0, max: 360 } },
+    },
+  },
+} as const
+
+// ---- 순수 계산(tests/fx-v2.test.ts) ----
+
+// 자동 감소 상태. level 0이 전체이고 클수록 적게 낸다. bad·good은 이어진 초, drops는 지금까지 낮춘 횟수
+export type Auto = { level: number; bad: number; good: number; drops: number }
+export const autoStart = (): Auto => ({ level: 0, bad: 0, good: 0, drops: 0 })
+
+// 한 틱. fps가 0 이하(측정 전)면 그대로 둔다
+export function stepAuto(a: Auto, fps: number, sec: number): Auto {
+  const c = FX2.auto
+  if (fps <= 0) return a
+  const bad = fps < c.low ? a.bad + sec : 0
+  const good = fps >= c.high ? a.good + sec : 0
+  if (bad >= c.downSec && a.level < c.scale.length - 1) return { level: a.level + 1, bad: 0, good: 0, drops: a.drops + 1 }
+  const wait = Math.min(c.upMaxSec, c.upSec * 2 ** Math.max(0, a.drops - 1))
+  if (good >= wait && a.level > 0) return { ...a, level: a.level - 1, bad: 0, good: 0 }
+  return { ...a, bad, good }
+}
+
+// 넓은 번쩍임을 지금 내도 되는가. times는 지난 번쩍임의 실제 시각(ms). 허용하면 새 목록을, 아니면 null을 돌려준다
+export function flashGate(times: readonly number[], now: number): number[] | null {
+  const c = FX2.flash
+  const recent = times.filter((t) => now - t < c.windowMs)
+  const last = recent[recent.length - 1]
+  if (last !== undefined && now - last <= c.mergeMs) return recent
+  return recent.length < c.max ? [...recent, now] : null
+}
+
+// 포물선 높이. t는 0~1 진행도이고 가운데에서 peak
+export const arcHeight = (t: number, peak: number): number => 4 * peak * t * (1 - t)
+
+// 거리에 맞춘 탄 비행 시간(ms)
+export const bulletMs = (dist: number): number => Math.min(FX2.bullet.maxMs, Math.max(FX2.bullet.minMs, dist / FX2.bullet.pxPerMs))
+
+// 그을음 투명도: 오래된 것(i = 0)일수록 옅다
+export const scorchAlpha = (i: number, n: number): number =>
+  n <= 1 ? FX2.scorch.alphaNew : FX2.scorch.alphaOld + ((FX2.scorch.alphaNew - FX2.scorch.alphaOld) * i) / (n - 1)
