@@ -37,6 +37,7 @@ export type CardKey = (typeof CARD_KEYS)[number]
 export const BATTLE_AUDIO = {
   bgm: { prep: 'bgm_prep', 2: 'bgm_defcon2', 1: 'bgm_defcon1', boss: 'bgm_boss', result: 'bgm_result' },
   amb: 'amb_snow',
+  gust: 'sfx_wind', // 눈보라가 불기 시작할 때
   enemy: {
     infantry: 'sfx_enemy_rifle', assault: 'sfx_enemy_rifle', shield: 'sfx_enemy_rifle', sapper: 'sfx_enemy_rifle', commander: 'sfx_enemy_rifle',
     mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog',
@@ -271,7 +272,7 @@ export const UI = {
     stackDone: '최고 계급',
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
-    line: '위병소 방어선',
+    line: '방어선', // 앞에 전선 이름이 붙는다
     pickLeft: '남은 시간', // K9·수류탄 자리를 고르는 동안
     fontPx: 26,
     fontFamily: 'sans-serif',
@@ -282,7 +283,6 @@ export const UI = {
     lineLabelColor: '#2b2b2b', // 노란 방어선 띠 위 라벨(밝은 라벨색은 안 읽힌다)
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
-    bannerIntro: '적 침투 — 병력을 배치하라',
     // 첫 판 안내 말풍선(rules.coachId가 고른다)
     coach: {
       buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
@@ -293,7 +293,7 @@ export const UI = {
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
     },
     bannerFlag: '대규모 적 접근!',
-    bannerFinal: '최종 방어전 · 장갑차', // 뒤에 대수가 붙는다
+    bannerFinal: '최종 방어전 · 장갑차', // 앞에 전선 이름, 뒤에 대수가 붙는다
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
     bannerBossDown: '장갑차 격파',
@@ -486,6 +486,16 @@ export const SCOUT = {
   none: '없음',
   // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
   strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
+}
+
+// 눈보라 예보(V2-DESIGN §6.9 전선 2). 정찰 보고 바로 아래 붙는다. 배율은 stages.ts의 BLIZZARD
+export const FORECAST = {
+  text: {
+    next: { head: '다음 웨이브 눈보라', tip: 'K9 포격을 아껴 두세요' },
+    now: { head: '눈보라가 온다', tip: '모두 걸음과 사격이 느려져요. 수류탄·K9은 그대로!' },
+    storm: { head: '눈보라', tip: '' },
+  },
+  w: 640, h: 44, pad: 6, bg: 0x14202e, bgAlpha: 0.88, edge: 0x9fd4ff, headPx: 28, tipPx: 25, headColor: '#cfeaff', tipColor: '#ffffff', flake: 11,
 }
 
 // 조준·거치하는 적에게 누구나 할 수 있는 대응. 결과 화면(goals.waveAdvice)도 같은 말을 쓴다
@@ -839,6 +849,11 @@ export const V2_FX = {
   },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
+  // 엄폐물 위의 눈: 온전·반파·파괴마다 [x, y, 폭, 두께](엄폐물 중심 기준 px)
+  snowCap: {
+    sandbag: [[[-46, -32, 34, 10], [-20, -38, 42, 12], [16, -32, 32, 10]], [[-42, -20, 28, 8], [6, -24, 30, 8]], [[-30, 4, 22, 6], [10, 6, 20, 6]]],
+    rubble: [[[-40, -22, 30, 11], [-14, -34, 38, 12], [20, -20, 26, 10]], [[-36, -12, 26, 9], [4, -18, 30, 9]], [[-28, 6, 24, 6], [8, 8, 22, 6]]],
+  } as Record<'sandbag' | 'rubble', readonly (readonly (readonly [number, number, number, number])[])[]>,
   bar: { w: 72, h: 5, gap: 22 },
   rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
   down: { text: '복귀', unit: '초', color: '#ffe9a8', background: '#141c26', padding: { x: 6, y: 3 }, fontPx: 24, dy: -4 },

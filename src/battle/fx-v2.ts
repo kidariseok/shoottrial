@@ -1,5 +1,6 @@
 import { BlendModes, type GameObjects, type Scene, type Types } from 'phaser'
 import { UI } from '../data'
+import { createRng } from '../debug'
 import { gunTip } from './art'
 import { arcHeight, FX2, scorchAlpha } from '../data-fx'
 import { amount, burst, dmgNumbersOn, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
@@ -293,6 +294,23 @@ export function bossIntro(scene: Scene, name: string): void {
   title(scene, 'boss', name, y + c.nameDy, c, 1, c.slide)
 }
 
+// 판을 시작할 때: 어두운 띠에 전선 이름과 임무가 떠올랐다 사라진다. 입력은 막지 않는다
+export function frontIntro(scene: Scene, name: string, order: string): void {
+  const c = FX2.front
+  const { width, height } = scene.scale
+  const y = height * c.y
+  const bar = (dy: number, h: number, tint: number) => sprite(scene, 'big', 'px', width / 2, y + dy, c.depth)?.setTint(tint).setDisplaySize(width, h)
+  const parts = [[bar(0, c.bandH, c.bandColor), c.bandAlpha], [bar(-c.bandH / 2, c.lineH, c.lineColor), 1], [bar(c.bandH / 2, c.lineH, c.lineColor), 1]] as const
+  for (const [o, alpha] of parts) {
+    if (!o) continue
+    o.setScrollFactor(0).setAlpha(0)
+    scene.tweens.add({ targets: o, alpha, duration: c.inMs })
+    scene.tweens.add({ targets: o, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+  }
+  title(scene, 'front', name, y + c.nameDy, c, 1, -c.slide)
+  title(scene, 'order', order, y + c.orderDy, { ...c, fontPx: c.orderPx, color: c.orderColor }, 1, c.slide)
+}
+
 // 마지막 처치: 빛이 크게 터지고 고리 두 개와 가로 빛줄기, 금빛 조각이 퍼진다
 export function finalBlow(scene: Scene, x: number, y: number): void {
   const c = FX2.final
@@ -311,10 +329,14 @@ export function finalBlow(scene: Scene, x: number, y: number): void {
 
 // ---- 날씨 ----
 // 화면에 붙은 이미터 하나. 같은 날씨를 다시 부르면 그대로 둔다. 개수는 fx.ts가 매 프레임 여유에 맞춘다
-export function weather(scene: Scene, kind: 'none' | 'snow' | 'rain'): void {
+export function weather(scene: Scene, kind: 'none' | 'snow' | 'rain' | 'blizzard'): void {
   const st = stageOf(scene)
   if ((st.weather?.kind ?? 'none') === kind) return
   st.weather?.emitter.destroy()
+  if (st.weather?.veil) {
+    scene.tweens.killTweensOf(st.weather.veil)
+    st.weather.veil.destroy()
+  }
   st.weather = null
   if (kind === 'none') return
   const c = FX2.weather
@@ -339,7 +361,28 @@ export function weather(scene: Scene, kind: 'none' | 'snow' | 'rain'): void {
   }
   const emitter = scene.add.particles(0, 0, FX2.sheet.key, cfg).setScrollFactor(0).setDepth(FX2.depth.weather)
   emitter.fastForward(k.fallMs.max, c.warmStepMs)
-  st.weather = { kind, emitter, lifeMs }
+  st.weather = { kind, emitter, lifeMs, veil: kind === 'blizzard' ? gustVeil(scene) : undefined }
+}
+
+// 눈보라의 바람 줄기: 비스듬한 흰 줄 무늬 한 장이 화면을 빠르게 지나간다. 그림 한 장이라 휴대폰에서도 가볍다
+function gustVeil(scene: Scene): GameObjects.TileSprite {
+  const c = FX2.weather.veil
+  const tex = scene.textures.exists(c.key) ? null : scene.textures.createCanvas(c.key, c.size, c.size)
+  if (tex) {
+    const g = tex.getContext()
+    const rand = createRng(c.seed)
+    for (let i = 0; i < c.lines; i++) {
+      const [x, y, n] = [rand() * c.size, rand() * c.size, c.len.min + rand() * (c.len.max - c.len.min)]
+      g.fillStyle = `rgba(255,255,255,${(c.alphaLine.min + rand() * (c.alphaLine.max - c.alphaLine.min)).toFixed(2)})`
+      for (let k = 0; k < n; k += c.px) g.fillRect((((x - k) % c.size) + c.size) % c.size, (y + k * c.slope) % c.size, c.px, c.px) // 가장자리에서 이어진다
+    }
+    tex.refresh()
+  }
+  const { width, height } = scene.scale
+  const veil = scene.add.tileSprite(0, 0, width, height, c.key).setOrigin(0, 0).setScrollFactor(0).setDepth(FX2.depth.weather).setTileScale(c.scale).setAlpha(0)
+  scene.tweens.add({ targets: veil, alpha: c.alpha, duration: c.inMs })
+  scene.tweens.add({ targets: veil, tilePositionX: c.size * c.loops, tilePositionY: -c.size * c.loops * c.slope, duration: c.ms, repeat: -1 })
+  return veil
 }
 
 // ---- 명령 ----

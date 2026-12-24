@@ -2,8 +2,9 @@
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
 // 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 한 장으로 진급하는 때는 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
+// "front": "hill"(그 전선에서 싸운다. 없으면 위병소 "gate"). 저장된 전선은 쓰지 않는다
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
-// patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
+// patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(STAGES의 웨이브와 엄폐물은 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
 const [dir, port, chromePort, profile, out, seedsN, casesFile, workers] = process.argv.slice(2)
@@ -147,8 +148,9 @@ const reset = async (o) => { const D = await import('/src/data.ts'); const dbg =
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))
-  window.__W ??= JSON.stringify(S.WAVES); JSON.parse(window.__W).forEach((w, i) => Object.assign(S.WAVES[i], w))
+  window.__W ??= JSON.stringify(S.STAGES); JSON.parse(window.__W).forEach((st, i) => { st.waves.forEach((w, k) => Object.assign(S.STAGES[i].waves[k], w)); S.STAGES[i].rubble.splice(0, 99, ...st.rubble) })
   dbg.orders = o.orders
+  dbg.front = o.front ?? 'gate' // 이긴 판의 저장이 다음 판의 전선을 바꾸지 않게 매판 정한다
   if (o.patch) new Function('D', 'S', o.patch)(D, S)
   localStorage.clear(); const s = window.__S; window.__N = (window.__N ?? 0) + 1; dbg.seed = o.seed * 100003 - window.__N * D.RUN.reseedStep; /* 씬이 재시작 횟수만큼 시드를 옮기므로 되돌린다: 같은 시드면 어느 페이지에서든 같은 판이다 */ s.ready = false; s.scene.resume(); s.scene.restart()
   for (let k = 0; k < 4000; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }

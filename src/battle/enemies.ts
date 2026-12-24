@@ -3,6 +3,7 @@ import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, t
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
 import { behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import type { Wind } from '../stages'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board, Unit } from './board'
@@ -46,7 +47,7 @@ export type Enemy = {
 // coverDmg가 있으면 폭파조의 폭약이다: 반지름 안 피해가 고르고, 엄폐물 피해는 배율 없이 이 값이다
 export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number }
 
-type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods }
+type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind }
 
 // 몸통 변. 체력바 위치도 이 값에서 나온다
 const bodySize = (type: EnemyType) => ENEMIES[type].size * LAYOUT.cell
@@ -253,6 +254,8 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     if (e.hp <= 0 || e.gone) continue
     const haste = commandHaste(e, chiefs)
     ;(e.view.getData('hasteMark') as GameObjects.Triangle).setVisible(haste > 1)
+    const walk = haste * ctx.wind.walk // 눈보라는 걸음과 사격을 따로 늦춘다
+    const fire = haste * ctx.wind.fire
     moveMotion(e.view, ENEMIES[e.type].speed, false)
     const place = () => {
       const p = ctx.board.toScreen(e.col, e.y)
@@ -302,7 +305,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       leanMotion(e.view, e.col - oldCol)
       ctx.scene.tweens.add({ targets: e.view, x: ctx.board.toScreen(e.col, e.y).x, duration: DOG.laneMs })
     }
-    if (sap(ctx, e, dt * haste)) {
+    if (sap(ctx, e, dt * walk)) {
       place()
       continue
     }
@@ -314,7 +317,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     if (foe) {
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
-      const attack = enemyAttackStep(e.type, e.ready, dt * haste, !e.aim && e.lane === null && e.target !== foe.unit)
+      const attack = enemyAttackStep(e.type, e.ready, dt * fire, !e.aim && e.lane === null && e.target !== foe.unit)
       e.target = foe.unit
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
@@ -326,7 +329,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
         tightenAim(e, 1 - left / sec)
         // 표적이 바로 쓰러지는 등 곧 끊기는 조준은 알리지 않는다. aimHold초를 버틴 순간 한 번 낸다
         const held = sec - left
-        if (held >= AUDIO.aimHold && held - dt * haste < AUDIO.aimHold) playAt(BATTLE_AUDIO.aim, e.col, e)
+        if (held >= AUDIO.aimHold && held - dt * fire < AUDIO.aimHold) playAt(BATTLE_AUDIO.aim, e.col, e)
       }
       if (attack.fire) {
         playAt(BATTLE_AUDIO.enemy[e.type], e.col)
@@ -358,8 +361,8 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.target = null
       e.lane = null
       dropAim(e)
-      moveMotion(e.view, ENEMIES[e.type].speed * haste, true)
-      e.y += ENEMIES[e.type].speed * wireMult(ctx, e) * haste * dt
+      moveMotion(e.view, ENEMIES[e.type].speed * walk, true)
+      e.y += ENEMIES[e.type].speed * wireMult(ctx, e) * walk * dt
     }
     // 4(뒤로 옮김). 보스: 걸어서 배치 구역에 들어선 그 틱에 충격파(밀려나거나 기절 중에는 걷지 않으므로 여기서만 판정해도 같다)
     if (e.type === 'boss' && e.y >= BOSS.shockY) shockwave(ctx, e)

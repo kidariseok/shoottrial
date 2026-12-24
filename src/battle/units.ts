@@ -2,6 +2,7 @@ import { BlendModes, type Scene, type GameObjects } from 'phaser'
 import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
@@ -263,7 +264,7 @@ export function synergyCounts(allies: Ally[]): Record<CardKey, number> {
 export const branchesOf = (allies: Ally[]) => activeBranches(allies.map((a) => a.unit.card))
 
 // 아군 한 틱. allies는 이번 틱에 한 번 모은 배열(ally.alive는 사본이라 combat.alive를 읽는다)
-export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number }, dt: number): void {
+export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind }, dt: number): void {
   const { scene, enemies, allies, covers, focus, mods } = ctx
   const counts = synergyCounts(allies)
   const branches = branchesOf(allies)
@@ -380,7 +381,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     c.cd = Math.max(0, c.cd - dt)
     const { card, rank, spec } = a.unit
     const covered = mods.coverHaste > 0 && behindSandbag(sandbags(covers), a)
-    const iv = branchInterval(card, branches) * (c.pinned > 0 ? PIN.mult : 1) * (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row))
+    const iv = branchInterval(card, branches) * (c.pinned > 0 ? PIN.mult : 1) * (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row)) / (CARDS[card].atk > 0 ? ctx.wind.fire : 1) // 눈보라는 치료·수리를 늦추지 않는다
     anticipateMotion(a.view, c.cd, iv)
     // 전원 엄폐 중에는 쏘는 병과만 멈춘다(치료는 계속)
     if (c.hold > 0) {
