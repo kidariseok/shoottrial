@@ -307,7 +307,7 @@
   },
   "sfx_wind_2": {
     "tool": "OpenAI Sound (generate-audio)",
-    "prompt": "Single loud short burst of a snow blower motor revving up immediately, then blowing forcefully with a strong airy whoosh as it winds down. Close outdoor perspective isolated machine sound. No music or voices.",
+    "prompt": "A single forceful 1.5 second blast from a powerful snow blower impeller. Dominant rushing wind and a gritty hiss of powder snow being blasted away. Underneath, a clearly audible short rounded low fan whirr that sweeps up and down in pitch with the air burst. Close outdoor snow-damped perspective. Fast attack, short decay into quiet. No car engine, music, speech, birds or background sounds.",
     "date": "2026-12-24",
     "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   },
