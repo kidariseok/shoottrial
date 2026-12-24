@@ -43,6 +43,27 @@ export const FX2 = {
   // floor는 카드 위·적(10) 아래. over·overlay는 적의 조준 예고(전투 코드가 fxDepth 50에 그린다)보다 아래라 예고를 가리지 않는다
   depth: { floor: 9, weather: 48, shadow: 48, over: 49.5, overlay: 49.7, text: 61 },
 
+  // ---- 계급(T-137) ---- 배열의 첫 칸이 이등병. 이등병 값은 계급이 없던 때와 똑같다
+  vetRank: 4, // 이 계급부터 병장 그림(ally_<카드>_vet_*)과 병장 전용 이펙트
+  // 발밑과 몸 뒤 장식(카드 중심 기준 px, 칸은 ±64). line이 0이면 채운 타원. 일병 은색 한 겹, 상병 금색 두 겹, 병장 금빛 발판과 뒤 광채
+  rankDeco: [
+    [],
+    [{ y: 52, w: 92, h: 22, line: 3, color: 0xdfe6ee, alpha: 0.8 }],
+    [
+      { y: 52, w: 112, h: 28, line: 0, color: 0xffd56a, alpha: 0.2 },
+      { y: 52, w: 112, h: 28, line: 3, color: 0xffd23a, alpha: 0.95 },
+      { y: 52, w: 88, h: 18, line: 2, color: 0xffd23a, alpha: 0.7 },
+    ],
+    [
+      { y: -4, points: 24, inner: 50, outer: 63, color: 0xffc83a, alpha: 0.24 },
+      { y: -4, w: 92, h: 104, line: 0, color: 0xffe9a8, alpha: 0.16 },
+      { y: 50, w: 124, h: 32, line: 0, color: 0xffc83a, alpha: 0.5 },
+      { y: 50, w: 124, h: 32, line: 5, color: 0xfff3c4, alpha: 1 },
+    ],
+  ],
+  // "말년" 글자: 왼쪽 위. 윗줄 병사의 이름(y 44)과 체력바(y -56~-46), 오른쪽 작대기를 피한다
+  vetTitle: { x: -44, y: -32, fontPx: 19, color: '#ffe066', stroke: '#141c26', strokeW: 4 },
+
   // ---- 탄 ----
   // 색: 아군 금색, 적 붉은색(가산 빛으로만 쓴다. 떨어지거나 땅에 남는 붉은 조각은 만들지 않는다)
   side: {
@@ -226,4 +247,12 @@ export const bulletMs = (dist: number): number => Math.min(FX2.bullet.maxMs, Mat
 export const scorchAlpha = (i: number, n: number): number => {
   const { alphaOld, alphaNew } = FX2.scorch
   return alphaNew - ((alphaNew - alphaOld) * (n - 1 - i)) / (FX2.max.scorch - 1)
+}
+
+// 계급에 맞는 그림 키. 병장이면 ally_<카드>_vet_<동작>, 그 그림이 없거나 병장이 아니면 보통 키. 적과 보스 키는 그대로 돌려준다
+export function rankKey(key: string, rank: number, has: (key: string) => boolean): string {
+  const plain = key.replace(/^(ally_[a-z]+)_vet_/, '$1_')
+  if (rank < FX2.vetRank) return plain
+  const vet = plain.replace(/^(ally_[a-z]+)_/, '$1_vet_')
+  return has(vet) ? vet : plain
 }
