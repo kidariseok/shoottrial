@@ -1,5 +1,5 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import { COACH,
+import { COACH, TRAINING,
   ABILITY,
   ART,
   BATTLE,
@@ -683,6 +683,39 @@ export function coachId(s: { phase: FlowPhase; wave: number; bench: number; depl
   if (s.phase !== 'fight' || s.aims === 0) return null
   if (!s.countered) return 'counter'
   return s.aims >= COACH.crowd ? 'cover' : null
+}
+
+// ---- 훈련 한 판(V2-DESIGN §6.7). 단계는 data.TRAINING.steps의 순서 그대로다 ----
+export type TrainingId = (typeof TRAINING.steps)[number]['id']
+// bought: 산 장수, bench: 대기석 인원, rank: 가장 높은 계급, did: 이 단계에서 시킨 일을 했다(전투 단계)
+export type TrainingState = { phase: FlowPhase; bought: number; bench: number; rank: number; did: boolean }
+
+export function trainingDone(id: TrainingId, s: TrainingState): boolean {
+  switch (id) {
+    case 'buy': return s.bought >= 1
+    case 'place': return s.bench === 0
+    case 'again': return s.bought >= 2
+    case 'merge': return s.bench === 0 && s.rank >= 2 // 특기를 고르는 동안에는 전투가 멈춰 있어 여기까지 오지 않는다
+    case 'go': return s.phase === 'fight'
+    default: return s.did
+  }
+}
+
+// 지금 할 단계. 이미 끝난 단계는 건너뛴다. did는 지금 단계의 것이라 다음 단계로 이어지지 않는다. 다 했으면 steps.length
+export function nextTraining(i: number, s: TrainingState): number {
+  const step = TRAINING.steps[i]
+  if (!step || !trainingDone(step.id, s)) return Math.min(i, TRAINING.steps.length)
+  return nextTraining(i + 1, { ...s, did: false })
+}
+
+// 설계 표의 단계 번호가 시작하는 자리(?step=N). 없는 번호면 처음부터
+export const trainingAt = (no: number | undefined): number => Math.max(0, TRAINING.steps.findIndex((s) => s.no === no))
+
+export function trainingText(i: number, aiming: boolean, seen: boolean): string {
+  const step = TRAINING.steps[i]
+  if (!step) return ''
+  if (step.id === 'merge') return `같은 병사 위에 겹치세요. ${RANKS.copies.map((n, k) => `${n}장\u00a0${RANKS.names[k]}`).slice(1).join(', ')}`
+  return (seen && 'after' in step ? step.after : aiming && 'aim' in step ? step.aim : step.text)
 }
 
 // 반복 재생하는 애니메이션 키(대기·걷기·달리기·가스). 나머지는 1회

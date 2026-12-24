@@ -2,7 +2,7 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
-import { defaultSave, load, save, type Save } from '../save'
+import { defaultSave, load, offersTraining, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
 import { squadPool } from '../squad'
 import { cardInfo, cardInfoDetail } from './screens'
@@ -55,7 +55,7 @@ export const BRIEFING_CUTS = [
 ] as const
 
 let currentSave: Save = defaultSave()
-let onDeployCallback: (() => void) | null = null
+let onDeployCallback: ((training: boolean) => void) | null = null
 let overlayEl: HTMLElement | null = null
 let availableAssets: Set<string> | null = null
 let briefingRequest = 0
@@ -103,7 +103,7 @@ function playBriefingSfxIfPresent(sfxKey: string, assets: Set<string>): void {
   }
 }
 
-export function bindDeploy(onDeploy: () => void): void {
+export function bindDeploy(onDeploy: (training: boolean) => void): void {
   onDeployCallback = onDeploy
 }
 
@@ -170,7 +170,7 @@ export function showFirstRun(): void {
       firstRun: false,
     }
     void save(currentSave).then(() => {
-      void showBriefing(0)
+      void showBriefing(0, true)
     })
   })
 
@@ -178,12 +178,15 @@ export function showFirstRun(): void {
   wrap.appendChild(card)
 }
 
-export async function showBriefing(cutIndex = 0): Promise<void> {
+// first: 이름을 막 적은 사람. 끝까지 보든 건너뛰든 훈련으로 이어진다
+export async function showBriefing(cutIndex = 0, first = false): Promise<void> {
   const wrap = ensureOverlay()
   if (!wrap) return
+  const training = first && debug.coach !== false
+  const leave = async (): Promise<void> => (training ? startTraining() : showLobby())
 
   if (cutIndex < 0 || cutIndex >= BRIEFING_CUTS.length) {
-    await showLobby()
+    await leave()
     return
   }
 
@@ -227,7 +230,7 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
     if (advanced) return
     advanced = true
     briefingRequest++
-    void showLobby()
+    void leave()
   })
 
   topBar.append(stepTag, skipBtn)
@@ -249,7 +252,7 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
   hintEl.textContent =
     cutIndex + 1 < BRIEFING_CUTS.length
       ? '다음 장면 →'
-      : '생활관으로 이동 →'
+      : training ? '훈련 시작 →' : '생활관으로 이동 →'
 
   contentCard.append(titleEl, textEl, hintEl)
   stage.append(topBar, contentCard)
@@ -259,9 +262,9 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
     if (advanced) return
     advanced = true
     if (cutIndex + 1 < BRIEFING_CUTS.length) {
-      void showBriefing(cutIndex + 1)
+      void showBriefing(cutIndex + 1, first)
     } else {
-      void showLobby()
+      void leave()
     }
   }
   hintEl.addEventListener('click', (event) => { event.stopPropagation(); advance() })
@@ -309,11 +312,17 @@ async function launch(squad: CardKey[]): Promise<void> {
     await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
   }
   launching = false
+  goBattle(false)
+}
+
+function goBattle(training: boolean): void {
   playBgm(null)
   closePanel()
   hideLobbyOverlay()
-  onDeployCallback?.()
+  onDeployCallback?.(training)
 }
+
+export const startTraining = (): void => goBattle(true)
 
 export async function showLobby(): Promise<void> {
   currentSave = await load()
@@ -325,7 +334,21 @@ export async function showLobby(): Promise<void> {
   if (debug.uiStep === 'squad') {
     debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
     deploy()
-  }
+  } else if (offersTraining(currentSave) && debug.coach !== false) offerTraining()
+}
+
+// 이미 플레이한 저장에 한 번만 권한다. 띄우는 순간 적어 두어 어떻게 닫아도 다시 묻지 않는다
+function offerTraining(): void {
+  currentSave = { ...currentSave, training: 'offered' }
+  void save(currentSave).catch(() => {})
+  const box = el('div', 'lobby-panel-stack training-offer')
+  const go = el('button', 'mil-btn action-go training-offer-go', '훈련하기') as HTMLButtonElement
+  const later = el('button', 'mil-btn training-offer-later', '나중에') as HTMLButtonElement
+  go.type = later.type = 'button'
+  go.addEventListener('click', startTraining)
+  later.addEventListener('click', () => closePanel())
+  box.append(el('p', 'training-offer-text', '전투 방법을 직접 해 보며 익히는 짧은 훈련입니다.'), el('p', 'lobby-panel-note', '나중에 게시판에서 다시 할 수 있습니다. 지금 기록은 그대로입니다.'), go, later)
+  showPanel('훈련 한 판', box)
 }
 
 export function closePanel(): boolean {
@@ -392,7 +415,10 @@ function boardBody(): HTMLElement {
     closePanel()
     void showBriefing(0)
   })
-  box.append(row, notice, rebrief)
+  const retrain = el('button', 'mil-btn lobby-rebrief-btn lobby-retrain-btn', '훈련 다시 하기') as HTMLButtonElement
+  retrain.type = 'button'
+  retrain.addEventListener('click', startTraining)
+  box.append(row, notice, rebrief, retrain)
   return box
 }
 

@@ -756,6 +756,36 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
 // 첫 판 안내: 조준 끊기를 처음 배우는 동안 시간을 늦춘다. slowSec은 한 판에 늦출 수 있는 실제 초의 합
 export const COACH = { slow: 0.3, slowSec: 12, crowd: 2, doneWave: 3 } // doneWave: 이 웨이브를 넘겼거나 한 번 끊어 봤으면 다음 판부터 안내하지 않는다
 
+// V2-DESIGN §6.7 훈련 한 판. 위에서부터 하나씩 한다. no는 설계 표의 단계 번호(?step=N), 넘어가는 조건은 rules.trainingDone
+// text: 말풍선, aim: 위치를 고르는 동안의 말풍선, after: 볼 것을 본 뒤의 말풍선(읽고 누르면 넘어간다)
+// button: 켜 둘 명령 버튼, aims: 이만큼 함께 조준해야 말풍선이 뜬다(그동안 시간을 늦춘다), foes: 나오는 적 [종류, 열, y]
+type TrainingStep = { no: number; id: string; anchor: 'field' | 'top' | 'shop' | 'go' | 'command'; text: string; aim?: string; after?: string; button?: 'cover' | 'grenade' | 'support'; aims?: number; foes?: readonly (readonly [EnemyType, number, number])[] }
+export const TRAINING = {
+  supply: 3, // 소총수 두 장에 한 장 여유
+  offers: ['sniper', 'rifle', 'blower', 'rifle', 'cook'] as readonly CardKey[], // 소총수만 살 수 있다
+  gap: 1.6, // 해낸 뒤 결과를 보고 다음 단계로 가는 초
+  holdSec: 0.3, // 시킨 일을 하기 전까지 아군은 쏘지 않는다(적이 먼저 쓰러지지 않게)
+  guard: { floor: 0.5, mult: 0.2 }, // 부상 단계 전에는 HP가 이 비율 아래로 내려가지 않고 피해도 줄어든다
+  leftHp: 20, // 단계를 마치면 남은 적은 이 HP로 멈춰 서서 아군이 마무리한다
+  downSec: 4, // 부상 단계에서 스스로 돌아오기까지. 실제 전투(DOWN.baseSec)보다 짧게 보여 준다
+  place: [1, 0] as readonly [number, number], // 놓으라고 짚어 주는 칸 [열, 배치 행]
+  mark: { color: 0xffe066, lineW: 5, hz: 1.2 }, // 짚어 주는 칸의 테두리. 실제 시간으로 깜빡여 배속과 상관없다
+  steps: [
+    { no: 1, id: 'buy', anchor: 'shop', text: '소총수 카드를 눌러 데려오세요' },
+    { no: 2, id: 'place', anchor: 'field', text: '병사를 끌어 모래주머니 뒤에 놓으세요' },
+    { no: 3, id: 'again', anchor: 'shop', text: '소총수를 한 장 더 데려오세요' },
+    { no: 3, id: 'merge', anchor: 'field', text: '' }, // 장수는 rules.trainingText가 RANKS에서 만든다
+    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 전투 투입!' },
+    { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
+    { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
+    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
+    { no: 8, id: 'support', anchor: 'command', text: 'K9 포격을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
+    { no: 9, id: 'line', anchor: 'top', text: '적이 방어선에 닿으면 저지선이 터집니다', after: '저지선 한 칸을 썼습니다. 다섯 칸을 다 쓰면 집니다', foes: [['assault', 3, 4.4]] },
+    { no: 10, id: 'down', anchor: 'top', text: '쓰러진 병사는 잠시 뒤 스스로 돌아옵니다', after: '같은 웨이브에 또 쓰러지면 더 오래 걸립니다', foes: [['marksman', 3, 1.8]] },
+  ] as const satisfies readonly TrainingStep[],
+  end: { title: '훈련 끝', text: '이제 위병소를 지켜라.', button: '생활관으로' },
+}
+
 export const V2_FX = {
   aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },

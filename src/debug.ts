@@ -19,7 +19,9 @@ export interface DebugConfig {
   fps?: boolean
   safe?: boolean
   uiStep?: string
-  coach?: boolean // ?coach=1|0: 첫 판 안내를 늘 켜거나 끈다. 없으면 저장된 첫 판 여부를 따른다
+  coach?: boolean // ?coach=1|0: 첫 전투 말풍선을 늘 켜거나 끈다. 0이면 훈련·병사 소개도 끈다. 없으면 저장을 따른다
+  training?: boolean // ?scene=battle&training=1: 훈련을 바로 연다
+  step?: number // &step=1~10: 훈련의 그 단계부터(V2-DESIGN §6.7의 번호)
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
   squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다
 }
@@ -79,6 +81,9 @@ export function parseDebugParams(search: string): DebugConfig {
   const uiStep = params.get('uiStep') ?? undefined
   const coachParam = params.get('coach')
   const coach = coachParam === null ? undefined : coachParam === '1'
+  const training = params.get('training') === '1'
+  const stepParam = Number(params.get('step'))
+  const step = Number.isInteger(stepParam) && stepParam >= 1 ? stepParam : undefined
   const orders = params.get('orders')?.split(',').filter(Boolean)
   const squad = params.get('squad')?.split(',').map((s) => s.trim()).filter(Boolean)
 
@@ -97,6 +102,8 @@ export function parseDebugParams(search: string): DebugConfig {
     safe,
     uiStep,
     coach,
+    training,
+    step,
     orders,
     squad,
   }

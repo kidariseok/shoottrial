@@ -8,11 +8,17 @@ export type Save = {
   unlocked: string[]           // 해금된 카드 id
   bestWave: number
   runs: number
-  firstRun: boolean
+  firstRun: boolean            // 이름 화면을 띄울지에만 쓴다
   squad?: string[]             // 지난 출전 편성 카드 id. 없으면 고른 적이 없다
   seen?: string[]              // 안내한 적 종류. 없으면 아무도 안내하지 않았다
+  met?: string[]               // 소개한 병사 카드 id. 없으면 아무도 소개하지 않았다
+  training?: Training          // 훈련(V2-DESIGN §6.7). 없으면 아직 권하지도 않았다
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
+
+// offered: 권하기만 했다, skipped: 건너뛰었다(첫 전투에서 말풍선을 띄운다), done: 훈련이나 첫 전투 말풍선으로 배웠다
+const TRAINING = ['offered', 'skipped', 'done'] as const
+export type Training = (typeof TRAINING)[number]
 
 export const SAVE_KEY = 'd2_save_v1'
 const INITIAL_UNLOCKED = ['rifle', 'blower', 'sniper'] as const
@@ -57,8 +63,8 @@ function isValidSave(obj: unknown): obj is Save {
   )
 }
 
-// 편성과 안내한 적은 틀려도 저장 전체를 버리지 않는다. 그 값만 없던 것으로 읽는다
-function readList<K extends 'squad' | 'seen'>(key: K, raw: unknown): Pick<Save, K> | object {
+// 편성·안내한 적·소개한 병사는 틀려도 저장 전체를 버리지 않는다. 그 값만 없던 것으로 읽는다
+function readList<K extends 'squad' | 'seen' | 'met'>(key: K, raw: unknown): Pick<Save, K> | object {
   return Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? { [key]: [...raw] } : {}
 }
 
@@ -78,6 +84,8 @@ export function parseSave(raw: string): Save {
       firstRun: parsed.firstRun,
       ...readList('squad', parsed.squad),
       ...readList('seen', parsed.seen),
+      ...readList('met', parsed.met),
+      ...(TRAINING.some((t) => t === parsed.training) ? { training: parsed.training } : {}),
       settings: { ...parsed.settings },
     }
   } catch {
@@ -97,3 +105,9 @@ export async function load(): Promise<Save> {
 export async function save(data: Save): Promise<void> {
   await prefsSet(SAVE_KEY, JSON.stringify(data))
 }
+
+// 훈련을 권할까: 이름 화면을 지났는데 훈련 기록이 없는 저장(이미 플레이한 폰, 훈련 도중에 앱을 끈 사람)
+export const offersTraining = (s: Save): boolean => !s.firstRun && s.training === undefined
+
+// 훈련에서 나온다. 한 번 배운 사람이 다시 하다가 나가도 배운 것으로 둔다
+export const leaveTraining = (s: Save, done: boolean): Save => ({ ...s, training: done || s.training === 'done' ? 'done' : 'skipped' })

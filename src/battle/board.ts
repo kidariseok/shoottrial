@@ -63,8 +63,10 @@ export function drawRank(gfx: GameObjects.Graphics, rank: number): void {
 
 const labelStyle = (color: string) => ({ fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color })
 
-export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void }): Board {
+export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
   const { dy } = opts
+  // keep(훈련): 병사를 팔거나 배치 구역에서 빼지 못한다. 배울 병사가 없어지면 훈련이 막힌다
+  const allowed = (from: Zone, to: Zone, outcome: ReturnType<typeof dropOutcome>) => !(opts.keep && (to === 'sell' || (to === 'bench' && from === 'deploy'))) && dropAllowed(phase, from, to, outcome)
   const { cell, cols, marginX } = LAYOUT
   // 판 전체를 dy만큼 내린다. HUD 띠(0~hudH)는 이 컨테이너 밖이라 움직이지 않는다
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
@@ -271,7 +273,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     for (const s of slots) {
       if (s === from) continue
       const outcome = dropOutcome(from.unit as Unit, s.unit)
-      if (!dropAllowed(phase, from.zone, s.zone, outcome)) continue
+      if (!allowed(from.zone, s.zone, outcome)) continue
       const color = s.unit && outcome === 'merge' ? UI.colors.hlMerge : UI.colors.hlOk
       if (s === hover) hl.lineStyle(UI.fx.hlHoverWidth, UI.colors.hlHover, UI.fx.hlAlpha)
       else hl.lineStyle(UI.fx.hlWidth, color, UI.fx.hlAlpha)
@@ -357,7 +359,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     hover = now
     drawHl(from, hover)
     stopFlash()
-    if (hover?.unit && dropOutcome(from.unit as Unit, hover.unit) === 'merge' && dropAllowed(phase, from.zone, hover.zone, 'merge')) {
+    if (hover?.unit && dropOutcome(from.unit as Unit, hover.unit) === 'merge' && allowed(from.zone, hover.zone, 'merge')) {
       const a = from.unit as Unit
       const next = merge(a, hover.unit)
       if (next) hint.setText(next.rank > hover.unit.rank ? `${RANKS.names[next.rank - 1]} 진급!` : stackText(next.copies)).setPosition(hover.x, hover.y - UI.fx.stackHintDy).setVisible(true)
@@ -380,11 +382,11 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       const deploy = slots.filter((s) => s.zone === 'deploy')
       const i = nearestEmpty(deploy.map((s) => ({ x: s.x, y: s.y, free: s === from || !s.unit })), view.x, view.y)
       const dest = i === null ? from : (deploy[i] as Slot)
-      return dest === from || !dropAllowed(phase, from.zone, 'deploy', 'move') ? snap(view, from.x, from.y) : moveTo(from, dest)
+      return dest === from || !allowed(from.zone, 'deploy', 'move') ? snap(view, from.x, from.y) : moveTo(from, dest)
     }
-    if (target.zone === 'sell') return dropAllowed(phase, from.zone, 'sell', 'move') ? sellFrom(from) : snap(view, from.x, from.y)
+    if (target.zone === 'sell') return allowed(from.zone, 'sell', 'move') ? sellFrom(from) : snap(view, from.x, from.y)
     const outcome = dropOutcome(from.unit as Unit, target.unit)
-    if (!dropAllowed(phase, from.zone, target.zone, outcome)) return snap(view, from.x, from.y)
+    if (!allowed(from.zone, target.zone, outcome)) return snap(view, from.x, from.y)
     if (outcome === 'move') return moveTo(from, target)
     if (outcome === 'merge') return mergeInto(from, target)
     // 자리 바꿈(병장끼리·계급 불일치 포함): 상대를 먼저 보관한 뒤 서로 옮긴다

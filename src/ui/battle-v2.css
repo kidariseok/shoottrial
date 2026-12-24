@@ -918,3 +918,70 @@
   white-space: nowrap;
   pointer-events: none;
 }
+
+/* ---- 훈련 한 판(docs/V2-DESIGN.md §6.7) ---- */
+/* 지금 배울 것만 남긴다. 배속 자리에는 "건너뛰기"가 선다 */
+#ui.training .hud-speed-btn,
+#ui.training .hud-supply-ad-btn,
+#ui.training .hud-prep-pill,
+#ui.training .cmd-note,
+#ui.training .shop-btn-reroll,
+#ui.training .shop-btn-free-reroll {
+  display: none;
+}
+
+#ui.training .hud-row-top {
+  padding-right: 92px;
+}
+
+.ui-training-skip {
+  position: absolute;
+  top: calc(var(--sa-top) + 5px);
+  right: calc(var(--sa-right) + 7px);
+  min-width: 84px;
+  height: 44px;
+  font-size: 13px;
+  z-index: 46;
+}
+
+#ui.training .shop-card:not([data-card='rifle']),
+#ui.training .ui-shop:not(.coach-shop) .shop-card,
+#ui.training .ui-shop:not(.coach-go) .shop-btn-go,
+#ui.training .cmd-btn:not(.now) {
+  opacity: 0.4;
+  outline: none;
+  animation: none;
+}
+
+/* 저지선·부상은 아래쪽 전장을 보여 주며 설명한다. 말풍선은 위에 띄운다 */
+#ui > .ui-coach.at-top {
+  top: calc(var(--sa-top) + var(--hud-h) + 10px);
+  bottom: auto;
+}
+
+.ui-coach.at-top::after {
+  display: none;
+}
+
+.ui-coach .coach-confirm {
+  display: block;
+  min-width: 96px;
+  min-height: 44px;
+  margin: 8px auto 0;
+  pointer-events: auto;
+}
+
+.training-end-text,
+.training-offer-text {
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.training-end-btn,
+.training-offer .mil-btn {
+  min-height: 48px;
+  font-size: 15px;
+}

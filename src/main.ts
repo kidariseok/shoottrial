@@ -265,13 +265,13 @@ async function boot(): Promise<void> {
     })
   })
 
-  bindDeploy(() => {
+  bindDeploy((training) => {
     if (!game) return
     battleShopOpen = false
     battleScrollInitialized = false
     game.scene.stop('idle')
     game.scene.stop('walk')
-    game.scene.start('battle')
+    game.scene.start('battle', { training }) // 넘긴 값은 씬에 남으므로 진짜 판도 false를 꼭 넘긴다
   })
 
   // 생활관(걷는 화면)으로: 전투가 돌고 있으면 멈추고 걷는 씬을 시작한다(결과 화면 "생활관"도 이 길로 온다)

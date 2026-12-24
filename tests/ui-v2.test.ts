@@ -162,6 +162,26 @@ describe('전투 화면 동작', () => {
   const hidden = (cls: string) => ui.one(cls).classList.contains('hidden')
   const commands = () => ui.all('cmd-btn')
 
+  it('훈련이면 건너뛰기를 띄우고, 켜 둔 명령만 짚고, 읽는 말풍선에는 확인을 단다', () => {
+    const skip = vi.fn()
+    const ok = vi.fn()
+    screens.bindBattle({ ...v2(), skip })
+    expect(ui.classList.contains('training')).toBe(true)
+    ui.one('ui-training-skip').click()
+    expect(skip).toHaveBeenCalledTimes(1)
+    screens.hud({ ...FIGHT, training: { no: 7, of: 10 } })
+    expect(ui.one('hud-wave-box').textContent).toBe('훈련 7/10')
+    screens.coach({ id: 'grenade', text: '수류탄', anchor: 'command', only: 'grenade' })
+    expect(commands().map((b) => b.classList.contains('now'))).toEqual([false, true, false])
+    screens.coach({ id: 'line', text: '저지선', anchor: 'top', confirm: ok })
+    expect(hidden('ui-coach')).toBe(false)
+    ui.one('coach-confirm').click()
+    expect(ok).toHaveBeenCalledTimes(1)
+    screens.bindBattle(null)
+    expect(ui.classList.contains('training')).toBe(false)
+    expect(hidden('ui-training-skip')).toBe(true)
+  })
+
   beforeEach(async () => {
     vi.resetModules()
     ui = new El()

@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, ECONOMY, REWARD, SPECIALTIES, type CardKey } from '../data'
+import { CARDS, ECONOMY, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -54,6 +54,7 @@ export type Hud = {
   aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
+  training?: { no: number; of: number } // 훈련 중이면 웨이브 대신 몇 번째인지 보여 준다
 }
 export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
 
@@ -157,6 +158,7 @@ interface UiRefs {
   orderBackdrop: HTMLElement
   cardInfoBackdrop: HTMLElement
   coachEl: HTMLElement
+  skipBtn: HTMLButtonElement
   guideEl: HTMLElement
   bannerEl: HTMLElement
   defconFlashEl: HTMLElement
@@ -348,6 +350,11 @@ function ensureRefs(): UiRefs | null {
   const coachEl = el('div', 'ui-coach hidden')
   coachEl.setAttribute('aria-live', 'polite')
 
+  // 훈련 건너뛰기. 특기 선택창 위에도 보이게 HUD 밖에 둔다
+  const skipBtn = el('button', 'mil-btn ui-training-skip hidden', '건너뛰기')
+  skipBtn.type = 'button'
+  skipBtn.addEventListener('click', () => currentCtl?.skip?.())
+
   // 처음 만나는 적 안내
   const guideEl = el('div', 'ui-enemy-guide hidden')
   guideEl.setAttribute('role', 'status')
@@ -384,6 +391,7 @@ function ensureRefs(): UiRefs | null {
     cardInfoBackdrop,
     specialtyBackdrop,
     orderBackdrop,
+    skipBtn,
     bannerEl,
     defconFlashEl,
     pauseBackdrop,
@@ -428,6 +436,7 @@ function ensureRefs(): UiRefs | null {
     specialtyBackdrop,
     orderBackdrop,
     coachEl,
+    skipBtn,
     guideEl,
     bannerEl,
     defconFlashEl,
@@ -446,6 +455,8 @@ function ensureRefs(): UiRefs | null {
 function syncCtlButtons(): void {
   if (!refs) return
   const hasCtl = currentCtl !== null
+  refs.root.classList.toggle('training', !!currentCtl?.skip)
+  refs.skipBtn.classList.toggle('hidden', !currentCtl?.skip)
   refs.pauseBtn.classList.toggle('hidden', !hasCtl)
   refs.speedBtn.classList.toggle('hidden', !hasCtl)
   refs.supplyAdBtn.classList.toggle('hidden', !hasCtl)
@@ -479,9 +490,10 @@ function syncDock(force = false): void {
 function placeCoach(): void {
   if (!refs) return
   const at = coachStep?.anchor
-  const visible = at === 'field' || (at === 'command' ? dockMode === 'command' : at !== undefined && dockMode === 'shop')
+  const visible = at === 'field' || at === 'top' || (at === 'command' ? dockMode === 'command' : at !== undefined && dockMode === 'shop')
   refs.coachEl.className = `ui-coach at-${at ?? 'none'}${visible ? '' : ' hidden'}`
   for (const a of ['shop', 'go', 'command'] as const) refs.shopEl.classList.toggle(`coach-${a}`, visible && at === a)
+  for (const id of ['cover', 'grenade', 'support'] as const) refs.commands[id].btn.classList.toggle('now', visible && coachStep?.only === id)
 }
 
 // 판이 끝나거나 바뀌면 고르던 창과 안내를 닫고 콜백을 버린다
@@ -556,7 +568,7 @@ export function hud(h: Hud): void {
   currentSpeed = h.speed
 
   r.hudEl.classList.remove('hidden')
-  r.waveBox.textContent = `웨이브 ${h.wave}/${h.waves}`
+  r.waveBox.textContent = h.training ? `훈련 ${h.training.no}/${h.training.of}` : `웨이브 ${h.wave}/${h.waves}`
 
   r.defconBadge.textContent = `데프콘 ${h.defcon}`
   r.defconBadge.className = `hud-defcon-badge defcon-${h.defcon}`
@@ -1064,6 +1076,7 @@ export type BattleCtl = {
   grenade?(): void      // 전투: 던질 지점 고르기 시작. 다시 누르면 취소
   takeCover?(): void    // 전투: 전원 엄폐 즉시 발동
   buildCover?(): void   // 준비: 엄폐물 세울 칸 고르기 시작. 다시 누르면 취소
+  skip?(): void         // 훈련 건너뛰기. 있으면 훈련 화면으로 그린다(§6.7)
 }
 
 // v2 작전 카드 3장 중 1장 고르기. null이면 닫고 콜백을 버린다. 고르는 동안 게임시간은 A가 멈춘다
@@ -1112,12 +1125,19 @@ export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) =
 }
 
 // v2 첫 판 안내 한 줄. null이면 닫는다. anchor는 가리킬 곳이다
-export type CoachStep = { id: string; text: string; anchor: 'field' | 'shop' | 'go' | 'command' }
+// only: 켜 둘 명령 버튼(훈련), confirm: 읽고 누르는 말풍선이면 "확인"이 하는 일
+export type CoachStep = { id: string; text: string; anchor: 'field' | 'top' | 'shop' | 'go' | 'command'; only?: CommandId; confirm?: () => void }
 export function coach(step: CoachStep | null): void {
   coachStep = step
   const r = ensureRefs()
   if (!r) return
-  r.coachEl.textContent = step?.text ?? ''
+  r.coachEl.textContent = ''
+  if (step?.confirm) {
+    const ok = el('button', 'mil-btn action-go coach-confirm', '확인')
+    ok.type = 'button'
+    ok.addEventListener('click', step.confirm)
+    r.coachEl.append(el('span', '', step.text), ok)
+  } else r.coachEl.textContent = step?.text ?? ''
   placeCoach()
 }
 
@@ -1144,6 +1164,26 @@ export function enemyGuide(items: EnemyGuideItem[] | null, onClose?: () => void)
     enemyGuide(null)
     onClose?.()
   }
+}
+
+// 훈련 마무리 화면. 누르면 생활관으로 간다
+export function trainingEnd(onClose: () => void): void {
+  const r = ensureRefs()
+  if (!r) return
+  triggerHaptic(() => hapticNotification('success'))
+  r.resultBackdrop.replaceChildren()
+  const card = el('div', 'ui-modal-card training-end')
+  const go = el('button', 'mil-btn action-go training-end-btn', TRAINING.end.button)
+  go.type = 'button'
+  go.addEventListener('click', () => {
+    if (go.disabled) return
+    go.disabled = true
+    r.resultBackdrop.classList.add('hidden')
+    onClose()
+  })
+  card.append(el('div', 'modal-header win', TRAINING.end.title), el('p', 'training-end-text', TRAINING.end.text), go)
+  r.resultBackdrop.append(card)
+  r.resultBackdrop.classList.remove('hidden')
 }
 
 export function bindBattle(ctl: BattleCtl | null): void {
