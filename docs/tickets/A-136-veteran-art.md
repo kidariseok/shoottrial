@@ -1,6 +1,6 @@
 # A-136 병장 12종 그림
 
-상태: 진행 중
+상태: 완료
 담당: Codex gpt-6.3-astra
 
 ## 목표
@@ -70,9 +70,9 @@
 
 ## 완료 조건
 
-- [ ] 60키(12종 × 5)와 장부 갱신. 못 만든 보직은 빈칸으로 두고 적었다
-- [ ] 생성 횟수, 버린 그림, 지시문을 진행 기록에 적었다
-- [ ] `docs/shots/A-136-*.png`: 보직마다 지금 그림과 병장을 나란히 놓은 비교, 검은 실루엣 비교, 게임 크기 비교
+- [x] 60키(12종 × 5)와 장부 갱신. 못 만든 보직은 빈칸으로 두고 적었다
+- [x] 생성 횟수, 버린 그림, 지시문을 진행 기록에 적었다
+- [x] `docs/shots/A-136-*.png`: 보직마다 지금 그림과 병장을 나란히 놓은 비교, 검은 실루엣 비교, 게임 크기 비교
 
 ## 질문
 
@@ -133,3 +133,23 @@ medic — Field medic with extra large olive medical backpack and tall folded ca
 signal — Radio operator with huge rectangular olive radio backpack with TWO long tall diverging whip antennas extending distinctly above helmet on opposite sides. Action: lift handset, hold at ear, return.
 
 engineer — Field engineer in extra thick protective armor, wooden pack frame laden with tied tan sandbags, huge broad silver spade on long handle sticking up at right. Action: lift shovel, tamp down a sandbag with blade, raise again.
+
+- 13~15회 성공. 7·9회 시트는 국통·분무기 윤곽이 작아 13·14회로 교체. 15회는 삽을 어깨에 올려 다지기가 보이지 않아 다시 요청한다.
+
+cook — Field cook in white apron with white chef cap over helmet. SILHOUETTE PRIORITY: huge wide shiny steel cylindrical insulated soup urn strapped across entire back, much wider than shoulders, protruding square handles sticking far out to both sides. Oversize LONG silver ladle with bowl half the size of his head sticking high ABOVE head on right in every pose. Action: raise ladle higher, lean forward, relax.
+
+chem — Decontamination specialist. Massive sealed olive hazmat suit with raised padded hood enclosing helmet, chunky boots. Oversized twin yellow decontamination tanks flanking shoulders. HUGE industrial sprayer with wide shower head pointing up above helmet at right and very thick looping black hose. Unmistakable wide silhouette. Action: lift sprayer, lean forward, relax.
+
+engineer — Heavy field engineer, bulky protective shoulder armor. HUGE wooden A-frame backpack extending above left shoulder loaded high with four stacked tied tan sandbags, much wider than shoulders. Extra wide silver square shovel held upright blade projecting above helmet at right. Unmistakable broad silhouette. Action: lift shovel, tamp a sandbag with blade, raise again.
+
+- [x] 16회 공병 성공. 12회 원본을 세 번째 참고로 추가했다. 12회 지게가 작아 교체했고 15회는 사용하지 않았다. 16회 진급만 좌우 반전했다.
+
+engineer — Field engineer. Copy all the poses of third reference EXACTLY, especially sprite FOUR: bending low with shovel blade pressing DOWN onto a tan sandbag on the ground to right. Change his equipment in every pose: HUGE wooden A-frame backpack with stack of four tied tan sandbags sticking out far beyond LEFT shoulder, broad steel shoulder pads, big square shovel blade as wide as helmet. Action: lift shovel, press down on bag on ground, lift off bag. Maintain huge stack on his back throughout.
+
+## 결과 보고
+
+- 내장 생성 16/18회, 성공 16, 거절 0. 제외한 시트는 7·9·12·15회, 채택 12장. 원본 art/source/_a136/와 분할 PNG는 git 제외. 최종 시트마다 7번 자세를 빼고 11장 사용했다.
+- 12종 × 5키 전부 반영. 기존 137개 파일 목록과 장부 항목은 기준 커밋과 동일하다. 기존 PNG 변경 없음. 새 132프레임 모두 128×128, 마지막 불투명 행 y=116, 위·양옆 여백 확인. scripts/assets-check.mjs는 scripts/assets.mjs의 계약을 그대로 읽는다.
+- docs/shots/A-136-rifle.png로 소총수 먼저 확인. docs/shots/A-136-compare.png와 docs/shots/A-136-silhouette.png는 각 보직 대기 첫 장과 동작 둘째 장의 같은 배율 비교다. docs/shots/A-136-game.png는 위병소 배경 위에 배치 배율 1·1.2로 그린 브라우저 비교 화면이다. docs/shots/A-136-gallery.png는 실제 갤러리 첫 화면이며 병장 PNG 60개의 정상 응답을 확인했다.
+- npm run verify 통과(33개 파일 531개 테스트, 에셋 197키, 빌드 성공, 기존 청크 크기 경고). 갤러리 계약은 미등록 그림 포함 214개다. Chrome과 5186 서버 종료.
+- 공병 피격 한 장에서 지게의 모래주머니가 보이지 않는다. 소총수·기관총사수·대전차병·공병은 오른손 경례를 위해 진급 시 장비 좌우가 바뀐다. 전투 중 계급별 키 교체와 이펙트 정렬은 T-137에서 연결 후 확인해야 한다. 안드로이드 실기기와 실제 전투 재생은 확인하지 않았다.

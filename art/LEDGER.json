@@ -2050,7 +2050,7 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.363636,
+      "scale": 0.38247,
       "poseHeight": 96
     },
     {
@@ -2062,8 +2062,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.363636,
-      "poseHeight": 96
+      "scale": 0.38247,
+      "poseHeight": 95
     },
     {
       "id": "ally_cook_vet_hit",
@@ -2074,8 +2074,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.363636,
-      "poseHeight": 95
+      "scale": 0.38247,
+      "poseHeight": 93
     },
     {
       "id": "ally_cook_vet_down",
@@ -2086,8 +2086,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.363636,
-      "poseHeight": 73
+      "scale": 0.38247,
+      "poseHeight": 75
     },
     {
       "id": "ally_cook_vet_promote",
@@ -2098,8 +2098,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.363636,
-      "poseHeight": 97
+      "scale": 0.38247,
+      "poseHeight": 99
     },
     {
       "id": "ally_miner_vet_idle",
@@ -2171,7 +2171,7 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.4,
-      "poseHeight": 95
+      "poseHeight": 104
     },
     {
       "id": "ally_chem_vet_attack",
@@ -2183,7 +2183,7 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.4,
-      "poseHeight": 96
+      "poseHeight": 109
     },
     {
       "id": "ally_chem_vet_hit",
@@ -2195,7 +2195,7 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.4,
-      "poseHeight": 96
+      "poseHeight": 111
     },
     {
       "id": "ally_chem_vet_down",
@@ -2207,7 +2207,7 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.4,
-      "poseHeight": 76
+      "poseHeight": 95
     },
     {
       "id": "ally_chem_vet_promote",
@@ -2219,7 +2219,7 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.4,
-      "poseHeight": 97
+      "poseHeight": 112
     },
     {
       "id": "ally_medic_vet_idle",
@@ -2350,8 +2350,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.388664,
-      "poseHeight": 96
+      "scale": 0.373984,
+      "poseHeight": 92
     },
     {
       "id": "ally_engineer_vet_attack",
@@ -2362,8 +2362,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.388664,
-      "poseHeight": 100
+      "scale": 0.373984,
+      "poseHeight": 96
     },
     {
       "id": "ally_engineer_vet_hit",
@@ -2374,8 +2374,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.388664,
-      "poseHeight": 101
+      "scale": 0.373984,
+      "poseHeight": 97
     },
     {
       "id": "ally_engineer_vet_down",
@@ -2386,8 +2386,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.388664,
-      "poseHeight": 88
+      "scale": 0.373984,
+      "poseHeight": 82
     },
     {
       "id": "ally_engineer_vet_promote",
@@ -2398,8 +2398,8 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.388664,
-      "poseHeight": 99
+      "scale": 0.373984,
+      "poseHeight": 97
     }
   ]
 }

@@ -2,9 +2,9 @@
   "tool": "codex-gpt-6.3-astra",
   "prompt": "docs/tickets/A-136-veteran-art.md",
   "despill": true,
-  "targetHeight": 96,
+  "targetHeight": 104,
   "nudgeX": [
-    9,
-    9
+    7,
+    7
   ]
 }

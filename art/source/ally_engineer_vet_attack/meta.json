@@ -3,8 +3,8 @@
   "prompt": "docs/tickets/A-136-veteran-art.md",
   "despill": true,
   "nudgeX": [
-    14,
-    15,
-    16
+    -1,
+    5,
+    7
   ]
 }
