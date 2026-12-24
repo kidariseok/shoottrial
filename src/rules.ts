@@ -900,6 +900,12 @@ export function pressRange(type: EnemyType, held: number): number {
   return Math.min(range, Math.max(COMBAT.meleeReach, range - Math.max(0, held - ENEMY_COMBAT.pressAfter) * ENEMY_COMBAT.pressRate))
 }
 
+// 지금 교전할 사거리. 조준 중(aimHeld: 조준을 시작한 순간의 held)에는 줄어들지 않아 스스로 표적을 놓치지 않는다.
+// held는 계속 흐르므로, 쏘고 나면 그동안 밀린 만큼 걸어 나온다(압박의 빠르기는 그대로)
+export function engageRange(type: EnemyType, held: number, set: boolean, aimHeld?: number): number {
+  return type === 'mgteam' ? mgteamRange(held, set) : pressRange(type, aimHeld ?? held)
+}
+
 // ---- 위병소 묶음(docs/V2-DESIGN.md §6.2) ----
 
 // 기관총조의 사거리. 줄어들기 시작한 뒤에는 조금 더 다가가서 거치하고, 거치한 자리에서 resetSec초는 버틴다
