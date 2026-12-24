@@ -192,7 +192,7 @@ describe('전투 화면 동작', () => {
     vi.doMock('../src/audio', () => ({ playSfx: vi.fn() }))
     vi.doMock('../src/assets', () => ({ fetchAvailableAssets: vi.fn(async () => []) }))
     vi.doMock('../src/ads', () => ({ watchAd: vi.fn(async () => true) }))
-    vi.doMock('../src/ui/lobby', () => ({ closePanel: () => false, showLobby: vi.fn(async () => {}), getLobbySave: () => ({ name: '김신병', settings: { haptic: false } }) }))
+    vi.doMock('../src/ui/lobby', () => ({ closePanel: () => false, showLobby: vi.fn(async () => {}), getLobbySave: () => ({ name: '김신병', unlocked: [], bestWave: 0, settings: { haptic: false } }), squadUnlocked: () => ['rifle', 'sniper', 'blower'], afterBattle: vi.fn(async () => {}) }))
     screens = await import('../src/ui/screens')
   })
 

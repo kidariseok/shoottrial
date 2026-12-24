@@ -24,7 +24,11 @@ import {
   type CommandView,
 } from './helpers'
 import { soldierSheet } from './soldier-card'
-import { closePanel, getLobbySave, showLobby } from './lobby'
+import { loadRuns } from '../battle/persist'
+import { debug } from '../debug'
+import { lossText, recordText, waveAdvice, worstWave } from '../goals'
+import { squadPool } from '../squad'
+import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
@@ -990,8 +994,22 @@ export function result(
     line.append(el('div', 'result-cap', '새 해금 카드'), el('div', 'result-best', getCardName(r.unlocked)))
     body.append(line)
   }
-  const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
-  if (tip) body.append(el('div', 'result-line result-tip', tip))
+  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
+  const last = loadRuns().at(-1)
+  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
+  const before = getLobbySave()
+  const unlocked = squadUnlocked()
+  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events)
+  if (loss) {
+    const advice = waveAdvice(loss.wave, unlocked, squadPool(unlocked, debug.squad ?? before.squad))
+    body.append(el('div', 'result-line result-tip result-why', [lossText(loss), advice].filter(Boolean).join(' ')))
+  } else {
+    const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
+    if (tip) body.append(el('div', 'result-line result-tip', tip))
+  }
+  const record = recordText(before.bestWave, r.wave)
+  if (record) steps.after(el('div', 'result-record', record))
+  if (run) void afterBattle((s) => s).catch(() => {})
 
   const actions = document.createElement('div')
   actions.className = 'modal-actions'

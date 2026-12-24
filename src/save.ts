@@ -94,7 +94,15 @@ export function parseSave(raw: string): Save {
   }
 }
 
+// 아직 끝나지 않은 쓰기. 읽기는 이것을 기다려야 방금 저장한 값을 본다
+let writing: Promise<unknown> = Promise.resolve()
+
 export async function load(): Promise<Save> {
+  await writing
+  return read()
+}
+
+async function read(): Promise<Save> {
   const raw = await prefsGet(SAVE_KEY)
   if (raw === null || raw === '') {
     return defaultSave()
@@ -103,7 +111,20 @@ export async function load(): Promise<Save> {
 }
 
 export async function save(data: Save): Promise<void> {
-  await prefsSet(SAVE_KEY, JSON.stringify(data))
+  const done = prefsSet(SAVE_KEY, JSON.stringify(data))
+  writing = done.catch(() => {})
+  await done
+}
+
+// 저장된 값을 읽어 고쳐 쓴다. 앞선 쓰기가 끝난 뒤에 읽고, 다음 읽기는 이 쓰기를 기다린다
+export function patchSave(change: (s: Save) => Save): Promise<Save> {
+  const done = writing.then(async () => {
+    const next = change(await read())
+    await prefsSet(SAVE_KEY, JSON.stringify(next))
+    return next
+  })
+  writing = done.catch(() => {})
+  return done
 }
 
 // 훈련을 권할까: 이름 화면을 지났는데 훈련 기록이 없는 저장(이미 플레이한 폰, 훈련 도중에 앱을 끈 사람)

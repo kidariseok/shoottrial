@@ -1635,3 +1635,6 @@ body { height: 100dvh; }
 .specialty-option strong { color: var(--accent-brass); }
 .specialty-option span { font-size: 12px; line-height: 1.6; font-weight: 400; }
 .ui-card-sheet { max-height: 100%; overflow-y: auto; }
+
+/* T-140 결과 화면: 기록 갱신과 다음 목표 */
+.result-record { text-align: center; font-size: 14px; font-weight: 800; color: var(--gold-bright); }

@@ -2,7 +2,7 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
-import { defaultSave, load, offersTraining, save, type Save } from '../save'
+import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
 import { squadPool } from '../squad'
 import { cardInfo, soldierCard } from './screens'
@@ -285,6 +285,12 @@ export function bindWalk(onWalk: () => void): void {
 }
 
 export const getLobbySave = (): Save => currentSave
+// 주소로 화면을 바로 열어도(?scene=battle) 결과 화면이 저장된 기록을 본다
+export const adoptSave = (s: Save): void => { currentSave = s }
+// 판이 끝나면 전투가 저장한 값(최고 기록·해금) 위에 고칠 것만 얹는다. 이어서 다시 투입해도 지난 기록이 맞는다
+export async function afterBattle(change: (s: Save) => Save): Promise<void> {
+  currentSave = await patchSave(change)
+}
 export const isPanelOpen = (): boolean => panelOpen
 
 // 전투 투입: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
@@ -294,7 +300,7 @@ export function deploy(): void {
   else void launch(squadPool(unlocked, currentSave.squad))
 }
 
-const squadUnlocked = (): CardKey[] => {
+export const squadUnlocked = (): CardKey[] => {
   const keys = mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw())
   return ALL_CARDS.filter((c) => debug.unlock === 'all' || keys.includes(c))
 }

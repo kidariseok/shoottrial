@@ -14,7 +14,7 @@ import { exitApp, init as initPlatform, isNative, onBack, safeRect } from './pla
 import { load as loadSave } from './save'
 import { startSoundboard } from './soundboard'
 import { startUiDemo } from './ui/demo'
-import { bindDeploy, bindWalk, showLobby, showBriefing, startEntryFlow } from './ui/lobby'
+import { adoptSave, bindDeploy, bindWalk, showLobby, showBriefing, startEntryFlow } from './ui/lobby'
 import { handleBack } from './ui/screens'
 import { WalkScene } from './ui/walk'
 import { startWeb } from './web'
@@ -240,6 +240,7 @@ async function boot(): Promise<void> {
   await initPlatform()
   syncGameScale()
   const saved = await loadSave()
+  adoptSave(saved)
   initAudio(saved.settings)
 
   const rotatedScenes = new Set<string>()
