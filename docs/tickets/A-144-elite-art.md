@@ -49,7 +49,7 @@
 
 **3. 배경과 초소**(배경은 모두 720×1560, 위에서 비스듬히 본 시점은 `bg_gate`와 같다)
 
-- `bg_bridge`: 비 내리는 새벽 강 위의 넓은 콘크리트 다리. 위에서 비스듬히 본 시점은 `bg_gate`와 같다. **가운데 세 열(x 144~576)은 다리 위 도로, 양쪽 끝 한 열씩(x 0~144, 576~720)은 얕은 강물**이다. 위쪽은 적이 오는 강 건너, 아래쪽은 우리 진지(모래주머니와 천막). 병사와 적이 또렷하게 보이도록 가운데는 밋밋하고 어둡게. 자리는 `docs/tickets/T-145-new-enemies.md`의 "안개천의 규칙과 자리"를 따른다: 강과 다리는 배치 구역 바로 위에서 끝나고 그 아래는 우리 쪽 강둑이다. 지금은 코드로 그린 다리가 나오므로(`?scene=battle&coach=0&front=bridge`) 그 화면을 찍어 다리 폭과 강둑 선을 똑같이 맞춘다.
+- `bg_bridge`: 비 내리는 새벽 강 위의 넓은 콘크리트 다리. 위에서 비스듬히 본 시점은 `bg_gate`와 같다. **가운데 세 열(x 168~552)은 다리 위 도로, 양쪽 끝 한 열씩(x 0~168, 552~720)은 얕은 강물**이다. 위쪽은 적이 오는 강 건너, 아래쪽은 우리 진지(모래주머니와 천막). 병사와 적이 또렷하게 보이도록 가운데는 밋밋하고 어둡게. 자리는 `docs/tickets/T-145-new-enemies.md`의 "안개천의 규칙과 자리"를 따른다: 강과 다리는 배치 구역 바로 위에서 끝나고 그 아래는 우리 쪽 강둑이다. 지금은 코드로 그린 다리가 나오므로(`?scene=battle&coach=0&front=bridge`) 그 화면을 찍어 다리 폭과 강둑 선을 똑같이 맞춘다.
 - `bg_fence`: 늦은 오후의 능선. 위쪽에 길게 이어진 철책과 뜯겨 나간 자리, 마른 풀과 돌, 오래된 참호. 가운데는 밋밋하고 어둡게. 위아래로 이어 붙여 흐를 때 어색하지 않게 위 끝과 아래 끝의 색을 맞춘다.
 - `bg_buffer`: 동트기 전의 넓은 들판. 버려진 초소와 안개, 멀리 낮은 산. 하늘은 그리지 않는다(빛은 코드가 바꾼다).
 - `boss_post`(256×256, 두 칸: 온전·부서짐): 모래주머니와 통나무로 지은 북방연합군의 가상 초소. 앞이 아래로 향한다. 글자와 깃발은 그리지 않는다.
@@ -83,7 +83,7 @@
 
 ## 질문
 
-- [ ] 총괄 확인: bg_bridge 지시는 도로 x=144~576인 반면 현재 drawBridge의 BRIDGE.left/right=84/276(360폭), 즉 720폭에서 x=168~552다. 티켓의 폭과 현재 화면 폭 중 어느 기준을 따를지 확인 요청. 강둑 y=836/1560(현재 코드)은 유지 예정.
+- [x] 총괄 확인: bg_bridge 지시는 도로 x=144~576인 반면 현재 drawBridge의 BRIDGE.left/right=84/276(360폭), 즉 720폭에서 x=168~552다. 티켓의 폭과 현재 화면 폭 중 어느 기준을 따를지 확인 요청. 강둑 y=836/1560(현재 코드)은 유지 예정.
 
 기존: 없음. 2026-12-25 사용자가 7차 계획을 승인했다(생성 횟수는 총괄이 정했다).
 
@@ -169,3 +169,64 @@ Original mobile defense game fictional enemy tank components sheet, chunky chibi
 - [x] 특임대원 초상·동작 5키와 신궁·K9 각 5키, 새 적 12키 처리. 차량만 중앙 피벗·170px 높이를 적용하도록 기존 도구를 보완했고 기존 키 동작은 유지했다.
 - [x] docs/shots/A-144-commando-compare.png 크기 비교, A-144-commando-battle.png 실제 합류 버튼 동작, A-144-bridge-before.png 현재 배경 기록. 총 생성 10/24, 거절 0, 폐기 0.
 - 다음: 안개천 폭 답변 후 전차 부품 처리·안개천·무인전투차·관제관·초소·철책·완충지대, 전체 검증·비교 증빙. 현재 서버 5194와 Playwright 브라우저는 작업 재개를 위해 실행 중.
+
+- 총괄 답변(2026-12-25): 다리 x=168~552, 양쪽 강물 0~168·552~720. 판 x=40, 열 폭128이 기준. 난간은 도로 바깥, 강둑 y=836 유지. 티켓 본문 폭 수정 승인. 중간 verify 768테스트·224키·빌드 통과, 커밋 21da81a.
+
+11회 성공, 안개천 생성, 좌표 맞춤 후 채택.
+
+```
+Create ONLY background art, no UI or characters. Original mobile defense game dark desaturated chunky pixel-art map matching the attached top-down night military gate art style. Portrait aspect EXACT 720:1560. STRICT overhead three-quarter view with parallel vertical lines NO vanishing point. Rainy blue gray dawn river crossing. Geometry on a 720x1560 coordinate canvas is CRITICAL: broad straight concrete bridge road between x=168 and x=552 from y=208 to y=836. Quiet shallow river water occupies x=0..168 and x=552..720 in that same vertical range. Bridge railings just OUTSIDE road edges. Far bank spans top at y=208, distant tree shadows only topmost strip. At y=836 bridge and both river banks END across full width; below y=836 is entirely OUR DRY MUDDY BANK, central dark quiet earth track, tiny tents and sandbags confined to lower corners near y=1200..1480. Lower half must NOT be bridge or water. Flat dark uncluttered middle for soldiers readability, rain-wet texture restrained. No bright center markings, no extra bridge crossing horizontally, no perspective narrowing, no sky. No people, vehicles, flags, letters, logos, text, numbers, weapons, UI. Illustration fills canvas opaque. Main bridge width 384/720=53.33 percent and shore at 53.59 percent image height.
+```
+
+12회 성공, 무인전투차 초상 채택.
+
+```
+Original Korean mobile defense game elite unmanned ground combat vehicle portrait. Transparent background 4:5 portrait composition. Chibi chunky pixel art with dark navy outline, top-left cel lighting, tasteful gold edge light. Complete LOW angular olive robotic vehicle with exactly SIX large rugged wheels, three each side, a broad thick sloped armored SHIELD plate in front, compact remote machine gun turret and prominent camera/sensor mast on top, orange identification panel. Elevated front three-quarter view showing all equipment as one piece, generous empty margins, barrel and wheels fully uncropped. Public fictional exterior only. No human driver, no firing, flash, smoke, effects, ground shadow, text, numbers, logos, real insignia, flags, blood or pink purple.
+```
+
+13회 성공, 무인전투차 첫 동작표, 바퀴 수 오류로 제외.
+
+```
+Same elite six-wheel unmanned ground vehicle as latest portrait. Small chunky chibi pixel art navy outline, no halo, olive low angular armored hull, exactly SIX rugged wheels three per side, thick shield plate at FRONT, remote machine gun and camera mast, orange panel. STRICT overhead three-quarter REAR VIEW vehicle nose and gun toward TOP edge away from viewer. All turret and wheels in one piece each pose. Landscape FOUR columns TWO rows exactly eight equal cells with generous solid #FF00FF margins, no dividers. Row1 stationary, slight suspension idle, turret braces, gun tilted upward slightly in quiet ready posture. Row2 restores turret, jolts sideways, quietly stopped leaning sideways, stopped variant. No firing, flashes, smoke, damage, particles, ground shadows, people, text, numbers, logos, flags, actual insignia, pink or purple. Same scale all poses uncropped.
+```
+
+14회 성공, 무인전투차 바퀴 6개 수정 동작표 채택.
+
+```
+Correct only wheel count in attached eight-sprite sheet. Each unmanned vehicle MUST have exactly THREE wheels on visible right side and THREE on left side, SIX total, NOT four wheels per side. Shorten hull wheelbase to fit only three evenly spaced wheel axles. Keep same eight poses four columns two rows, same olive angular hull, orange panels, camera mast, remote gun, overhead rear three-quarter view facing top. Flat #FF00FF magenta background, same navy outline pixel art. Leave ample margins all around. No text, firing, smoke, shadows or effects.
+```
+
+15회 성공, 항공 관제관 초상 생성.
+
+```
+Original Korean mobile defense game elite air controller portrait isolated on transparent background 4:5. Chibi chunky pixel art adult soldier broad helmet short proportions navy outline top-left cel light matching existing pixel soldiers. FRONT three-quarter upper body calm confident pose. Olive camouflage, orange armband, very large padded radio headset over helmet with microphone, rugged command tablet in one arm, long pale amber signal baton upright in other hand. Behind shoulder a small dark stylized ATTACK HELICOPTER silhouette, rotor and slim cockpit recognisable, no firing no smoke. Subtle golden edge lighting, all equipment uncropped and generous empty margin. No text, numbers, logos, flags, actual insignia, blood, injuries, pain, floor shadow, pink or purple.
+```
+
+16회 성공, 항공 관제관 동작표 채택.
+
+```
+Same female adult air controller soldier as latest portrait, game sprite sheet. Chibi chunky pixel art navy outline, olive digital camouflage, oversized headset around helmet, orange armband, short brown hair tied behind, tablet in left hand, slim amber signal baton in right. STRICT overhead three-quarter BACK view facing UP away from viewer, face invisible. NO helicopter in sprites. Landscape FOUR columns TWO rows exactly eight equal cells with wide solid #FF00FF magenta margins. Row1 idle looking at tablet, slight breathing, raise signal baton, extend baton toward top edge to direct aircraft. Row2 lower baton, step back balancing, quietly seated head bowed, seated variant. Full body same size and baseline. No glow or floating light blobs, no effects, firing, smoke, shadows, blood, pain, text, numbers, badges, logos, flags, pink or purple on figure.
+```
+
+17회 성공, 초소 2상태 채택.
+
+```
+Original mobile defense game fictional Northern Union fortification post sprite sheet, chunky pixel art dark navy outline, top-left cel light. A small squat open-front bunker made of tan sandbags and stacked dark timber logs, roof of thick logs and earth. Overhead three-quarter FRONT VIEW open firing slit faces BOTTOM edge. Landscape image TWO equal separate cells. LEFT intact post. RIGHT same footprint but collapsed roof, spilled sandbags and snapped logs, no smoke or flames. Consistent same size and visual footprint both cells. Wide flat solid #FF00FF magenta margin all around, no terrain or shadows. No soldiers, guns, flags, text, numbers, symbols, real marks, blood, pink purple on objects. Broad horizontal silhouette, all parts contained.
+```
+
+18회 성공, 철책 배경 채택.
+
+```
+ONLY background art for original mobile defense game, same dark desaturated chunky pixel-art map style as military gate reference. Very tall vertical battlefield aspect 720:1560, strict overhead three-quarter map view, parallel lines no vanishing point NO SKY. Late afternoon dry ridgeline ground, muted olive ochre dirt. Long wire fence runs horizontally at 18 percent image height (y=276 of1560), torn open central gap around x=300..420. Low old trenches and scattered stones and dry grass mainly edges. Central broad vertical 384px corridor plain DARK and low detail so sprites are readable. Tiny abandoned timber dugout far lower RIGHT corner only. No foreground oversized objects. TOP and BOTTOM edge strips must have MATCHING identical dark brown soil colors and similar sparse texture, so vertically repeating image can scroll without seam; all fence and props well away from edges. No sky, people, vehicles, text, letters, numbers, flags, logos, UI, guns, effects. Full canvas opaque, restrained lighting no bright yellow road.
+```
+
+19회 성공, 완충지대 배경 채택.
+
+```
+ONLY original mobile defense game background art. Same dark desaturated chunky pixel-art top-down military map style. Very tall portrait aspect 720:1560. Strict overhead three-quarter view looking DOWN onto wide open field before dawn, NO SKY or horizon. Muted blue green gray ground, faint low ridges represented as terrain shapes near TOP corners, thin fog on side edges, tiny abandoned timber guard post and old sandbags in upper far LEFT edge, scattered sparse grass and tiny rocks confined edges. Broad central vertical corridor plain DARK low detail for clearly readable soldiers, entirely traversable dirt. Empty quiet field with solemn serious mood. No bright path, no large central buildings, no vanishing point, no sky, people, vehicles, text, numbers, flags, logos, UI, firing, effects. Opaque full canvas image. Predawn lighting is dim; code will add sunrise.
+```
+
+- [x] 정예 25키·새 적 12키·전차 2키·초소 1키·배경 3키 합계 43키 입고. 누적 에셋 240키. 생성 19/24, 성공19·거절0·제외1(13회 바퀴 수 오류). 8칸 정예 시트는 마지막 예비 앉기 자세를 빼고 7장을 썼다.
+- [x] 안개천 원본의 도로 경계 x=270/746, 강둑 y=924(1016×1548)를 기존 이미지 재표본 방식으로 720×1560의 x=168/552·y=836에 맞췄다. 건너편 둑 y=208. 철책은 세로 반복을 위해 아래 32px에 기존 위쪽 흙색을 섞고 마지막 행을 첫 행과 같게 맞췄다. art/source/_a144/backgrounds.mjs에 좌표와 처리 보존.
+- [x] 기존 PNG와 장부 항목을 다시 처리하지 않고 새 키만 처리. 원본·분할 PNG는 git 제외, 키별 meta·재현 스크립트는 포함.
+- 차량 피벗 회귀 테스트를 추가했다. 첫 실행은 테스트 작성 중 헬퍼 반환형을 잘못 써 실패했으며 실제 헬퍼 계약에 맞게 수정 후 재실행한다.

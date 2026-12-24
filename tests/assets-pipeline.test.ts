@@ -1,4 +1,4 @@
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { ASSET_CONTRACTS } from '../src/assets'
 import {
@@ -511,6 +511,24 @@ describe('A-105 서로 다른 원본 크기의 시트 연결', () => {
         expect(box.width).toBeLessThanOrEqual(128)
       }
       expect(attack.poseHeight).toBeLessThan(96)
+    })
+  })
+})
+
+// 정예 차량은 192 캔버스 중앙 피벗이다. 사람용 y=116 상한이 적용되면 긴 포신까지 작아진다.
+describe('A-144 정예 차량 정렬', () => {
+  it('차량은 170px 높이로 중앙에 놓고 사람은 기존 발 기준선을 유지한다', () => {
+    withTempWorkspace((ws) => {
+      for (const key of ['ally_k9_idle', 'ally_ugv_idle', 'ally_rifle_idle']) {
+        mkdirSync(ws.joinPath(ws.sourceDir, key), { recursive: true })
+        ws.writeRawFile(ws.joinPath(ws.sourceDir, key, '01.png'), createSolidCustomPng(100, 200))
+        ws.writeRawFile(ws.joinPath(ws.sourceDir, key, '02.png'), createSolidCustomPng(100, 200))
+        ws.writeJson(ws.joinPath(ws.sourceDir, key, 'meta.json'), { targetHeight: key === 'ally_rifle_idle' ? 96 : 170 })
+        const res = processAssetKey(key, { rootDir: ROOT_DIR, sourceDir: ws.sourceDir, outAssetsDir: ws.outAssetsDir, ledgerPath: ws.ledgerPath, indexPath: ws.indexPath, skipInbox: true })
+        const box = findBoundingBox(sliceSheetFrame(readPngFile(res.outPngPath), 0, key === 'ally_rifle_idle' ? 128 : 192))!
+        expect(box.height).toBe(key === 'ally_rifle_idle' ? 96 : 170)
+        expect(box.maxY).toBe(key === 'ally_rifle_idle' ? BASELINE_Y : 180)
+      }
     })
   })
 })

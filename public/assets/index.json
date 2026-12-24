@@ -222,5 +222,21 @@
   "enemy_mortarteam_walk",
   "enemy_mortarteam_attack",
   "enemy_mortarteam_hit",
-  "enemy_mortarteam_down"
+  "enemy_mortarteam_down",
+  "boss_tank_hull",
+  "boss_tank_turret",
+  "elite_ugv",
+  "ally_ugv_idle",
+  "ally_ugv_attack",
+  "ally_ugv_hit",
+  "ally_ugv_down",
+  "elite_heli",
+  "ally_heli_idle",
+  "ally_heli_attack",
+  "ally_heli_hit",
+  "ally_heli_down",
+  "bg_bridge",
+  "bg_fence",
+  "bg_buffer",
+  "boss_post"
 ]
