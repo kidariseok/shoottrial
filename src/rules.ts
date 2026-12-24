@@ -1119,8 +1119,8 @@ export function gunMult(card: CardKey, type: EnemyType, sameCol = false): number
 }
 export const isHeavy = (type: EnemyType): boolean => HEAVY.includes(type)
 // "전차 2대 · 장갑차 1대". 없으면 빈 글
-export function heavyText(types: readonly EnemyType[]): string {
-  return (['tank', 'boss'] as const).map((k) => ({ k, n: types.filter((t) => t === k).length })).filter(({ n }) => n > 0).map(({ k, n }) => `${ENEMIES[k].name} ${n}대`).join(' · ')
+export function heavyText(types: readonly EnemyType[]): string { // 이름과 수는 줄이 바뀌어도 붙어 다닌다(\u00a0)
+  return (['tank', 'boss'] as const).map((k) => ({ k, n: types.filter((t) => t === k).length })).filter(({ n }) => n > 0).map(({ k, n }) => `${ENEMIES[k].name}\u00a0${n}대`).join(' · ')
 }
 
 // 진입로에서 열마다 다른 걸음(도하). 배치 구역과 하늘에서는 그대로다

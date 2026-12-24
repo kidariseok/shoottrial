@@ -529,7 +529,7 @@ export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; 
     dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
     drone: { act: '모래주머니 위로 날아와 병사에게 내리꽂힌다.', tips: [{ card: 'mg', text: '기관총사수의 총에 약합니다.' }, { card: 'rifle', text: '소총수의 총에 약합니다. 고리가 뜨면 누르세요.' }, { card: 'blower', text: '제설병의 바람에 멀리 밀려납니다.' }, { text: '붉은 고리가 뜨면 누르세요. 그 자리에서 멈춥니다.' }] },
     infiltrator: { act: '숨어서 앞줄을 지나 뒷줄을 노린다.', tips: [{ card: 'sniper', text: '저격수가 멀리서 찾아냅니다.' }, { card: 'signal', text: '통신병이 멀리서 찾아냅니다.' }, { text: '흐릿한 윤곽과 발자국을 누르면 드러납니다.' }, { text: '발자국 앞에 수류탄을 던지세요.' }] },
-    tank: { act: '정면은 총알이 튕긴다. 포탄 자리를 보여 주고 쏜다.', tips: [{ card: 'antitank', text: '대전차병은 정면도 뚫습니다.' }, { text: '옆 열에서 쏘면 뚫립니다. 병사를 옆 열에 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '전차가 있는 열에 K9 포격을 쏘세요.' }] },
+    tank: { act: '정면은 총알이 튕긴다. 포탄을 쏜다.', tips: [{ card: 'antitank', text: '대전차병은 정면도 뚫습니다.' }, { text: '병사를 옆 열에 세우세요. 옆은 뚫립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '전차가 있는 열에 K9 포격을 쏘세요.' }] },
     mortarteam: { act: '맨 위에서 뒷줄에 포탄을 떨어뜨린다.', tips: [{ text: '붉은 고리가 뜨면 누르세요. 포격이 끊깁니다.' }, { card: 'sniper', text: '저격수를 앞쪽에 세워 먼저 쓰러뜨리세요.' }, { text: '박격포조가 있는 열에 K9 포격을 쏘세요.' }] },
   },
 }

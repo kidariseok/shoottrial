@@ -87,7 +87,7 @@ describe('전차', () => {
     expect(enemyAttackDamage('tank', 1)).toBe(ENEMIES.tank.dmg)
   })
   it('배너와 정산이 전차와 장갑차를 나눠 말한다', () => {
-    expect(heavyText(['tank', 'boss', 'tank', 'infantry'])).toBe('전차 2대 · 장갑차 1대')
+    expect(heavyText(['tank', 'boss', 'tank', 'infantry'])).toBe('전차\u00a02대 · 장갑차\u00a01대')
     expect(heavyText(['infantry'])).toBe('')
     expect(waveReport({ wave: 5, kills: 9, lost: 0, bosses: 0, tanks: 1, supply: 9 })).toContain('5웨이브 사수 · 전차 격파')
   })
