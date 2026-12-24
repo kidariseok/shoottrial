@@ -407,3 +407,27 @@ export function getShopCardInfoRows(card: CardKey): [string, string][] {
     ['특기 B', `${spec.B.name} — ${spec.B.description}`],
   ]
 }
+
+// ---- 전역까지의 성장(V2-DESIGN §6.9): 끝낸 전선 수(0~5)마다의 계급장과 상단 테두리. 생활관 상단·머리 위 이름·관물대가 함께 쓴다 ----
+export type RankLook = { bars: number; star: boolean; wreath: boolean; plate: string; edge: string; mark: string }
+export const RANK_LOOKS: readonly RankLook[] = [
+  { bars: 1, star: false, wreath: false, plate: '#2a3138', edge: '#a3adb6', mark: '#c9d0d6' },
+  { bars: 2, star: false, wreath: false, plate: '#33402a', edge: '#9db06a', mark: '#dfe8bd' },
+  { bars: 3, star: false, wreath: false, plate: '#24405a', edge: '#86b4dc', mark: '#dcefff' },
+  { bars: 4, star: false, wreath: false, plate: '#4a3a16', edge: '#e8c35a', mark: '#ffe9a6' },
+  { bars: 4, star: true, wreath: false, plate: '#5a3410', edge: '#ffce5c', mark: '#fff0bd' },
+  { bars: 4, star: true, wreath: true, plate: '#1c2f4e', edge: '#ffe08a', mark: '#ffffff' },
+]
+// 계급장 하나를 48×56 칸에 그릴 네모들 [x, y, 너비, 높이]. 별이 있으면 아래로 내려 자리를 비운다
+export function rankBarRects({ bars, star }: RankLook): [number, number, number, number][] {
+  const h = star ? 4 : 5, gap = star ? 2 : 3
+  const top = (star ? 34 : 28) - (bars * h + (bars - 1) * gap) / 2
+  return Array.from({ length: bars }, (_, i) => [star ? 14 : 12, top + i * (h + gap), star ? 20 : 24, h])
+}
+// 별의 꼭짓점 열 개
+export const starPoints = (cx: number, cy: number, r: number): Vec[] =>
+  Array.from({ length: 10 }, (_, i) => {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5
+    const d = i % 2 ? r * 0.45 : r
+    return { x: cx + Math.cos(a) * d, y: cy + Math.sin(a) * d }
+  })

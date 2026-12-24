@@ -1,1 +1,47 @@
 /* 내 관물대와 생활관(T-142) */
+
+/* 관물대: 노치와 아래 막대까지 화면 전체를 쓴다. 누르는 것만 안전한 곳에 둔다 */
+.ui-lobby-overlay.mode-locker { inset: 0; overflow: hidden; background: #14181a; }
+.mode-locker-root { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; padding: var(--sa-top) var(--sa-right) var(--sa-bottom) var(--sa-left); animation: locker-in 320ms ease-out; }
+@keyframes locker-in { from { opacity: 0; transform: scale(1.18); } }
+.locker-head { position: relative; z-index: 3; flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: linear-gradient(#1b2229, #10151a); border-bottom: 3px solid var(--edge); }
+.rank-svg { display: block; width: 36px; height: 42px; }
+.locker-who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.locker-who strong { font-size: 18px; line-height: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.locker-who span { font-size: 13px; line-height: 18px; color: var(--edge); }
+.locker-close { min-width: 64px; min-height: 44px; }
+.locker-stage { position: relative; flex: 1; min-height: 0; transition: transform 220ms ease-out; }
+.locker-art { display: block; margin: 0 auto; }
+.locker-slot { position: absolute; padding: 0; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.locker-slot.empty { border: 2px dashed rgba(232, 195, 90, 0.55); background: rgba(10, 14, 17, 0.3); }
+.locker-slot.on { outline: 3px solid var(--gold-bright); outline-offset: 2px; background: rgba(232, 195, 90, 0.16); }
+.locker-slot:active { transform: scale(0.95); }
+.locker-plus { font-size: 24px; font-weight: 700; color: rgba(255, 236, 178, 0.85); }
+.locker-thing { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; filter: drop-shadow(0 3px 2px rgba(0, 0, 0, 0.55)); }
+.locker-thing svg { width: 100%; height: 100%; }
+.locker-thing .medal { width: 100%; height: 100%; }
+.locker-pick.locked .locker-thing:not(:has(.medal)), .locker-detail .locker-thing.locked:not(:has(.medal)) { filter: brightness(0) opacity(0.55); }
+.locker-new { position: absolute; top: -7px; right: -7px; z-index: 1; min-width: 22px; height: 22px; padding: 0 4px; border-radius: 11px; font-size: 12px; font-style: normal; font-weight: 800; line-height: 22px; text-align: center; color: #1a1608; background: var(--gold-bright); }
+
+.locker-sheet { position: absolute; z-index: 4; left: 0; right: 0; bottom: 0; height: 0; display: flex; flex-direction: column; visibility: hidden; background: linear-gradient(#222b33, #10151a); }
+.locker-sheet.open { visibility: visible; height: min(56%, 400px); padding: 8px 12px var(--sa-bottom); border-top: 3px solid var(--gold); box-shadow: 0 -12px 30px rgba(0, 0, 0, 0.6); animation: sheet-in 200ms ease-out; }
+@keyframes sheet-in { from { transform: translateY(24%); } }
+.locker-sheet-head { flex: none; display: flex; align-items: center; gap: 8px; }
+.locker-sheet-head strong { font-size: 16px; }
+.locker-sheet-head span { flex: 1; font-size: 13px; color: var(--text-dim); }
+.locker-sheet-head .mil-btn { min-width: 64px; min-height: 44px; }
+.locker-detail { flex: none; display: grid; grid-template-columns: 58px 1fr; gap: 4px 12px; align-items: center; min-height: 76px; margin: 6px 0; padding: 8px 10px; background: #0d1216; border: 1px solid #37424b; border-radius: 6px; }
+.locker-detail > .locker-thing { height: 70px; }
+.locker-detail p { margin: 2px 0 0; font-size: 13px; line-height: 18px; word-break: keep-all; }
+.locker-detail strong { font-size: 16px; color: var(--gold-bright); }
+.locker-detail .locker-day { color: var(--text-dim); }
+.locker-hint { grid-column: 1 / -1; text-align: center; }
+.locker-actions { grid-column: 1 / -1; display: flex; gap: 8px; }
+.locker-actions .mil-btn { flex: 1; min-height: 44px; }
+.locker-list { flex: 1; min-height: 0; overflow: hidden auto; scrollbar-width: none; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; align-content: start; padding: 8px 4px 10px; }
+.locker-pick { position: relative; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 8px 4px 6px; font: inherit; color: var(--text-cream); background: #1a2128; border: 2px solid #37424b; border-radius: 6px; cursor: pointer; }
+.locker-pick .locker-thing { width: 48px; height: 60px; }
+.locker-pick[aria-pressed='true'] { border-color: var(--gold-bright); background: #2c2a1a; }
+.locker-pick.locked { background: #12171b; }
+.locker-pick-name { font-size: 12px; line-height: 16px; word-break: keep-all; }
+.locker-pick.locked .locker-pick-name { color: var(--text-dim); }

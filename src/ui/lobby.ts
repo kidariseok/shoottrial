@@ -578,6 +578,18 @@ export function openPanel(kind: PanelKind): void {
   showPanel(PANELS[kind].title, PANELS[kind].body())
 }
 
+// 화면을 통째로 쓰는 창(관물대). 뒤로 가기와 closePanel로 닫힌다
+export function openStage(mode: string): HTMLElement | null {
+  const wrap = ensureOverlay()
+  if (!wrap) return null
+  wrap.innerHTML = ''
+  wrap.className = `ui-lobby-overlay ${mode}`
+  panelOpen = true
+  const stage = el('div', `${mode}-root`)
+  wrap.append(stage)
+  return stage
+}
+
 function showPanel(title: string, ...body: HTMLElement[]): void {
   const wrap = ensureOverlay()
   if (!wrap) return
