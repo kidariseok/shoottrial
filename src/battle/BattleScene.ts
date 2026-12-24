@@ -879,6 +879,7 @@ export class BattleScene extends Scene {
         if (e.vuln > 0) this.vulnKills += 1
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
+          playAt(BATTLE_AUDIO.bossDown, e.col)
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
           shake(this, 'heavy')
           hitStop()
@@ -913,6 +914,7 @@ export class BattleScene extends Scene {
       removeEnemy(e)
       const top = this.board.toScreen(e.col, 0)
       const lineY = this.board.worldY(LAYOUT.lineY)
+      playAt(BATTLE_AUDIO.lastLine, e.col)
       laneFlash(this, top.x, top.y, lineY)
       shake(this, 'heavy')
       // 방어선 띠 위 그 열 칸에 소진 표시

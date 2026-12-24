@@ -680,6 +680,9 @@ describe('playSfx', () => {
     audio.playSfx('sfx_rifle')
     await wait(100)
     expect(level('bgm_lobby')).toBeCloseTo(full)
+    audio.playSfx('sfx_grenade', { gain: AUDIO.gasGain }) // 화학탄처럼 작게 낸 소리
+    await wait(100)
+    expect(level('bgm_lobby')).toBeCloseTo(full)
     audio.playSfx('sfx_boom')
     await wait(100)
     expect(level('bgm_lobby')).toBeCloseTo(full * AUDIO.duck.to)

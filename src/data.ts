@@ -48,6 +48,7 @@ export const BATTLE_AUDIO = {
   explosion: 'sfx_boom', mine: 'sfx_mine', grenade: 'sfx_grenade', // 포탄·로켓·폭약의 착탄, 지뢰, 수류탄
   supportCall: 'sfx_radio', supportFall: 'sfx_support_whistle', supportBlast: 'sfx_support_blast',
   hit: 'sfx_hit', down: 'sfx_down', coverHit: 'sfx_cover_hit', coverBreak: 'sfx_cover_break', build: 'sfx_build',
+  bossDown: 'sfx_boom', lastLine: 'sfx_mine', gasDrop: 'sfx_grenade', // 장갑차 파괴, 최후 저지선, 화학탄 낙하(AUDIO.gasGain만큼 작게)
   aim: 'sfx_aim_warn', charge: 'sfx_charge', counter: 'sfx_counter', bossEnter: 'sfx_engine', waveStart: 'sfx_wave_start',
   merge: 'sfx_merge', buy: 'sfx_buy', order: 'sfx_order',
 } as const
