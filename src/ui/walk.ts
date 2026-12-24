@@ -3,10 +3,15 @@
 import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'phaser'
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
+import { loadRuns } from '../battle/persist'
+import { hasMedal } from '../career'
+import { MEDALS, MEDAL_RULE, type MedalId } from '../data-career'
+import { TALKERS, type Talk, type Talker } from '../data-talk'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
 import { goalLabel, nextGoal } from '../goals'
+import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
 import {
   getRankName,
   loadAlarmFx,
@@ -36,7 +41,6 @@ type Spot = {
   panel?: PanelKind
   art?: string
   marker?: Vec
-  lines?: string[]
 }
 type Hot = Zone & { spot: Spot }
 type Actor = { box: GameObjects.Container; sprite: GameObjects.Sprite | null; idle: string; facing: number; target: number; turnAt: number; home: number }
@@ -49,7 +53,7 @@ const L = {
   radius: 12, // 몸 그림이 아닌 발 주변만 충돌시켜 침상 사이 좁은 통로를 지난다.
   strideFps: 8,
   turnMs: 65,
-  talkMs: 5000,
+  talkMs: 7000,
   bounds: { x: 0.075, y: 0.255, w: 0.85, h: 0.675 } as Rect,
   colliders: [
     { x: 0.035, y: 0.23, w: 0.08, h: 0.60 }, // 왼쪽 벽의 관물대
@@ -90,11 +94,6 @@ const L = {
       desc: '',
       kind: 'npc',
       art: 'walk_lee_sit',
-      lines: [
-        '저격은 관통이다. 한 줄로 세워 놓고 쏴라.',
-        '사거리 안이면 어느 방향이든 쏜다. 대각선도 된다.',
-        '적이 가까워지면 쏘기 전에 먼저 물러서라.',
-      ],
     },
     {
       id: 'park',
@@ -105,11 +104,6 @@ const L = {
       desc: '',
       kind: 'npc',
       art: 'walk_park_sit',
-      lines: [
-        '밥 먹고 해야지. 취사병이 옆에 있으면 다들 버틴다.',
-        '제설병 뒤에 취사병을 세워라. 맞는 사람이 있어야 치료도 있지.',
-        '짬밥 안 되는 소리 그만하고, 보급부터 챙겨라.',
-      ],
     },
   ] as Spot[],
 }
@@ -142,10 +136,16 @@ export class WalkScene extends Scene {
   private bounds: Rect = { x: 0, y: 0, w: 0, h: 0 }
   private zones: Hot[] = []
   private current: Hot | null = null
-  private lineIdx: Record<string, number> = {}
+  private said: string[] = [] // 이번에 들어와서 들은 이야기
+  private lines: Partial<Record<Talker, Talk>> = {} // 지금 말풍선에 떠 있는 이야기
   private bubble!: GameObjects.Container
+  private bubbleBg!: GameObjects.Rectangle
+  private bubbleTail!: GameObjects.Triangle
   private bubbleTitle!: GameObjects.Text
+  private bubbleRole!: GameObjects.Text
   private bubbleDesc!: GameObjects.Text
+  private bubbleFoot!: GameObjects.Text
+  private bubbleCount!: GameObjects.Text
   private actBtn!: GameObjects.Container
   private actLabel!: GameObjects.Text
   private stickGfx!: GameObjects.Graphics
@@ -188,7 +188,8 @@ export class WalkScene extends Scene {
     // 동료는 침상 가장자리에 둔다. 침상만 충돌하며 통로에 NPC 충돌을 추가하지 않는다.
     this.pos = { x: px(L.start.x), y: py(L.start.y) }
     this.current = null
-    this.lineIdx = {}
+    this.said = []
+    this.lines = {}
     this.stickOrigin = null
     this.stickDir = { x: 0, y: 0 }
     this.alarmOn = loadAlarmFx()
@@ -438,14 +439,44 @@ export class WalkScene extends Scene {
   }
 
   private makeBubble(): void {
-    this.bubble = this.add.container(0, 0).setDepth(950).setVisible(false)
-    const bg = this.add.rectangle(0, 0, 400, 132, 0x141a20, 0.94).setStrokeStyle(3, 0xe8c35a)
-    this.bubbleTitle = this.add.text(0, -38, '', { fontFamily: FONT, fontSize: '26px', fontStyle: 'bold', color: '#e8c35a' }).setOrigin(0.5)
-    this.bubbleDesc = this.add
-      .text(0, 14, '', { fontFamily: FONT, fontSize: '19px', color: '#ece6d3', align: 'center', wordWrap: { width: 365 } })
-      .setOrigin(0.5)
-    this.bubble.add([bg, this.bubbleTitle, this.bubbleDesc])
-    bg.setInteractive({ useHandCursor: true }).on('pointerup', () => this.activate())
+    const text = (size: number, color: string, bold = false): GameObjects.Text =>
+      this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : '', color, lineSpacing: 6 })
+    this.bubbleBg = this.add.rectangle(0, 0, 10, 10, 0x141a20, 0.96).setStrokeStyle(3, 0xe8c35a)
+    this.bubbleTail = this.add.triangle(0, 0, 0, 0, 28, 0, 14, 16, 0xe8c35a).setOrigin(0.5, 0)
+    this.bubbleTitle = text(26, '#e8c35a', true)
+    this.bubbleRole = text(18, '#b3ad9c')
+    this.bubbleDesc = text(25, '#ece6d3')
+    this.bubbleFoot = text(18, '#b3ad9c')
+    this.bubbleCount = text(18, '#e8c35a')
+    this.bubble = this.add.container(0, 0, [this.bubbleTail, this.bubbleBg, this.bubbleTitle, this.bubbleRole, this.bubbleDesc, this.bubbleFoot, this.bubbleCount]).setDepth(950).setVisible(false)
+    this.bubbleBg.setInteractive({ useHandCursor: true }).on('pointerup', () => this.activate())
+  }
+
+  // 글 길이에 맞춰 크기를 다시 재고, 상단 띠와 아래 단추 사이에 놓는다
+  private fillBubble(z: Hot): void {
+    const s = z.spot
+    const talker = s.kind === 'npc' ? TALKERS[s.id as Talker] : null
+    const w = talker ? 500 : 400
+    const pad = 22
+    this.bubbleTitle.setText(talker?.name ?? s.title)
+    this.bubbleRole.setText(talker?.role ?? '')
+    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.desc)
+    this.bubbleFoot.setText(talker ? '눌러서 더 듣기' : '눌러서 열기')
+    const heard = storyCount(getLobbySave(), 'park')
+    this.bubbleCount.setText(s.id !== 'park' ? '' : heard < MEDAL_RULE.stories ? `들은 이야기 ${heard} / ${MEDAL_RULE.stories}` : `들은 이야기 ${heard}`)
+    const h = 58 + this.bubbleDesc.height + 46
+    const top = -h / 2
+    this.bubbleBg.setSize(w, h).setPosition(0, 0)
+    this.bubbleTitle.setPosition(-w / 2 + pad, top + 14)
+    this.bubbleRole.setPosition(-w / 2 + pad + this.bubbleTitle.width + 12, top + 22)
+    this.bubbleDesc.setPosition(-w / 2 + pad, top + 56)
+    this.bubbleFoot.setPosition(-w / 2 + pad, -top - 32)
+    this.bubbleCount.setOrigin(1, 0).setPosition(w / 2 - pad, -top - 32)
+    const x = Math.min(W - w / 2 - 14, Math.max(w / 2 + 14, z.x))
+    const above = z.y - (talker ? 104 : 130) - h / 2
+    const min = this.hudBottom + 60 + h / 2
+    this.bubble.setPosition(x, above >= min ? above : Math.max(min, z.y + 40 + h / 2)).setVisible(true) // 위가 좁으면 발아래에 놓는다
+    this.bubbleTail.setVisible(!!talker && above >= min).setPosition(Math.min(w / 2 - 30, Math.max(-w / 2 + 30, z.x - x)), -top)
   }
 
   // 오른쪽 아래: "열기" 원 버튼(구역 앞에서만) + "출전 준비" 큰 버튼(어디서나, Safe Area 준수)
@@ -512,16 +543,21 @@ export class WalkScene extends Scene {
       return
     }
     const s = near.spot
-    this.bubbleTitle.setText(s.title)
-    this.bubbleDesc.setText(s.kind === 'npc' ? this.line(s) : s.desc)
-    const below = near.y < this.offY + 300
-    this.bubble.setPosition(Math.min(W - 210, Math.max(210, near.x)), below ? near.y + 90 : near.y - 230).setVisible(true)
+    if (s.kind === 'npc' && !this.lines[s.id as Talker]) this.hear(s.id as Talker)
+    this.fillBubble(near)
     this.actLabel.setText(s.kind === 'deploy' ? '투입' : s.kind === 'npc' ? '대화' : '열기')
     this.actBtn.setVisible(true)
   }
 
-  private line(s: Spot): string {
-    return s.lines?.[this.lineIdx[s.id] ?? 0] ?? ''
+  // 다음 이야기를 고르고 들은 것으로 적는다
+  private hear(who: Talker): void {
+    const line = pickTalk(who, { save: getLobbySave(), runs: loadRuns(), said: this.said, now: Date.now() })
+    if (!line) return
+    this.lines[who] = line
+    this.said.push(line.id)
+    const had = hasMedal(getLobbySave(), 'mess')
+    updateSave((s) => hearLine(s, line.id))
+    if (!had && hasMedal(getLobbySave(), 'mess')) this.toastMedals(['mess'])
   }
 
   private activate(): void {
@@ -536,9 +572,23 @@ export class WalkScene extends Scene {
       this.stickDir = { x: 0, y: 0 }
       this.stickOrigin = null
       playSfx('sfx_click')
-      this.lineIdx[s.id] = nextLine(this.lineIdx[s.id] ?? 0, s.lines ?? [])
-      this.bubbleDesc.setText(this.line(s))
+      this.hear(s.id as Talker)
+      this.fillBubble(z)
     }
+  }
+
+  // 받은 훈장을 위에서 내려오는 띠로 알린다. 창이 아니라서 다른 안내를 막지 않는다
+  private toastMedals(ids: readonly MedalId[]): void {
+    if (ids.length === 0) return
+    const more = ids.length > 1 ? ` 외 ${ids.length - 1}개` : ''
+    const y = this.hudBottom + 100
+    const bg = this.add.rectangle(0, 0, 600, 96, 0x1b2229, 0.97).setStrokeStyle(4, 0xe8c35a)
+    const title = this.add.text(0, -18, `훈장을 받았습니다: ${MEDALS[ids[0]!].name}${more}`, { fontFamily: FONT, fontSize: '27px', fontStyle: 'bold', color: '#e8c35a' }).setOrigin(0.5)
+    const sub = this.add.text(0, 22, '내 관물대에 걸 수 있습니다', { fontFamily: FONT, fontSize: '20px', color: '#ece6d3' }).setOrigin(0.5)
+    const box = this.add.container(W / 2, y - 40, [bg, title, sub]).setDepth(970).setAlpha(0).setName('toast')
+    this.tweens.add({ targets: box, y, alpha: 1, duration: 260, ease: 'Back.out' })
+    this.tweens.add({ targets: box, alpha: 0, delay: 4200, duration: 400, onComplete: () => box.destroy() })
+    playSfx('sfx_merge')
   }
 
   // ---- 비상 연출(붉은 비상등 + 방송 자막) ----

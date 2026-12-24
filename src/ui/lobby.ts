@@ -294,6 +294,11 @@ export const adoptSave = (s: Save): void => { currentSave = s }
 export async function afterBattle(change: (s: Save) => Save): Promise<void> {
   currentSave = await patchSave(change)
 }
+// 생활관에서 고친 것(들은 이야기·관물대·PX)은 모두 이 길로 적는다. 바로 보이고, 그 사이의 다른 저장과 섞여도 남는다
+export function updateSave(change: (s: Save) => Save): void {
+  currentSave = change(currentSave)
+  void patchSave(change).catch(() => {})
+}
 export const isPanelOpen = (): boolean => panelOpen
 
 // 출전 준비: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
