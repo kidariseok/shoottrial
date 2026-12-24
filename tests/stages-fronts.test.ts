@@ -3,12 +3,11 @@ import { blizzardSoon, gasPlan, newEnemies, nextUnlock, spawnPlan, windOf } from
 import { FRONTS, FRONT_UNLOCKS } from '../src/data-career'
 import { LAYOUT, UNLOCK } from '../src/data'
 import { createRng } from '../src/debug'
-import { BLIZZARD, RUBBLE, stageOf, STAGES, WAVES, type WaveDef } from '../src/stages'
+import { BLIZZARD, RUBBLE, stageOf, NO_FOES, STAGES, WAVES } from '../src/stages'
 
 // T-141 전선마다의 판(docs/V2-DESIGN.md §6.9)
 describe('전선의 표를 읽는다', () => {
-  const none: WaveDef = { infantry: 0, assault: 0, shield: 0, marksman: 0, dog: 0, dogPlus: 0, rpg: 0, boss: 0, convoys: 0, gas: 0, flag: false, mgteam: 0, sapper: 0, commander: 0 }
-  const waves = [{ ...none, dog: 3, gas: 2 }]
+  const waves = [{ ...NO_FOES, dog: 3, gas: 2 }]
 
   it('표를 넘기면 그 표로 출현과 화학탄을 정한다', () => {
     const plan = spawnPlan(1, createRng(1), false, waves)

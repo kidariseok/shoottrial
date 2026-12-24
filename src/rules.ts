@@ -45,8 +45,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   SAPPER,
   SUPPRESS,
   type Mods,
-  ENEMY_KEYS,
-} from './data'
+  ENEMY_KEYS, AIR } from './data'
 import { FRONT_UNLOCKS } from './data-career'
 import { BLIZZARD, STAGE1, WAVES, type StageDef, type Wind } from './stages'
 
@@ -158,6 +157,7 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
     ...Array<EnemyType>(def.mgteam).fill('mgteam'),
     ...Array<EnemyType>(def.sapper).fill('sapper'),
     ...Array<EnemyType>(def.commander).fill('commander'),
+    ...Array<EnemyType>(def.drone).fill('drone'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -1102,6 +1102,16 @@ export const engineerReach = (rank: number): number => CARDS.engineer.range + (r
 export function engineerTarget<T extends { col: number; row: number; hp: number; maxHp: number }>(sandbags: T[], at: { col: number; row: number }, reach: number, busy: ReadonlySet<T>): T | null {
   return sandbags.filter((b) => b.hp < b.maxHp && !busy.has(b) && withinReach(b.col - at.col, b.row - at.row, reach)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0] ?? null
 }
+
+// ---- 새 적(T-145) ----
+
+export const isAir = (type: EnemyType): boolean => ENEMIES[type].air === true
+// 드론이 내리꽂을 아군: 자기 열에서 가장 먼저 만나는(위쪽) 산 아군
+export function droneTarget<T extends Friend>(e: Pos, allies: T[]): T | null {
+  return allies.filter((a) => a.alive && a.col === e.col).sort((p, q) => p.y - q.y)[0] ?? null
+}
+// 총 한 발의 배율: 드론은 소총과 기관총에 약하다
+export const gunMult = (card: CardKey, type: EnemyType): number => (isAir(type) && AIR.guns.includes(card) ? AIR.mult : 1)
 
 // ---- 병과 연계(docs/V2-DESIGN.md §6.3) ----
 const BRANCH_KEYS = Object.keys(BRANCHES) as Branch[]

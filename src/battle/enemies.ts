@@ -1,8 +1,8 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
+import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
-import { behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { isAir, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import type { Wind } from '../stages'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
@@ -11,6 +11,7 @@ import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash,
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
+import { droneStep, foeKey } from './foes'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -45,9 +46,9 @@ export type Enemy = {
 
 // 날아가는 로켓. 떨어질 자리는 고정이고, 게임 dt로 잰 left가 0이 되면 터진다
 // coverDmg가 있으면 폭파조의 폭약이다: 반지름 안 피해가 고르고, 엄폐물 피해는 배율 없이 이 값이다
-export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number }
+export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number; over?: boolean } // over: 위에서 떨어져 모래주머니가 막아 주지 못한다
 
-type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind }
+export type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind }
 
 // 몸통 변. 체력바 위치도 이 값에서 나온다
 const bodySize = (type: EnemyType) => ENEMIES[type].size * LAYOUT.cell
@@ -67,10 +68,11 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   const pos = board.toScreen(ev.col, 0)
   const bar = scene.add.graphics()
   const view = scene.add.container(pos.x, pos.y).setDepth(UI.fx.enemyDepth).setAlpha(0)
-  const key = ev.type === 'boss' ? artKey('boss', 'apc', 'hull') : artKey('enemy', ev.type, 'move')
-  if (hasArt(key)) {
+  const key = foeKey(scene, ev.type)
+  if (key) {
     // 그림이 있는 종류만 스프라이트. 보스는 몸체 위에 포탑(회전 없음)
     const s = addSprite(scene, view, key, ev.type !== 'boss')
+    if (isAir(ev.type)) s.y -= AIR.lift // 그림자는 땅에 남는다
     if (ev.type === 'boss' && hasArt(artKey('boss', 'apc', 'turret'))) view.add(scene.add.image(0, 0, artKey('boss', 'apc', 'turret')))
     if (ev.type === 'dogPlus') {
       s.setTint(ART.dogPlusTint)
@@ -83,10 +85,10 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
     const label = scene.add.text(0, 0, ENEMIES[ev.type].name.slice(0, 2), { fontFamily: UI.text.fontFamily, fontSize: `${UI.card.namePx}px`, color: UI.text.color }).setOrigin(0.5)
     view.add(scene.add.container(0, 0, [body, label]))
   }
-  view.setData('base', key)
+  view.setData('base', key ?? '')
   const serial = (scene.data.get('motionSerial') as number | undefined) ?? 0
   scene.data.set('motionSerial', serial + 1)
-  setupMotion(view, key, motionPhase(debug.seed, serial), 1)
+  setupMotion(view, key ?? '', motionPhase(debug.seed, serial), 1)
   moveMotion(view, ENEMIES[ev.type].speed, true)
   // 취약 표식: 체력바 위 붉은 아래 화살표(코드 도형). 취약 시간 동안 깜빡인다
   const { w, h, color, gap } = FX.vuln
@@ -109,6 +111,7 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   view.add(haste)
   view.setData('hasteMark', haste)
   view.add(bar)
+  if (isAir(ev.type)) for (const o of [bar, mark, supp]) o.y -= AIR.lift
   scene.tweens.add({ targets: view, alpha: 1, duration: UI.fx.spawnFadeMs })
   return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, held: 0, gone: false, view, bar }
 }
@@ -157,20 +160,20 @@ export function counter(scene: Scene, e: Enemy): boolean {
 }
 
 // 예고 표시: 터질 것(로켓·폭약)은 자리의 원, 총은 조준선. 눌러야 할 적에게는 붉은 고리를 두른다
-function startAim(ctx: Ctx, e: Enemy, at: Pos, radius: number): void {
+export function startAim(ctx: Ctx, e: Enemy, at: Pos, radius: number): void {
   const { aim } = V2_FX
   const p = ctx.board.toScreen(at.col, at.y)
   const r = radius * LAYOUT.cell * 2
   const mark = r > 0
     ? ctx.scene.add.ellipse(p.x, p.y, r, r, aim.color, aim.fill).setStrokeStyle(aim.lineW, aim.color, aim.line)
     : ctx.scene.add.line(0, 0, e.view.x, e.view.y, p.x, p.y, aim.color, aim.line).setOrigin(0, 0).setLineWidth(aim.sniperW)
-  const ring = ctx.scene.add.ellipse(0, 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
+  const ring = ctx.scene.add.ellipse(0, isAir(e.type) ? -AIR.lift : 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
   e.view.add(ring)
   e.aim = { col: at.col, y: at.y, mark: mark.setDepth(UI.fx.fxDepth), ring, held: e.held }
 }
 
 // 쏠 때가 가까울수록(near 0→1) 진해지고 고리가 조여 든다
-function tightenAim(e: Enemy, near: number): void {
+export function tightenAim(e: Enemy, near: number): void {
   const { alphaFrom, alphaTo, ringFrom } = V2_FX.aim
   e.aim?.mark.setAlpha(alphaFrom + (alphaTo - alphaFrom) * near)
   e.aim?.ring.setScale(ringFrom + (1 - ringFrom) * near)
@@ -230,7 +233,7 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     playAt(BATTLE_AUDIO.explosion, r.col)
     for (const a of ctx.allies) {
       const share = r.coverDmg === undefined ? rocketShare(dist(r, a), r.radius) : dist(r, a) <= r.radius ? 1 : 0
-      if (a.combat.alive && share > 0) damageAlly(ctx.scene, a, r.dmg * share * blastThrough(sandbags(ctx.covers), a))
+      if (a.combat.alive && share > 0) damageAlly(ctx.scene, a, r.dmg * share * (r.over ? 1 : blastThrough(sandbags(ctx.covers), a)))
     }
     blastCovers(ctx.covers, r, r.radius, r.dmg, r.coverDmg)
     return false
@@ -305,6 +308,11 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       leanMotion(e.view, e.col - oldCol)
       ctx.scene.tweens.add({ targets: e.view, x: ctx.board.toScreen(e.col, e.y).x, duration: DOG.laneMs })
     }
+    if (e.type === 'drone') {
+      if (droneStep(ctx, e, dt * walk, dt * fire)) reached.push(e)
+      place()
+      continue
+    }
     if (sap(ctx, e, dt * walk)) {
       place()
       continue
@@ -378,7 +386,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
 // 사망 처리는 호출한 쪽 정리 단계가 한다
 export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; clock: number; wave: number; mods: Mods; log: (ev: LogEvent) => void }): void {
   for (const m of ctx.board.mines()) {
-    const live = ctx.enemies.filter((e) => e.col === m.col && e.hp > 0 && !e.gone)
+    const live = ctx.enemies.filter((e) => e.col === m.col && e.hp > 0 && !e.gone && !isAir(e.type))
     if (!live.some((e) => mineTriggered(e.y, m.row))) continue
     playAt(BATTLE_AUDIO.mine, m.col)
     for (const e of live) {
