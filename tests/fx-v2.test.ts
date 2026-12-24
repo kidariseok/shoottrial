@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { arcHeight, autoStart, bulletMs, flashGate, FX2, rankKey, scorchAlpha, stepAuto } from '../src/data-fx'
+import { arcHeight, autoStart, bulletMs, flashGate, FX2, gunOffset, rankKey, scorchAlpha, stepAuto, turnPose } from '../src/data-fx'
 import { FX, LAYOUT, UI } from '../src/data'
 
 // Phaser는 DOM이 필요해 node에서 못 띄운다. 연출 코드가 쓰는 만큼만 흉내 낸 가짜 씬으로 개수·정리·시간을 센다
@@ -457,6 +457,21 @@ describe('계급 연출(T-137)', () => {
     expect(rankKey('ally_rifle_vet_attack', 3, has)).toBe('ally_rifle_attack')
     expect(rankKey('enemy_inf_walk', 4, has)).toBe('enemy_inf_walk')
     expect(rankKey('boss_apc_hull', 4, has)).toBe('boss_apc_hull')
+  })
+
+  it('병장 총구: 커진 몸에 맞춰 발끝을 중심으로 멀어지고, 총이 없는 보직은 자리를 바꾸지 않는다', () => {
+    expect(gunOffset('sniper', 1, 52)).toEqual({ x: -33, y: -53 })
+    expect(gunOffset('sniper', 1.2, 52)?.x).toBeCloseTo(-39.6)
+    expect(gunOffset('sniper', 1.2, 52)?.y).toBeCloseTo(-74)
+    expect(gunOffset('cook', 1.2, 52)).toBeNull()
+  })
+
+  it('진급 자세는 끝에서 폭이 줄었다가, 돌아선 뒤 대기 그림으로 다 펴지며 끝난다', () => {
+    const s = FX2.vetTurn.sec
+    expect(turnPose(s * 3)).toEqual({ width: 1, back: false })
+    expect(turnPose(s)).toEqual({ width: FX2.vetTurn.min, back: false })
+    expect(turnPose(s / 2).back).toBe(true)
+    expect(turnPose(0)).toEqual({ width: 1, back: true })
   })
 
   it('계급을 넣지 않은 것은 이등병과 같고, 적은 계급을 넣어도 커지지 않는다', async () => {

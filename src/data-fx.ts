@@ -64,6 +64,10 @@ export const FX2 = {
   // "말년" 글자: 왼쪽 위. 윗줄 병사의 이름(y 44)과 체력바(y -56~-46), 오른쪽 작대기를 피한다
   vetTitle: { x: -44, y: -32, fontPx: 19, color: '#ffe066', stroke: '#141c26', strokeW: 4 },
 
+  // 병장 그림(A-136)의 총구 끝. 그림 한 칸(128px)의 중심에서 잰 px. 화염과 탄이 여기서 나온다. 없는 보직은 전투 코드가 준 자리 그대로
+  vetGun: { rifle: [24, -54], sniper: [-33, -53], mg: [20, -51], mortar: [32, -46], antitank: [42, -44], miner: [29, -48], chem: [32, -52] } as Record<string, readonly [number, number]>,
+  // 병장 진급 자세는 오른손 경례라 장비를 반대쪽에 든다. 이 보직은 끝날 때 몸을 돌려(폭이 줄었다 늘며) 대기 자세로 잇는다
+  vetTurn: { cards: ['rifle', 'mg', 'antitank', 'chem', 'engineer'] as readonly string[], sec: 0.08, min: 0.15 },
   // 덧붙임은 재사용 묶음과 파티클을 이 비율보다 적게 쓰고 있을 때만 낸다. shots는 병장 15명이 한순간에 점사해도 적 탄의 자리가 남는 값이다
   extraShare: { shots: 0.25, big: 0.55, particles: 0.55 },
   // 커진 화염·맞은 자리 별빛은 자리(칸)마다 실제 시간 1초에 3번까지(flash). 넘으면 이등병 모양으로 낸다
@@ -121,7 +125,7 @@ export const FX2 = {
   missile: {
     climb: 0.58, ratio: 0.6, min: 130, max: 340, topPad: 230, // topPad: 화면 위 정보 막대에 가리지 않게 남기는 px
     scale: 1.35, slim: 0.85, grow: 0.7, tint: 0xfff3d0,
-    glowPx: 120, glowColor: 0xffe9a8, glowAlpha: 0.95, tail: 40, trailPx: 9,
+    glowPx: 120, glowColor: 0xffe9a8, glowAlpha: 0.95, tail: 40, trailPx: 15,
     shadowAlpha: 0.5, shadowScale: [0.9, 1.7], blast: 6,
     beam: { thick: 1.9, color: 0xfff3c4, alpha: 0.95 }, // 내리꽂을 때 뒤에 서는 빛줄기
     mark: { from: 120, to: 50, scale: 0.8, color: 0xfff3c4, lock: 0.6 }, // 표적 양옆에서 안쪽을 보는 화살표가 lock까지 조여 든다
@@ -333,4 +337,17 @@ export function rankKey(key: string, rank: number, has: (key: string) => boolean
   if (rank < FX2.vetRank) return plain
   const vet = plain.replace(/^(ally_[a-z]+)_/, '$1_vet_')
   return has(vet) ? vet : plain
+}
+
+// 병장 총구가 카드 중심에서 얼마나 떨어져 있는가(px). 몸은 발끝(footY)을 중심으로 scale만큼 커진다
+export function gunOffset(card: string, scale: number, footY: number): { x: number; y: number } | null {
+  const g = FX2.vetGun[card]
+  return g ? { x: g[0] * scale, y: footY + (g[1] - footY) * scale } : null
+}
+
+// 진급 자세가 끝나기 전 몸을 돌리는 모습. left: 남은 초. 폭 배율과, 이미 돌아서 대기 그림을 보일 때인지
+export function turnPose(left: number): { width: number; back: boolean } {
+  const { sec, min } = FX2.vetTurn
+  if (left >= sec * 2) return { width: 1, back: false }
+  return { width: Math.max(min, Math.abs(left - sec) / sec), back: left < sec }
 }

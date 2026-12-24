@@ -1,7 +1,7 @@
 import { BlendModes, GameObjects, Geom, Textures, type Scene, type Types } from 'phaser'
 import { ART, FX, NEW_CARD_FX, LAYOUT, UI } from '../data'
 import { autoStart, bulletMs, flashGate, FX2, stepAuto, type Auto } from '../data-fx'
-import { playFx } from './art'
+import { gunTip, playFx } from './art'
 import { extraAllowed, scaledCount, textAllowed } from './budget'
 
 // 도형·트윈·파티클만 쓰는 공통 연출. 피·시체 표현은 쓰지 않는다
@@ -518,6 +518,7 @@ export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
 // 총구 섬광: 번쩍이고 탄피가 튄다. 그림 이펙트가 있으면 그 위에 주변 땅을 비추는 옅은 빛을 얹는다(1초 3번까지)
 // rank: 쏘는 아군의 계급. 높을수록 화염이 커지고, 상병부터 별빛이 더해진다. 너무 자주 쏘면 커지지 않고 이등병 모양으로 낸다
 export function muzzle(scene: Scene, x: number, y: number, rank = 1): void {
+  if (rank >= FX2.vetRank) ({ x, y } = gunTip(scene, x, y))
   const r = byRank(FX2.rankMuzzle, rank > 1 && flashOk(scene, spot('gun', x, y)) ? rank : 1)
   const px = FX2.muzzle.px * r.glow
   if (!playFx(scene, 'fx_muzzle', x, y, r.scale)) glowFlash(scene, x, y, FX.muzzle)
@@ -536,6 +537,7 @@ export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: numbe
   const k = b[kind]
   const c = FX2.side[side]
   const level = side === 'ally' ? rank : 1
+  if (level >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const r = byRank(FX2.rankBullet, level)
   const tint = r.tint || c.tint
   const vet = level >= FX2.vetRank && extraOk(scene) ? FX2.vetBullet[kind] : null
@@ -599,6 +601,7 @@ export function tracer(scene: Scene, x0: number, y0: number, x1: number, y1: num
 // 저격 빛줄기: 금빛 굵은 바깥 선 + 흰 심지(둘 다 가산). 저격수에서 마지막 관통 대상까지(대각선 가능)
 // rank: 쏘는 아군의 계급. 굵고 오래 남고, 병장은 사선을 따라 충격 고리가 터진다. 적의 저격은 rank 없이 불러 지금 그대로다
 export function snipeLine(scene: Scene, x0: number, y0: number, x1: number, y1: number, rank = 1): void {
+  if (rank >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const lit = rank > 1 && flashOk(scene, 'snipe')
   const r = byRank(FX2.rankSnipe, lit ? rank : 1)
   const core = scene.add.line(0, 0, x0, y0, x1, y1, UI.colors.snipe).setOrigin(0, 0).setLineWidth(UI.fx.snipeW * r.core)

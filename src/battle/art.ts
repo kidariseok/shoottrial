@@ -1,7 +1,7 @@
 import { Math as PMath, TintModes, type GameObjects, type Scene } from 'phaser'
 import { ASSET_CONTRACTS } from '../assets'
 import { ART, DOG, UI, LAYOUT, CHARACTERS, RANK_VISUAL, type CardKey } from '../data'
-import { FX2, rankKey } from '../data-fx'
+import { FX2, gunOffset, rankKey, turnPose } from '../data-fx'
 import { artLoops, frameCount, clipFps, motionEnabled, walkFps } from '../rules'
 
 // 실제 그림이 있는 키 모음. 없는 키는 도형이 그대로 쓰인다.
@@ -275,13 +275,14 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
     sy += Math.sin((m.age * Math.max(ART.fps.minWalk, m.speed * ART.fps.walkPerSpeed) / ART.fps.loop + m.phase) * Math.PI * 2) * p.walkBob
   }
   const growth = (view.getData('rankScale') as number | undefined) ?? 1
-  m.body.setPosition(0, ART.footY + y).setScale(scale * growth, scale * sy * growth).setAngle(angle)
+  const turn = m.act === 'promote' && base !== view.getData('base') && FX2.vetTurn.cards.includes(view.getData('rankCard') as string) ? turnPose(m.seconds - m.elapsed) : null
+  m.body.setPosition(0, ART.footY + y).setScale(scale * growth * (turn?.width ?? 1), scale * sy * growth).setAngle(angle)
   const shadow = view.getData('shadow') as GameObjects.Ellipse | undefined
   shadow?.setScale(1 - breath * p.shadowScale, 1)
   const s = spriteOf(view)
   if (!s) return
   const act = keyFor(view, m.key)
-  const key = hasArt(act) ? act : base
+  const key = hasArt(act) && !turn?.back ? act : base
   if (!hasArt(key)) return
   const n = (view.scene.anims.get(key)?.frames.length ?? 1)
   let frame: number
@@ -299,6 +300,7 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
   const p = RANK_VISUAL
   view.setData('rankCard', card).setData('rankName', name).setData('rankLevel', rank)
   redress(view)
+  gunners.add(view)
   const growth = p.scale[rank - 1] ?? 1
   view.setData('rankScale', growth)
   let body = motionOf(view)?.body ?? view.getData('rankBody') as GameObjects.Container | undefined
@@ -338,6 +340,20 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
     view.add(title)
     view.setData('rankTitle', title)
   }
+}
+
+// 병장 그림은 총구가 가운데가 아니다. 전투 코드가 준 발사 자리(카드 중심, 또는 그 위 muzzleDy)에 서 있는 병장을 찾아 그림 속 총구 끝을 돌려준다
+// ponytail: 발사마다 카드 15장 남짓을 훑는다, 전투 코드가 보직을 넘기게 되면 지운다
+const gunners = new Set<GameObjects.Container>()
+export function gunTip(scene: Scene, x: number, y: number): { x: number; y: number } {
+  for (const v of gunners) {
+    if (!v.scene) gunners.delete(v) // 팔리거나 합쳐져 사라진 카드
+    else if (v.scene === scene && Math.abs(v.x - x) < 1 && (Math.abs(v.y - y) < 1 || Math.abs(v.y - UI.fx.muzzleDy - y) < 1) && v.getData('base') !== baseOf(v)) {
+      const o = gunOffset(v.getData('rankCard') as string, ((v.getData('rankScale') as number | undefined) ?? 1) * v.scaleX, ART.footY)
+      return o ? { x: v.x + o.x, y: v.y + o.y } : { x, y }
+    }
+  }
+  return { x, y }
 }
 
 // 계급이 바뀐 순간 바로 새 그림을 입힌다. 특기를 고르는 동안에는 tickMotion이 돌지 않으므로 여기서 직접 바꾼다

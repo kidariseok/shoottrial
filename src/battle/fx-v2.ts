@@ -1,5 +1,6 @@
 import { BlendModes, type GameObjects, type Scene, type Types } from 'phaser'
 import { UI } from '../data'
+import { gunTip } from './art'
 import { arcHeight, FX2, scorchAlpha } from '../data-fx'
 import { amount, burst, dmgNumbersOn, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
 
@@ -71,6 +72,7 @@ export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: num
 // 땅 위 그림자는 엄폐물을 지나 곧게 가고 몸체는 그 위로 높이 떠 있다. 적 로켓(주황)과 달리 금빛·흰빛이다
 export function missile(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
   const c = FX2.missile
+  ;({ x: x0, y: y0 } = gunTip(scene, x0, y0)) // 현궁은 병장만 쏜다
   const room = y1 - scene.cameras.main.scrollY - c.topPad
   const peak = Math.max(c.min, Math.min(c.max, Math.hypot(x1 - x0, y1 - y0) * c.ratio, room))
   const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha) ?? null
@@ -146,6 +148,7 @@ export function howitzer(scene: Scene, x: number, y: number, sec: number): void 
 // 포물선으로 떨어지는 수류탄·포탄. 그림자는 땅을 따라가고, 높이 오를수록 물체는 커지고 그림자는 작아진다
 export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell', rank = 1): void {
   const c = FX2.lob
+  if (rank >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const k = c[kind]
   const peak = Math.min(k.max, Math.max(k.min, Math.hypot(x1 - x0, y1 - y0) * k.ratio))
   const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha) ?? null

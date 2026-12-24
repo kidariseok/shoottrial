@@ -1,5 +1,5 @@
 // T-137 확인 도구: 네 계급을 나란히 세워 찍고, 연출을 순간마다 찍고, 병장 그림 연결을 검사하고, 프레임을 잰다. 저장소 뿌리에서 실행한다
-//   node docs/shots/T-137-ranks.mjs <ranks|fx|air|promote|art|perf> [저장 폴더(기본 docs/shots)] [저장소 경로(기본 지금 폴더)] [포트(기본 5184)]
+//   node docs/shots/T-137-ranks.mjs <ranks|fx|air|promote|art|battle|perf> [저장 폴더(기본 docs/shots)] [저장소 경로(기본 지금 폴더)] [포트(기본 5184)]
 // 병장 그림(ally_<카드>_vet_*)이 아직 없으면 화면 안에서만 임시로 칠해 쓴다. 파일은 만들지 않는다
 import { start, stop, page, sleep } from '../../scripts/playtest/cdp.mjs'
 import { mkdtempSync, writeFileSync } from 'node:fs'
@@ -20,7 +20,7 @@ async function open(query, { dpr = 1, vet = true } = {}) {
       rows.forEach((r, i) => r && s.board.place('deploy', i, { spec: 'A', name: M.D.CHARACTERS[r[0]].name.replace('{이름}', '김신병'), card: r[0], rank: r[1] })) }
     window.drop = (zone, i) => { const v = window.__S.children.list.find((c) => c.data?.get('slot')?.zone === zone && c.data.get('slot').i === i); const sl = v?.data.get('slot'); if (!sl) return; v.destroy(); sl.unit = null; sl.view = null }
     window.viewAt = (i) => window.__S.children.list.find((c) => c.data?.get('slot')?.zone === 'deploy' && c.data.get('slot').i === i)`)
-  if (vet) await p.ev(tempVet)
+  await p.ev(vet ? tempVet : `for (const k of [...M.art.art]) if (k.includes('_vet_')) M.art.art.delete(k); for (const u of window.__S.board.units()) window.drop(u.zone, u.i)`)
   await sleep(300)
   return p
 }
@@ -92,7 +92,7 @@ const MODES = {
     await sleep(2600)
     await hold(p)
     await strip(p, 'T-137-promote.png', `const s = window.__S; window.fill([null, null, null, null, null, ['rifle', 2], null, ['sniper', 3], null, ['mg', 4]]); window.step(200)
-      for (const [i, r] of [[5, 2], [7, 3], [9, 4]]) { const v = window.viewAt(i); M.art.promoteMotion(v, r); M.fx.promoteFx(s, v.x, v.y, r) }`, [48, 200, 400])
+      for (const [i, r] of [[5, 2], [7, 3], [9, 4]]) { const v = window.viewAt(i); M.art.promoteMotion(v, r); M.fx.promoteFx(s, v.x, v.y, r) }`, [48, 200, 350, 460, 700])
     await done(p)
   },
   // 네 계급(열) × 보직 세 개(행). 두 번째 장은 다친 모습(체력바), 쓰러짐 숫자, "묶임" 글자까지 함께
@@ -139,6 +139,23 @@ const MODES = {
     })())
     await Promise.all(jobs)
     if (bad) process.exitCode = 1
+  },
+  // 9웨이브 실제 전투를 그대로 두고 재며 찍는다. 전투 코드가 계급을 넘기는 버전에서 의미가 있다
+  async battle() {
+    for (const speed of [1, 2]) {
+      const p = await open(`wave=9&god=1&fx=high&speed=${speed}`)
+      await p.ev(`window.fill(['rifle', 'mg', 'antitank', 'mg', 'rifle', 'rifle', 'blower', 'rifle', 'antitank', 'mg', 'sniper', 'mortar', 'sniper', 'mortar', 'rifle'].map((c) => [c, 4])); const s = window.__S; s.startFight()
+        const q = (window.Q = { gap: [], shots: 0, big: 0, parts: 0 }); let last = 0
+        window.__G.events.on('postrender', () => { const t = performance.now(), st = M.fx.stageOf(s); if (last) q.gap.push(t - last); last = t
+          q.shots = Math.max(q.shots, st.shots.getTotalUsed()); q.big = Math.max(q.big, st.big.getTotalUsed()); q.parts = Math.max(q.parts, M.fx.aliveParticles(s)) })`)
+      for (let i = 0; i < 6; i++) {
+        await sleep(i < 4 ? 2600 : 700)
+        if (i === 3) await p.ev(`window.__S.fireSupport(); window.__S.pickColumn(2)`) // 실제 K9 포격. 다음 두 장에 떨어진다
+        if (speed === 1) await p.shot(join(out, `T-137-battle-${i}.png`))
+      }
+      console.log(await p.ev(`const g = Q.gap.sort((a, b) => a - b); return JSON.stringify({ speed: ${speed}, fps: +(1000 / (g.reduce((a, b) => a + b, 0) / g.length)).toFixed(1), gap99: +g[Math.floor(g.length * 0.99)].toFixed(1), shots: Q.shots, big: Q.big, particles: Q.parts, wave: window.__S.wave, phase: window.__S.phase })`))
+      await done(p)
+    }
   },
   // 전후 비교: 9웨이브 전투 위에 병장 15명 몫의 연출을 실제 공격 간격으로 부른다. 전투가 스스로 내는 연출은 그대로 더해진다
   async perf() {
