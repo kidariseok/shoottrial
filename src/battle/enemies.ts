@@ -1,7 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COVER, ROCKET, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { blastThrough, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
@@ -145,7 +145,7 @@ function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
   e.aim = { col: foe.col, y: foe.y, mark: mark.setDepth(UI.fx.fxDepth) }
 }
 
-// 로켓 착탄: 폭심은 전부, 가장자리는 일부. 엄폐는 폭발을 막지 못하고 두 배로 부서진다
+// 로켓 착탄: 폭심은 전부, 가장자리는 일부. 모래주머니 뒤는 덜 다치지만 엄폐물이 두 배로 부서진다
 export function tickRockets(ctx: Ctx, dt: number): void {
   ctx.rockets = ctx.rockets.filter((r) => {
     r.left -= dt
@@ -157,7 +157,7 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     playSfx(BATTLE_AUDIO.explosion)
     for (const a of ctx.allies) {
       const d = dist(r, a)
-      if (a.combat.alive && d <= r.radius) damageAlly(ctx.scene, a, r.dmg * (d < 0.5 ? 1 : ROCKET.edgeMult))
+      if (a.combat.alive && d <= r.radius) damageAlly(ctx.scene, a, r.dmg * (d < 0.5 ? 1 : ROCKET.edgeMult) * blastThrough(sandbags(ctx.covers), a))
     }
     blastCovers(ctx.covers, r, r.radius, r.dmg)
     return false

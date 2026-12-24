@@ -93,11 +93,11 @@ describe('income', () => {
 })
 
 describe('waveHp', () => {
-  it('웨이브마다 기본 HP의 40%씩 늘어난다', () => {
+  it('웨이브마다 기본 HP의 45%씩 늘어난다', () => {
     expect(waveHp(60, 1)).toBeCloseTo(60)
-    expect(waveHp(60, 6)).toBeCloseTo(180)
-    expect(waveHp(1200, 5)).toBeCloseTo(3120)
-    expect(waveHp(1200, 10)).toBeCloseTo(5520)
+    expect(waveHp(60, 6)).toBeCloseTo(195)
+    expect(waveHp(1200, 5)).toBeCloseTo(3360)
+    expect(waveHp(1200, 10)).toBeCloseTo(6060)
   })
 })
 
@@ -196,7 +196,7 @@ describe('GDD 수치 고정', () => {
       earlyBonus: 1,
       rerollCost: 1,
       shopSize: 5,
-      waveHpGrowth: 0.4, // v2 봇 측정으로 0.5에서 낮춤(docs/V2-DESIGN.md §8)
+      waveHpGrowth: 0.45, // v2 봇 측정으로 0.5에서 낮춤(docs/V2-DESIGN.md §8)
     })
   })
   it('신병 위치', () => {

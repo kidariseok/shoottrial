@@ -11,7 +11,7 @@ import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
-import { blastCovers, buildSandbag, createCovers, layRubble, settleCovers, type Covers } from './cover'
+import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
@@ -494,6 +494,7 @@ export class BattleScene extends Scene {
   takeCover() {
     if (this.inputBlocked() || this.phase !== 'fight' || !this.spend(COMMAND.coverCost)) return
     hunker(collectAllies(this.board))
+    patchCovers(this.covers, COMMAND.coverRepair)
     const p = this.board.toScreen((LAYOUT.cols - 1) / 2, GRID.deployTop + LAYOUT.deployRows / 2)
     commandFx(this, 'cover', p.x, p.y)
     this.log({ e: 'command', wave: this.wave, kind: 'cover' })

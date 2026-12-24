@@ -60,7 +60,7 @@ async function run(o) {
     if (!smart || o.noCover) return
     const front = {}; for (const d of s.board.deployed()) front[d.col] = Math.min(front[d.col] ?? 9, d.row)
     for (const c of colOrder) { if (front[c] === undefined || s.supply < 2) continue
-      const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > k.maxHp * 0.5)
+      const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > 0)
       if (!have) s.build(c, front[c]) } }
   const command = () => { // 전투 중 조작. 사람처럼 0.5초에 한 번만 판단한다
     if (o.noCommands || s.phase !== 'fight' || steps % 5) return
@@ -80,6 +80,7 @@ async function run(o) {
   const prep = () => {
     orders()
     if (o.ads && s.store.supplyAdsLeft > 0) s.adSupply()
+    if (s.wave > 1) covers() // 카드를 사기 전에 무너진 엄폐부터 다시 세운다
     for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
     covers()
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
@@ -102,9 +103,9 @@ async function run(o) {
     if (s.phase === 'fight' && s.clock > 240) return { result: 'stall', wave: s.wave, sec: s.wallSec, waves, seed: o.seed }
   }
   if (cur) waves.push(cur)
-  const buys = {}; for (const e of s.runEvents) if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1
+  const buys = {}, cmds = {}; for (const e of s.runEvents) { if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1; if (e.e === 'command') cmds[e.kind] = (cmds[e.kind] ?? 0) + 1 }
   const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
-  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, buys, team, waves, seed: o.seed }
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
 }
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
@@ -129,5 +130,5 @@ await Promise.all(Array.from({ length: +workers }, async () => { let p
   await p?.close() }))
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
 CASES.forEach((c, i) => { const rs = res[i]; { const L = rs.filter((r) => r.waves?.length && r.result !== 'win').map((r) => r.waves[r.waves.length - 1]); const q = (k) => med(L.map((l) => l[k]).filter((v) => v !== undefined)); if (L.length) console.log(`   패배 웨이브: 아군 ${q('n')}명 중 끝에 ${q('alive')}명 생존, 절반 쓰러진 시각 ${q('half')}초(${L.filter((l) => l.half !== undefined).length}/${L.length}판), 전멸 ${q('wipe')}초(${L.filter((l) => l.wipe !== undefined).length}/${L.length}판), 끝 ${q('sec')}초, 남은 적 ${q('foes')}, 돌파 ${JSON.stringify(L.reduce((m, l) => { for (const k in l.leak ?? {}) m[k] = (m[k] ?? 0) + l.leak[k]; return m }, {}))}`) } const d = {}; for (const r of rs) d[r.wave] = (d[r.wave] ?? 0) + 1; const er = rs.find((r) => r.err || r.errors)
-  console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
+  console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}, 명령/판 ${JSON.stringify(Object.fromEntries(['focus', 'cover', 'grenade', 'build'].map((k) => [k, +(rs.reduce((m, r) => m + (r.cmds?.[k] ?? 0), 0) / rs.length).toFixed(1)])))}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
 writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)

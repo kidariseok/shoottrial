@@ -35,8 +35,8 @@ describe('T-121 원거리 교전', () => {
   })
   it('후반 피해가 증가하되 초반 기본 피해는 유지한다', () => {
     expect(enemyAttackDamage('infantry', 1)).toBe(10)
-    expect(enemyAttackDamage('infantry', 10)).toBeCloseTo(14.95) // v2: 웨이브당 5.5%
-    expect(enemyAttackDamage('marksman', 7)).toBeCloseTo(37.24)
+    expect(enemyAttackDamage('infantry', 10)).toBeCloseTo(17.2) // v2: 웨이브당 8%
+    expect(enemyAttackDamage('marksman', 7)).toBeCloseTo(41.44)
   })
 })
 

@@ -128,7 +128,7 @@ export const ECONOMY = {
   earlyBonus: 1,
   rerollCost: 1,
   shopSize: 5,
-  waveHpGrowth: 0.4,
+  waveHpGrowth: 0.45,
 } as const
 
 // 매 판 시작 신병: 배치 구역 가운데 열 맨 아래 칸
@@ -379,7 +379,7 @@ export const FX = {
 // color는 아트 전 임시색(ART §2: 적은 회갈색 계열, 붉은색·주황은 적의 공격·경보에만), size는 칸 대비 비율
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
-export const ENEMY_COMBAT = { damageGrowth: 0.055, pressAfter: 9, pressRate: 0.25 }
+export const ENEMY_COMBAT = { damageGrowth: 0.08, pressAfter: 9, pressRate: 0.25 }
 export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
@@ -599,15 +599,16 @@ export const NEW_CARD_FX = {
 
 // §2 엄폐. 아군 모래주머니는 배치 칸 앞쪽 변에, 적 잔해는 진입로에 있다. y는 칸 단위
 export const COVER = {
-  allyHp: 260,
-  rubbleHp: 180,
+  allyHp: 800, // 직사 피해의 65%가 부서진 뒤에 들어와서 400에서 올렸다(2026-12-24 집계)
+  rubbleHp: 120,
   block: 0.65, // 정면 직사 피해 중 엄폐물이 대신 받는 비율
   blastMult: 2, // 폭발이 엄폐물에 주는 피해 배율
+  blastBlock: 0.6, // 앞에 모래주머니가 서 있으면 폭발 피해에서 빠지는 비율(대신 엄폐물이 크게 다친다)
   allyReach: 1.5, // 모래주머니가 지키는 깊이(칸): 바로 뒤 두 줄
   rubbleReach: 0.7,
   hugGap: 0.4, // 적이 잔해 뒤에 멈추는 간격
   hugFrom: 2.2, // 잔해가 이 거리 안에 있으면 쏘기보다 먼저 붙는다
-  repair: 0.5, // 웨이브가 끝나면 남은 엄폐물이 회복하는 최대 HP 비율
+  repair: 0.5, // 웨이브가 끝나면 모래주머니가 회복하는 최대 HP 비율(부서진 것도 다시 쌓인다)
   buildCost: 1,
   start: [[1, 0], [2, 0], [3, 0]] as readonly (readonly [number, number])[], // [열, 배치 행]
   huggers: ['infantry', 'marksman', 'rpg'] as readonly EnemyType[],
@@ -640,6 +641,7 @@ export const COMMAND = {
   coverCost: 35,
   coverSec: 2.5,
   coverMult: 0.3,
+  coverRepair: 0.25, // 전원 엄폐가 서 있는 모래주머니를 보수하는 최대 HP 비율
   grenadeCost: 50,
   grenadeRadius: 1.3,
   grenadeDamage: 120,

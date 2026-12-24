@@ -86,11 +86,20 @@ export function layRubble(cs: Covers, spots: readonly (readonly [number, number]
   for (const [col, y] of spots) add(cs, 'rubble', col, -1, y, COVER.rubbleHp)
 }
 
-// 웨이브 끝: 부서진 모래주머니와 잔해를 치우고 남은 것을 고친다
+// 웨이브 끝: 잔해를 치우고 모래주머니를 고친다. 부서진 것도 다시 쌓는다(한 번 세우면 판 끝까지 가는 투자)
 export function settleCovers(cs: Covers, mods: Mods): void {
-  remove(cs, (c) => c.hp <= 0 || c.kind === 'rubble')
+  remove(cs, (c) => c.kind === 'rubble')
   for (const c of cs.list) {
     c.hp = Math.min(c.maxHp, c.hp + c.maxHp * (COVER.repair + mods.coverRepair))
+    draw(c)
+  }
+}
+
+// 전원 엄폐 명령: 서 있는 모래주머니만 보수한다
+export function patchCovers(cs: Covers, ratio: number): void {
+  for (const c of sandbags(cs)) {
+    if (c.hp <= 0) continue
+    c.hp = Math.min(c.maxHp, c.hp + c.maxHp * ratio)
     draw(c)
   }
 }

@@ -796,6 +796,11 @@ export function splitCover(dmg: number, hp: number, block: number = COVER.block)
   return { cover, through: dmg - cover }
 }
 
+// 앞에 모래주머니가 서 있는 아군이 받는 폭발 피해 비율
+export function blastThrough(covers: CoverPos[], at: Pos): number {
+  return coverFor(covers, { col: at.col, y: at.y - COVER.allyReach - 1 }, at, COVER.allyReach) ? 1 - COVER.blastBlock : 1
+}
+
 // 잔해가 앞에 가까이 있으면 교전보다 먼저 붙는다
 export function hugsCover(type: EnemyType, e: Pos, rubble: CoverPos[]): boolean {
   if (!COVER.huggers.includes(type)) return false

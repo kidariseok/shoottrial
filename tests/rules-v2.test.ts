@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { AIM, COMMAND, COMBAT, COVER, DOWN, ENEMIES, ENEMY_COMBAT, LAYOUT, ORDERS, ORDER_WAVES, SUPPRESS, type EnemyType } from '../src/data'
 import { RUBBLE } from '../src/stages'
 import { createRng } from '../src/debug'
-import { aimStarts, coverFor, downSec, enemyAttackStep, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
+import { aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
 
 const none = orderMods([])
 
@@ -29,6 +29,11 @@ describe('v2 엄폐', () => {
     expect(s.cover).toBeCloseTo(40 * COVER.block)
     expect(s.cover + s.through).toBeCloseTo(40)
     expect(splitCover(40, 5)).toEqual({ cover: 5, through: 35 })
+  })
+  it('폭발은 앞에 모래주머니가 서 있을 때만 덜 받는다', () => {
+    expect(blastThrough([bag], { col: 2, y: 4.5 })).toBeCloseTo(1 - COVER.blastBlock)
+    expect(blastThrough([bag], { col: 3, y: 4.5 })).toBe(1)
+    expect(blastThrough([{ ...bag, hp: 0 }], { col: 2, y: 4.5 })).toBe(1)
   })
   it('보병은 앞의 잔해에 먼저 붙고, 닿았거나 부서졌거나 돌격병이면 붙지 않는다', () => {
     const r = [{ col: 0, y: 2.4, hp: 100 }]
