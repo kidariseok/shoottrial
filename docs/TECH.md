@@ -124,7 +124,7 @@ type Save = {
 
 - 키는 `d2_save_v1` 하나이고 값은 `JSON.stringify`다.
 - **저장 위치(2026-10-23, 06-02)**: 해금·최고 기록·판 수·신병 이름은 `save.ts`(`d2_save_v1`, Capacitor Preferences)에 둔다. 예전 `localStorage` `d2_unlocked`는 전투가 처음 열릴 때 한 번 합쳐 옮기고 지운다. `d2_playlog`(판 기록, GDD §11)는 측정용이라 `src/battle/persist.ts`가 localStorage에 그대로 쓴다.
-- 저장 시점은 판 종료, 해금, 설정 변경, 이름 입력, 편성 확정, 훈련의 시작과 끝, 적 안내와 병사 소개를 띄운 때다. **전투의 진행 상태(배치·보급·웨이브)는 저장하지 않는다.**
+- 저장 시점은 판 종료, 해금, 설정 변경, 이름 입력, 편성 확정(출전할 때), 훈련을 권한 때와 끝내거나 건너뛴 때, 적 안내와 병사 소개를 띄운 때다. **전투의 진행 상태(배치·보급·웨이브)는 저장하지 않는다.**
 - **이긴 기록은 결과 화면이 아니라 이긴 순간에 저장한다**(`BattleScene.finish` → `recordWin`). `wins`가 없는 예전 저장은 읽을 때 `d2_playlog`의 이긴 판으로 채운다(`fillWins`).
 - 일부만 바꿀 때는 `patchSave((s) => …)`를 쓴다. 저장은 한 줄로 서서 차례로 되고, 아직 끝나지 않은 `patchSave`의 변경은 그 사이에 부른 `save()`에도 얹힌다(`tests/save-queue.test.ts`).
 - 파싱에 실패하면 기본값 + `log('save_corrupt')`. 앱이 멈추면 안 된다.
