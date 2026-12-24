@@ -64,6 +64,84 @@ export const FX2 = {
   // "말년" 글자: 왼쪽 위. 윗줄 병사의 이름(y 44)과 체력바(y -56~-46), 오른쪽 작대기를 피한다
   vetTitle: { x: -44, y: -32, fontPx: 19, color: '#ffe066', stroke: '#141c26', strokeW: 4 },
 
+  // 덧붙임은 재사용 묶음과 파티클을 이 비율보다 적게 쓰고 있을 때만 낸다. shots는 병장 15명이 한순간에 점사해도 적 탄의 자리가 남는 값이다
+  extraShare: { shots: 0.25, big: 0.55, particles: 0.55 },
+  // 커진 화염·맞은 자리 별빛은 자리(칸)마다 실제 시간 1초에 3번까지(flash). 넘으면 이등병 모양으로 낸다
+  // scale: 총구 그림 배율, glow: 땅을 비추는 빛 배율, star: 총구 별빛 지름(0이면 없음)
+  rankMuzzle: [
+    { scale: 1, glow: 1, star: 0, sparks: 0 },
+    { scale: 1.4, glow: 1.2, star: 0, sparks: 0 },
+    { scale: 2, glow: 1.5, star: 110, sparks: 1 },
+    { scale: 2.3, glow: 1.9, star: 170, sparks: 2 },
+  ],
+  startLen: 0.12, // 굵어진 탄은 더 짧게 시작해 쏘는 병사의 몸을 덮지 않는다
+  muzzleStar: { ms: 110, alpha: 0.9, color: 0xffedb0 },
+  // 탄: len·thick·star는 배율, sparks는 더하는 수. tint 0이면 편의 색 그대로
+  rankBullet: [
+    { len: 1, thick: 1, star: 1, sparks: 0, tint: 0 },
+    { len: 1.15, thick: 1.35, star: 1.2, sparks: 0, tint: 0 },
+    { len: 1.35, thick: 2, star: 1.6, sparks: 1, tint: 0xffeb94 },
+    { len: 1.5, thick: 2.4, star: 1.9, sparks: 2, tint: 0xfff3c4 },
+  ],
+  // 병장 전용 탄. echo: 뒤따르는 탄(gap ms 간격, 굵기 배율, 옆으로 벌어지는 px), beam: 총구에서 표적까지 남는 빛줄기, ring: 맞은 자리 고리
+  vetBullet: {
+    rifle: { echo: { n: 2, gap: 34, thick: 0.6, side: 7 }, beam: null, ring: { from: 16, to: 76, ms: 180, alpha: 0.7, color: 0xffe9a8 } },
+    mg: { echo: { n: 2, gap: 70, thick: 1.15, side: 3 }, beam: { thick: 20, alpha: 0.42, ms: 300, color: 0xffc23a }, ring: null },
+    heavy: { echo: { n: 0, gap: 0, thick: 0, side: 0 }, beam: { thick: 26, alpha: 0.6, ms: 260, color: 0xffe066 }, ring: { from: 40, to: 210, ms: 320, alpha: 0.8, color: 0xfff3c4 } },
+  },
+  // 저격 빛줄기: outer·core는 선 굵기 배율, ms는 남는 시간 배율. 커진 빛은 실제 시간 1초에 3번까지
+  rankSnipe: [
+    { outer: 1, core: 1, ms: 1 },
+    { outer: 1.3, core: 1.3, ms: 1.15 },
+    { outer: 1.8, core: 1.8, ms: 1.5 },
+    { outer: 2.5, core: 2.4, ms: 2.1 },
+  ],
+  // 병장 저격: 사선을 따라 고리가 차례로 터지고(at: 사선 위 위치 0~1), 끝에서 충격 고리와 별빛
+  vetSnipe: {
+    rings: [{ at: 0.08, to: 110, delay: 0 }, { at: 0.4, to: 90, delay: 40 }, { at: 0.72, to: 100, delay: 80 }],
+    ring: { from: 20, ms: 280, alpha: 0.8, color: 0xffe9a8 },
+    hit: { from: 40, to: 230, ms: 340, alpha: 0.95, color: 0xfff3c4 },
+    star: { from: 110, to: 240, ms: 240, alpha: 1, color: 0xfff3c4 },
+    sparks: 10,
+  },
+  // 진급: 고리 수와 별 수가 계급을 따라 는다. 병장은 빛기둥이 선다. 일병은 지금 그대로
+  promote: {
+    corporal: { rings: [{ from: 60, to: 260, ms: 480, alpha: 0.8, color: 0xffd23a, delay: 90 }], stars: 8, star: { from: 90, to: 230, ms: 300, alpha: 0.9, color: 0xffe9a8 } },
+    sergeant: {
+      rings: [{ from: 60, to: 300, ms: 520, alpha: 0.9, color: 0xffd23a, delay: 90 }, { from: 60, to: 430, ms: 700, alpha: 0.7, color: 0xfff3c4, delay: 200 }],
+      stars: 22, star: { from: 150, to: 380, ms: 460, alpha: 1, color: 0xfff3c4 },
+      pillar: { w: 110, h: 620, ms: 620, alpha: 0.85, color: 0xffdf80 },
+    },
+  },
+  // 병장 박격포탄(배율)과 병장 송풍(옆으로 퍼지는 바람 고리)
+  vetShell: { scale: 1.45, glowPx: 100, glowColor: 0xffdf80, glowAlpha: 0.8 },
+  vetWind: { rings: 3, gap: 80, ring: { from: 70, to: 250, ms: 420, alpha: 0.75, color: 0xe6f6ff, flat: 0.45 }, snow: 14 },
+
+  // ---- 현궁 ---- climb까지 솟으며 표적 위로 가고, 그 뒤 내리꽂는다(sec에 대한 비율이라 비행 시간이 바뀌어도 모양이 같다)
+  missile: {
+    climb: 0.58, ratio: 0.6, min: 130, max: 340, topPad: 230, // topPad: 화면 위 정보 막대에 가리지 않게 남기는 px
+    scale: 1.35, slim: 0.85, grow: 0.7, tint: 0xfff3d0,
+    glowPx: 120, glowColor: 0xffe9a8, glowAlpha: 0.95, tail: 40, trailPx: 9,
+    shadowAlpha: 0.5, shadowScale: [0.9, 1.7], blast: 6,
+    beam: { thick: 1.9, color: 0xfff3c4, alpha: 0.95 }, // 내리꽂을 때 뒤에 서는 빛줄기
+    mark: { from: 120, to: 50, scale: 0.8, color: 0xfff3c4, lock: 0.6 }, // 표적 양옆에서 안쪽을 보는 화살표가 lock까지 조여 든다
+  },
+
+  // ---- K9 포격 ---- rise까지 화면 위로 솟고, fall부터 떨어진다(sec에 대한 비율)
+  howitzer: {
+    bottomPad: 300, // 화면 아래 명령 막대에 가리지 않게 올리는 px
+    rise: 0.38, fall: 0.62, over: 130, jitter: 120,
+    riseScale: [1.7, 2.6], fallScale: [3.6, 2.3], trailPx: 26,
+    flash: { from: 200, to: 460, ms: 230, alpha: 0.95, color: 0xffdf90 },
+    star: { from: 160, to: 380, ms: 190, alpha: 1, color: 0xfff3c4 },
+    smoke: { cloud: 5, dust: 7, sparks: 8 },
+    shadow: { from: 0.5, to: 3.4, alphaFrom: 0.15, alphaTo: 0.85 },
+    beam: { len: 2.6, thick: 3.2, color: 0xffe9a8, alpha: 0.85 },
+    // 땅이 울리는 고리와 흙(빛이 아니라 먼지라 번쩍임이 늘지 않는다)
+    quake: { from: 90, to: 460, ms: 620, alpha: 0.6, color: 0xd8c8a0, flat: 0.55, solid: true },
+    land: { dirt: 14, dust: 8 },
+  },
+
   // ---- 탄 ----
   // 색: 아군 금색, 적 붉은색(가산 빛으로만 쓴다. 떨어지거나 땅에 남는 붉은 조각은 만들지 않는다)
   side: {
@@ -229,12 +307,12 @@ export function stepAuto(a: Auto, fps: number, sec: number): Auto {
 }
 
 // 넓은 번쩍임을 지금 내도 되는가. times는 지난 번쩍임의 실제 시각(ms). 허용하면 새 목록을, 아니면 null을 돌려준다
-export function flashGate(times: readonly number[], now: number): number[] | null {
+export function flashGate(times: readonly number[], now: number, max: number = FX2.flash.max): number[] | null {
   const c = FX2.flash
   const recent = times.filter((t) => now - t < c.windowMs)
   const last = recent[recent.length - 1]
   if (last !== undefined && now - last <= c.mergeMs) return recent
-  return recent.length < c.max ? [...recent, now] : null
+  return recent.length < max ? [...recent, now] : null
 }
 
 // 포물선 높이. t는 0~1 진행도이고 가운데에서 peak

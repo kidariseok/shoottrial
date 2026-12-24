@@ -2,7 +2,8 @@
 //   node docs/shots/T-137-ranks.mjs <ranks|fx|air|promote|art|perf> [저장 폴더(기본 docs/shots)] [저장소 경로(기본 지금 폴더)] [포트(기본 5184)]
 // 병장 그림(ally_<카드>_vet_*)이 아직 없으면 화면 안에서만 임시로 칠해 쓴다. 파일은 만들지 않는다
 import { start, stop, page, sleep } from '../../scripts/playtest/cdp.mjs'
-import { mkdtempSync } from 'node:fs'
+import { mkdtempSync, writeFileSync } from 'node:fs'
+import { PNG } from 'pngjs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 const [mode = 'ranks', out = 'docs/shots', dir = process.cwd(), portArg = '5184'] = process.argv.slice(2)
@@ -36,10 +37,64 @@ const tempVet = `const s = window.__S
     s.anims.create({ key, frames: Array.from({ length: n }, (_, i) => ({ key, frame: i })), frameRate: loop ? 6 : 12, repeat: loop ? -1 : 0 })
     M.art.art.add(key)
   }`
-const freeze = (p) => p.ev(`window.__G.loop.sleep()`)
+// 게임 시계를 세우고 손으로 돌린다. 짧은 연출도 정해진 순간(ms)에 찍힌다. 장면들은 옆으로 이어 한 장으로 저장한다
+const hold = (p) => p.ev(`const G = window.__G; G.loop.sleep(); let now = G.loop.time, d = 0; window.__S.tweens.getDelta = () => d // 트윈은 따로 실제 시계를 본다
+  window.step = (ms) => { for (let left = ms; left > 0; left -= 16) { d = Math.min(16, left); now += d; G.loop.time = now; G.step(now, d) } }`)
+async function strip(p, file, begin, moments) {
+  await p.ev(begin)
+  const shots = []
+  let at = 0
+  for (const m of moments) {
+    await p.ev(`window.step(${m - at}); await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))`)
+    at = m
+    shots.push(PNG.sync.read(Buffer.from((await p.send('Page.captureScreenshot', { format: 'png' })).data, 'base64')))
+  }
+  const { width: w, height: h } = shots[0]
+  const all = new PNG({ width: w * shots.length, height: h })
+  shots.forEach((s, i) => PNG.bitblt(s, all, 0, 0, w, h, w * i, 0))
+  writeFileSync(join(out, file), PNG.sync.write(all))
+  await p.ev(`window.step(2500)`)
+}
 const done = async (p) => { if (p.errors.length) { console.log('페이지 오류', p.errors); process.exitCode = 1 } await p.close() }
 
 const MODES = {
+  // 네 계급이 같은 순간에 쏜다(왼쪽부터 이등병·일병·상병·병장)
+  async fx() {
+    const p = await open('fx=high')
+    await sleep(2600) // 준비 안내가 걷힌 뒤
+    await hold(p)
+    const line = (card, run) => `window.fill([1, 2, 3, 4].map((r) => ['${card}', r])); window.step(200); const s = window.__S
+      for (let i = 0; i < 4; i++) { const v = window.viewAt(i), rank = i + 1, x = v.x, y = v.y - 56, ty = 480; ${run} }`
+    await strip(p, 'T-137-fx-rifle.png', line('rifle', `M.fx.muzzle(s, x, y, rank); for (let k = 0; k < (rank > 2 ? 3 : 1); k++) M.v2.bullet(s, x, y, x, ty, { side: 'ally', kind: 'rifle', rank, delaySec: k * 0.08 })`), [32, 90, 180])
+    await strip(p, 'T-137-fx-mg.png', line('mg', `M.fx.muzzle(s, x, y, rank); M.v2.bullet(s, x, y, x, ty, { side: 'ally', kind: 'mg', rank })`), [48, 110, 190])
+    await strip(p, 'T-137-fx-sniper.png', line('sniper', `M.fx.snipeLine(s, x, y, x, ty, rank)`), [32, 110, 220])
+    await strip(p, 'T-137-fx-mortar.png', line('mortar', `M.fx.muzzle(s, x, y, rank); M.v2.lob(s, x, y, x, ty, 0.8, 'shell', rank)`), [48, 300, 620])
+    await strip(p, 'T-137-fx-blower.png', line('blower', `M.fx.windWave(s, x, y, ty, rank > 2, rank)`), [64, 160, 280])
+    await done(p)
+  },
+  // 현궁(병장 대전차병)과 K9 3발. 닿는 순간의 폭발은 전투 코드가 낼 것을 흉내 낸다
+  async air() {
+    const p = await open('fx=high')
+    await sleep(2600)
+    await hold(p)
+    const blast = (x, y) => `M.fx.explosion(s, ${x}, ${y}); M.v2.scorch(s, ${x}, ${y}, 90)`
+    for (const [name, sec] of [['', 0.8], ['-fast', 0.4]]) await strip(p, `T-137-missile${name}.png`, `const s = window.__S; window.fill([null, null, null, null, null, null, ['antitank', 4]]); window.step(200); const v = window.viewAt(6)
+      M.fx.muzzle(s, v.x, v.y - 56, 4); M.v2.missile(s, v.x, v.y - 56, 360, 560, ${sec}); s.tweens.addCounter({ from: 0, to: 1, duration: ${sec * 1000}, onComplete: () => { ${blast(360, 560)} } })`, [0.12, 0.35, 0.56, 0.8, 0.95, 1.15].map((k) => k * sec * 1000))
+    const k9 = (gap, same) => `const s = window.__S; [820, 640, 460].forEach((y, i) => { const go = (sec) => { M.v2.howitzer(s, 360, y, sec); s.tweens.addCounter({ from: 0, to: 1, duration: sec * 1000, onComplete: () => { M.fx.explosion(s, 360, y); M.v2.scorch(s, 360, y, 110); M.fx.shake(s, 'heavy') } }) }
+      ${same ? `go(1 + i * ${gap})` : `s.tweens.addCounter({ from: 0, to: 1, duration: Math.max(1, i * ${gap} * 1000), onComplete: () => go(1) })`} })`
+    await strip(p, 'T-137-k9.png', k9(0.3, false), [60, 260, 600, 900, 1090, 1400, 1760])
+    await strip(p, 'T-137-k9-same.png', k9(0.3, true), [60, 260, 600, 900, 1090, 1400, 1760])
+    await done(p)
+  },
+  // 진급하는 순간(왼쪽부터 일병·상병·병장이 된다)
+  async promote() {
+    const p = await open('fx=high')
+    await sleep(2600)
+    await hold(p)
+    await strip(p, 'T-137-promote.png', `const s = window.__S; window.fill([null, null, null, null, null, ['rifle', 2], null, ['sniper', 3], null, ['mg', 4]]); window.step(200)
+      for (const [i, r] of [[5, 2], [7, 3], [9, 4]]) { const v = window.viewAt(i); M.art.promoteMotion(v, r); M.fx.promoteFx(s, v.x, v.y, r) }`, [48, 200, 400])
+    await done(p)
+  },
   // 네 계급(열) × 보직 세 개(행). 두 번째 장은 다친 모습(체력바), 쓰러짐 숫자, "묶임" 글자까지 함께
   async ranks() {
     const p = await open('fx=high')

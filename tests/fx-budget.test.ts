@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lowFpsStreak, scaledCount, textAllowed } from '../src/battle/budget'
+import { extraAllowed, lowFpsStreak, scaledCount, textAllowed } from '../src/battle/budget'
 
 describe('연출 예산(렉 방지)', () => {
   it('lowFpsStreak: 기준 아래면 시간이 쌓이고, 기준 이상이면 0으로 돌아간다', () => {
@@ -27,6 +27,12 @@ describe('연출 예산(렉 방지)', () => {
     expect(scaledCount(14, 0.4, false, 0.5)).toBe(6)
     expect(scaledCount(14, 0.4, true, 0.5)).toBe(3)
     expect(scaledCount(1, 0.1, true, 0.5)).toBe(1)
+  })
+
+  it('extraAllowed: 정해진 비율보다 적게 쓰고 있을 때만 덧붙인다', () => {
+    expect(extraAllowed(0, 60, 0.25)).toBe(true)
+    expect(extraAllowed(14, 60, 0.25)).toBe(true)
+    expect(extraAllowed(15, 60, 0.25)).toBe(false)
   })
 
 })

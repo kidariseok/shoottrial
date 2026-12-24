@@ -2,7 +2,7 @@ import { BlendModes, GameObjects, Geom, Textures, type Scene, type Types } from 
 import { ART, FX, NEW_CARD_FX, LAYOUT, UI } from '../data'
 import { autoStart, bulletMs, flashGate, FX2, stepAuto, type Auto } from '../data-fx'
 import { playFx } from './art'
-import { scaledCount, textAllowed } from './budget'
+import { extraAllowed, scaledCount, textAllowed } from './budget'
 
 // 도형·트윈·파티클만 쓰는 공통 연출. 피·시체 표현은 쓰지 않는다
 // 여기는 바탕(텍스처·재사용·상한·자동 감소)과 기존 연출, v2 연출은 fx-v2.ts
@@ -258,7 +258,7 @@ type Stage = {
   ground: GameObjects.Layer // 판 바닥 위, 카드 아래
   marks: GameObjects.Image[] // 그을음. 앞이 가장 오래된 것
   titles: Map<string, GameObjects.Text> // 큰 글자. 자리마다 하나를 다시 쓴다
-  flashes: Record<'wide' | 'muzzle', number[]>
+  flashes: Map<string, number[]> // 넓은 번쩍임(wide)·총구 빛(muzzle)과, 계급으로 커진 빛의 자리별 시각
   focused: { x: number; y: number; at: number } | null // 마지막 집중 사격 자리와 시각. 같은 순간의 제압이 저지인지 가린다
   said: number // 제압 글자를 마지막으로 띄운 시각
   weather: { kind: string; emitter: Emitter; lifeMs: number } | null
@@ -276,7 +276,7 @@ export function stageOf(scene: Scene): Stage {
   const ground = scene.add.layer()
   // 배경·판·카드가 모두 깊이 0이라 목록 순서로 끼워 넣는다. 첫 컨테이너가 판 바닥이다(board.ts)
   scene.children.moveTo(ground, scene.children.list.findIndex((o) => o.type === 'Container') + 1)
-  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, focused: null, said: -Infinity, weather: null, born: -1, since: 0, frames: 0 }
+  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: new Map(), focused: null, said: -Infinity, weather: null, born: -1, since: 0, frames: 0 }
   stages.set(scene, st)
   const tick = (time: number) => tickStage(scene, st, time)
   scene.events.on('preupdate', tick)
@@ -336,12 +336,24 @@ export function pulse(scene: Scene, pool: Pool, frame: Frame, x: number, y: numb
 }
 
 // 넓은 번쩍임을 지금 내도 되는가: 1초에 3번까지(광과민 대비). 실제 시간으로 잰다
-export function flashOk(scene: Scene, kind: 'wide' | 'muzzle' = 'wide'): boolean {
+export function flashOk(scene: Scene, kind = 'wide', max?: number): boolean {
   const st = stageOf(scene)
-  const next = flashGate(st.flashes[kind], scene.game.loop.time)
-  if (next) st.flashes[kind] = next
+  const next = flashGate(st.flashes.get(kind) ?? [], scene.game.loop.time, max)
+  if (next) st.flashes.set(kind, next)
   return next !== null
 }
+// 같은 칸에서 되풀이되는 빛은 한 자리의 깜빡임으로 센다
+const spot = (name: string, x: number, y: number) => `${name}${Math.round(x / LAYOUT.cell)},${Math.round(y / LAYOUT.cell)}`
+
+// 계급 덧붙임을 낼 여유가 있는가. 없으면 덧붙임만 빠지고 기본 연출은 그대로 나온다
+export function extraOk(scene: Scene): boolean {
+  if (!rich()) return false
+  const st = stageOf(scene)
+  const pools = (['shots', 'big'] as const).every((k) => extraAllowed(st[k].getTotalUsed(), FX2.max[k] * amount(), FX2.extraShare[k]))
+  return pools && extraAllowed(aliveParticles(scene), FX.maxParticles * amount(), FX2.extraShare.particles)
+}
+// 계급표에서 한 칸. 범위를 벗어난 계급은 가장 가까운 칸
+const byRank = <T>(table: readonly T[], rank: number): T => table[Math.min(table.length, Math.max(1, rank)) - 1] as T
 
 // ---- 파티클 ----
 // 종류마다 이미터 하나를 만들어 두고 explode로 재사용한다(Phaser가 풀링한다)
@@ -405,11 +417,24 @@ export function stopping(real: number): boolean {
 }
 
 // 진급: 계급 고리 빛 + 별 파티클 + 히트스톱
-// rank: 새 계급(2~4). T-137이 계급마다 다르게 만든다
-export function promoteFx(scene: Scene, x: number, y: number, _rank = 2): void {
+// rank: 새 계급(2~4). 계급이 오를수록 고리와 별이 늘고, 병장은 빛기둥이 선다. 멈추는 시간은 계급과 상관없이 같다
+export function promoteFx(scene: Scene, x: number, y: number, rank = 2): void {
   ring(scene, x, y, FX.ring.rank)
   burst(scene, 'star', x, y)
   hitStop()
+  if (rank <= 2 || low) return
+  const c = rank >= FX2.vetRank ? FX2.promote.sergeant : FX2.promote.corporal
+  for (const r of c.rings) pulse(scene, 'big', 'ring', x, y, r)
+  burst(scene, 'star', x, y, c.stars)
+  if (!rich() || !flashOk(scene)) return
+  pulse(scene, 'big', 'star', x, y, c.star)
+  if (!('pillar' in c)) return
+  // 빛기둥: 부드러운 빛을 세로로 늘여 발밑에서 세운다. 폭이 줄며 사라진다
+  const p = c.pillar
+  const o = sprite(scene, 'big', 'glow', x, y + ART.footY)
+  if (!o) return
+  o.setOrigin(0.5, 0.75).setTint(p.color).setAlpha(p.alpha).setBlendMode(BlendModes.ADD).setDisplaySize(p.w, p.h)
+  scene.tweens.add({ targets: o, scaleX: 0, alpha: 0, duration: p.ms, ease: 'Quad.easeIn', onComplete: () => free(scene, o) })
 }
 
 // 지뢰 연계 팝업: 노란 글자가 위로 떠오르며 사라진다
@@ -491,43 +516,79 @@ export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
 }
 
 // 총구 섬광: 번쩍이고 탄피가 튄다. 그림 이펙트가 있으면 그 위에 주변 땅을 비추는 옅은 빛을 얹는다(1초 3번까지)
-// rank: 쏘는 아군의 계급. T-137이 계급마다 다르게 만든다
-export function muzzle(scene: Scene, x: number, y: number, _rank = 1): void {
-  if (!playFx(scene, 'fx_muzzle', x, y)) glowFlash(scene, x, y, FX.muzzle)
-  else if (rich() && flashOk(scene, 'muzzle')) pulse(scene, 'shots', 'glow', x, y, { from: FX2.muzzle.px, to: FX2.muzzle.px, ms: FX2.muzzle.ms, alpha: FX2.muzzle.alpha, color: FX2.muzzle.color })
+// rank: 쏘는 아군의 계급. 높을수록 화염이 커지고, 상병부터 별빛이 더해진다. 너무 자주 쏘면 커지지 않고 이등병 모양으로 낸다
+export function muzzle(scene: Scene, x: number, y: number, rank = 1): void {
+  const r = byRank(FX2.rankMuzzle, rank > 1 && flashOk(scene, spot('gun', x, y)) ? rank : 1)
+  const px = FX2.muzzle.px * r.glow
+  if (!playFx(scene, 'fx_muzzle', x, y, r.scale)) glowFlash(scene, x, y, FX.muzzle)
+  else if (rich() && flashOk(scene, 'muzzle')) pulse(scene, 'shots', 'glow', x, y, { from: px, to: px, ms: FX2.muzzle.ms, alpha: FX2.muzzle.alpha, color: FX2.muzzle.color })
   burst(scene, 'casing', x, y)
+  if (r.star === 0 || !extraOk(scene)) return
+  pulse(scene, 'shots', 'star', x, y, { from: r.star * 0.6, to: r.star, turn: Math.random() * Math.PI, ...FX2.muzzleStar })
+  burst(scene, 'spark', x, y, r.sparks)
 }
 
 // 날아가는 탄 하나: 빛줄기가 늘어나며 날아가 닿은 자리에 불꽃이 튄다. 아군 금색, 적 붉은색
 // 피해는 부르는 쪽이 이미 끝냈다. 자리가 없으면 맞은 자리 불꽃만 낸다
-export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: number, side: 'ally' | 'enemy', kind: 'rifle' | 'mg' | 'heavy', delaySec = 0): void {
+// rank: 쏘는 아군의 계급. 적은 늘 이등병 모양이다. 병장은 탄 종류마다 전용 덧붙임이 있다(여유가 있을 때만)
+export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: number, side: 'ally' | 'enemy', kind: 'rifle' | 'mg' | 'heavy', delaySec = 0, rank = 1): void {
   const b = FX2.bullet
   const k = b[kind]
   const c = FX2.side[side]
+  const level = side === 'ally' ? rank : 1
+  const r = byRank(FX2.rankBullet, level)
+  const tint = r.tint || c.tint
+  const vet = level >= FX2.vetRank && extraOk(scene) ? FX2.vetBullet[kind] : null
   const tx = x1 + (Math.random() * 2 - 1) * k.spread
   const ty = y1 + (Math.random() * 2 - 1) * k.spread
+  const delay = delaySec * UI.fx.msPerSec
+  const start = level > 1 ? FX2.startLen : undefined
   const land = () => {
-    burst(scene, c.spark, tx, ty, k.sparks)
+    burst(scene, c.spark, tx, ty, k.sparks + r.sparks)
     if (!rich()) return
-    pulse(scene, 'shots', 'star', tx, ty, { from: k.star, to: k.star, ms: b.starMs, alpha: b.starAlpha, color: c.glow, turn: Math.random() * Math.PI })
+    const star = k.star * (level > 1 && flashOk(scene, spot('hit', tx, ty)) ? r.star : 1)
+    pulse(scene, 'shots', 'star', tx, ty, { from: star, to: star, ms: b.starMs, alpha: b.starAlpha, color: c.glow, turn: Math.random() * Math.PI })
     if (kind === 'heavy') pulse(scene, 'shots', 'ring', tx, ty, { ...b.heavyRing, color: c.glow })
+    if (vet?.ring) pulse(scene, 'shots', 'ring', tx, ty, vet.ring)
   }
+  dart(scene, x0, y0, tx, ty, { len: k.len * r.len, thick: k.thick * r.thick, tint, delay, start }, land)
+  if (!vet) return
+  // 옆으로 조금씩 벌어지며 뒤따르는 탄. 맞은 자리 불꽃은 첫 탄이 낸다
+  const d = Math.hypot(tx - x0, ty - y0) || 1
+  const [nx, ny] = [-(ty - y0) / d, (tx - x0) / d]
+  for (let i = 1; i <= vet.echo.n; i++) {
+    const off = vet.echo.side * (i % 2 ? 1 : -1)
+    dart(scene, x0 + nx * off, y0 + ny * off, tx + nx * off, ty + ny * off, { len: k.len * r.len, thick: k.thick * r.thick * vet.echo.thick, tint, delay: delay + vet.echo.gap * i, start })
+  }
+  if (vet.beam) beam(scene, x0, y0, tx, ty, vet.beam)
+}
+
+// 빛줄기 하나가 날아간다
+function dart(scene: Scene, x0: number, y0: number, x1: number, y1: number, s: { len: number; thick: number; tint: number; delay: number; start?: number }, land?: () => void): void {
   const o = sprite(scene, 'shots', 'streak', x0, y0)
-  if (!o) return land()
-  o.setOrigin(1, 0.5).setRotation(Math.atan2(ty - y0, tx - x0)).setScale(k.len * b.startLen, k.thick).setTint(c.tint).setBlendMode(BlendModes.ADD).setVisible(false)
+  if (!o) return land?.()
+  o.setOrigin(1, 0.5).setRotation(Math.atan2(y1 - y0, x1 - x0)).setScale(s.len * (s.start ?? FX2.bullet.startLen), s.thick).setTint(s.tint).setBlendMode(BlendModes.ADD).setVisible(false)
   scene.tweens.add({
     targets: o,
-    x: tx,
-    y: ty,
-    scaleX: k.len,
-    delay: delaySec * UI.fx.msPerSec,
-    duration: bulletMs(Math.hypot(tx - x0, ty - y0)),
+    x: x1,
+    y: y1,
+    scaleX: s.len,
+    delay: s.delay,
+    duration: bulletMs(Math.hypot(x1 - x0, y1 - y0)),
     onStart: () => o.setVisible(true),
     onComplete: () => {
       free(scene, o)
-      land()
+      land?.()
     },
   })
+}
+
+// 두 점을 잇는 부드러운 빛줄기가 가늘어지며 사라진다
+function beam(scene: Scene, x0: number, y0: number, x1: number, y1: number, s: { thick: number; alpha: number; ms: number; color: number }): void {
+  const o = sprite(scene, 'shots', 'streak', x1, y1)
+  if (!o) return
+  o.setOrigin(1, 0.5).setRotation(Math.atan2(y1 - y0, x1 - x0)).setTint(s.color).setAlpha(s.alpha).setBlendMode(BlendModes.ADD).setDisplaySize(Math.hypot(x1 - x0, y1 - y0), s.thick)
+  scene.tweens.add({ targets: o, scaleY: 0, alpha: 0, duration: s.ms, onComplete: () => free(scene, o) })
 }
 
 // 탄 궤적: 금색 빛줄기가 날아간다. delaySec 뒤 나타나 닿는 자리에 불꽃이 튄다
@@ -536,24 +597,38 @@ export function tracer(scene: Scene, x0: number, y0: number, x1: number, y1: num
 }
 
 // 저격 빛줄기: 금빛 굵은 바깥 선 + 흰 심지(둘 다 가산). 저격수에서 마지막 관통 대상까지(대각선 가능)
-export function snipeLine(scene: Scene, x0: number, y0: number, x1: number, y1: number, _rank = 1): void {
-  const core = scene.add.line(0, 0, x0, y0, x1, y1, UI.colors.snipe).setOrigin(0, 0).setLineWidth(UI.fx.snipeW)
+// rank: 쏘는 아군의 계급. 굵고 오래 남고, 병장은 사선을 따라 충격 고리가 터진다. 적의 저격은 rank 없이 불러 지금 그대로다
+export function snipeLine(scene: Scene, x0: number, y0: number, x1: number, y1: number, rank = 1): void {
+  const lit = rank > 1 && flashOk(scene, 'snipe')
+  const r = byRank(FX2.rankSnipe, lit ? rank : 1)
+  const core = scene.add.line(0, 0, x0, y0, x1, y1, UI.colors.snipe).setOrigin(0, 0).setLineWidth(UI.fx.snipeW * r.core)
   // 저사양: 굵은 바깥 가산 선은 생략
-  const outer = low ? null : scene.add.line(0, 0, x0, y0, x1, y1, FX.snipe.outerColor, FX.snipe.outerAlpha).setOrigin(0, 0).setLineWidth(FX.snipe.outerW)
+  const outer = low ? null : scene.add.line(0, 0, x0, y0, x1, y1, FX.snipe.outerColor, FX.snipe.outerAlpha).setOrigin(0, 0).setLineWidth(FX.snipe.outerW * r.outer)
   for (const l of outer ? [outer, core] : [core]) {
     l.setBlendMode(BlendModes.ADD).setDepth(UI.fx.fxDepth)
-    scene.tweens.add({ targets: l, alpha: 0, duration: FX.snipe.ms, onComplete: () => l.destroy() })
+    scene.tweens.add({ targets: l, alpha: 0, duration: FX.snipe.ms * r.ms, onComplete: () => l.destroy() })
   }
+  if (!lit || rank < FX2.vetRank || !extraOk(scene)) return
+  const v = FX2.vetSnipe
+  for (const g of v.rings) pulse(scene, 'big', 'ring', x0 + (x1 - x0) * g.at, y0 + (y1 - y0) * g.at, { ...v.ring, to: g.to, delay: g.delay })
+  pulse(scene, 'big', 'ring', x1, y1, v.hit)
+  pulse(scene, 'big', 'star', x1, y1, v.star)
+  burst(scene, 'spark', x1, y1, v.sparks)
 }
 
+// rank: 병장이면 바람 고리가 앞으로 차례로 퍼진다
 // 송풍 파동: 청백색 띠가 위로 번지고, 부채꼴 눈보라가 퍼진다. burning이면(상병 화염) 주황 불티가 섞인다
-export function windWave(scene: Scene, x: number, y0: number, y1: number, burning: boolean): void {
+export function windWave(scene: Scene, x: number, y0: number, y1: number, burning: boolean, rank = 1): void {
   if (!playFx(scene, 'fx_wind', x, (y0 + y1) / 2)) {
     const r = scene.add.rectangle(x, y0, UI.fx.windW, UI.fx.windH, UI.colors.wind, UI.fx.windAlpha).setBlendMode(BlendModes.ADD).setDepth(UI.fx.fxDepth)
     scene.tweens.add({ targets: r, y: y1, alpha: 0, duration: UI.fx.windMs, onComplete: () => r.destroy() })
   }
   burst(scene, 'snow', x, y0)
   if (burning) burst(scene, 'ember', x, y0)
+  if (rank < FX2.vetRank || !extraOk(scene)) return
+  const v = FX2.vetWind
+  for (let i = 0; i < v.rings; i++) pulse(scene, 'big', 'ring', x, y0 + ((y1 - y0) * (i + 0.5)) / v.rings, { ...v.ring, delay: i * v.gap })
+  burst(scene, 'snow', x, (y0 + y1) / 2, v.snow)
 }
 
 // 회복 숫자: 초록 "+n"이 위로 떠오르며 사라진다
