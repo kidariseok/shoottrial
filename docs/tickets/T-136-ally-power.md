@@ -81,3 +81,4 @@
 - 브랜치: `kidariseok/t-136` (시작 커밋 `a6a3f05`)
 - [x] 0. 기준: `npm run verify` 통과(테스트 530, 에셋 137키). 고치기 전 코드의 복사본에서 봇 48판을 다시 재어 비교 기준을 만든다
 - [x] 1. 패배 규칙: `rules.breachLines`(한 틱에 닿은 열 → 터지는 저지선)와 `baseFallen`. 위병소 HP(`BATTLE.baseHp`), 부활 HP, 적의 `baseDmg`를 지웠다. HUD는 저지선 5칸 + 숫자(`?uiStep=last`는 하나 남은 모습). 판 기록은 `lines`, 예전 `base_hp` 기록도 읽는다. 테스트 `tests/rules-lines.test.ts`
+- [x] 2. 진급: `Unit.copies`(겹친 장수)를 더하고 계급은 `rules.rankOf`가 장수로 정한다(`RANKS.copies = [1, 2, 3, 5]`). 끌어다 겹치기·대기석이 찼을 때 사기·특별 진급이 모두 `board.stackOn` 하나를 지난다. 장수만 늘면 카드와 전투 상태를 그대로 두고, 계급이 오를 때만 진급 연출과 특기 선택이 나온다. 남은 장수는 끌어다 댈 때 카드 위, 겹친 순간, 카드 정보창에 나오고, 상점 카드에는 "▲ 일병"처럼 나온다

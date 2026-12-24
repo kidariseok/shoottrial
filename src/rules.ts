@@ -47,16 +47,29 @@ import { COACH,
 } from './data'
 import { STAGE1, WAVES } from './stages'
 
-export type Unit = { card: CardKey; rank: number; spec?: Specialty }
+export type Unit = { card: CardKey; rank: number; spec?: Specialty; copies?: number } // copies: 겹친 장수. 없으면 그 계급이 되는 데 드는 장수로 본다
 export type Cell = { x: number; y: number; free: boolean }
 export type Outcome = 'move' | 'merge' | 'swap'
 
 // 계급을 1..max로 고정한다
 const clampRank = (rank: number) => Math.min(RANKS.max, Math.max(1, rank))
 
-// 같은 카드·같은 계급·병장 미만이면 새 계급, 아니면 null
-export function merge(a: Unit, b: Unit): number | null {
-  return a.card === b.card && a.rank === b.rank && a.rank < RANKS.max ? a.rank + 1 : null
+// 겹친 장수(V2-DESIGN §6.6). 계급은 장수로만 정해진다
+export const copiesOf = (u: Unit): number => u.copies ?? RANKS.copies[clampRank(u.rank) - 1] ?? 1
+export const rankOf = (copies: number): number => clampRank(RANKS.copies.filter((n) => copies >= n).length)
+// 다음 계급까지 남은 장수. 병장이면 0
+export const copiesLeft = (u: Unit): number => (u.rank >= RANKS.max ? 0 : Math.max(0, (RANKS.copies[u.rank] ?? 0) - copiesOf(u)))
+// 겹친 뒤 다음 계급까지를 알리는 말. 끌어다 놓을 때, 겹친 순간, 카드 정보가 함께 쓴다
+export function stackText(copies: number): string {
+  const rank = rankOf(copies)
+  return rank >= RANKS.max ? UI.text.stackDone : `${RANKS.names[rank]}까지 ${(RANKS.copies[rank] ?? 0) - copies}장`
+}
+
+// 같은 보직이면 계급이 달라도 겹치고 장수를 더한다. 병장은 겹치지 않는다(null)
+export function merge(a: Unit, b: Unit): { copies: number; rank: number } | null {
+  if (a.card !== b.card || a.rank >= RANKS.max || b.rank >= RANKS.max) return null
+  const copies = copiesOf(a) + copiesOf(b)
+  return { copies, rank: rankOf(copies) }
 }
 
 // 이등병 수치 x 1.5^(계급-1). 반올림하지 않는다
@@ -93,8 +106,8 @@ export function rollShop(unlocked: CardKey[], rand: () => number): CardKey[] {
   return Array.from({ length: ECONOMY.shopSize }, () => unlocked[Math.floor(rand() * unlocked.length)] as CardKey)
 }
 
-export function sellValue(card: CardKey, rank: number): number {
-  return CARDS[card].cost * (RANKS.copies[clampRank(rank) - 1] ?? 1)
+export function sellValue(u: Unit): number {
+  return CARDS[u.card].cost * copiesOf(u)
 }
 
 // 놓은 점에서 가장 가까운 빈 칸의 인덱스. 거리가 같으면 앞 인덱스
@@ -483,36 +496,26 @@ export function chemDamageMult(chems: Chem[], col: number, row: number): number 
 
 export type Spot = { zone: 'bench' | 'deploy'; i: number }
 export type Placed = Spot & { unit: Unit }
-// remove가 있으면 promote 칸이 살아남아 계급이 오르고 remove 칸은 치워진다
-export type BuyStep = { promote: Spot; remove?: Spot }
-export type BuyOutcome = { kind: 'poor' } | { kind: 'bench' } | { kind: 'merge'; steps: BuyStep[] } | { kind: 'full' }
+export type BuyOutcome = { kind: 'poor' } | { kind: 'bench' } | { kind: 'merge'; at: Spot } | { kind: 'full' }
 
-const spotOf = ({ zone, i }: Placed): Spot => ({ zone, i })
+// 이 카드를 한 장 사서 겹칠 칸. 바로 진급하는 칸, 많이 겹친 칸, 배치된 칸 순이고 같으면 앞 번호다
+export function stackSpot(card: CardKey, units: Placed[]): Placed | null {
+  const up = (p: Placed) => Number(copiesLeft(p.unit) === 1)
+  return units.filter((p) => p.unit.card === card && p.unit.rank < RANKS.max)
+    .sort((p, q) => up(q) - up(p) || copiesOf(q.unit) - copiesOf(p.unit) || Number(q.zone === 'deploy') - Number(p.zone === 'deploy') || p.i - q.i)[0] ?? null
+}
+// 한 장 사면 오르는 계급. 진급하지 않으면 null(상점 카드의 표시)
+export function buyPromotes(card: CardKey, units: Placed[]): number | null {
+  const spot = stackSpot(card, units)
+  return spot && copiesLeft(spot.unit) === 1 ? spot.unit.rank + 1 : null
+}
 
-// 구매 판정. units는 대기석 먼저 번호 순, 그다음 배치 구역 번호 순. 입력은 바꾸지 않는다
+// 구매 판정. 대기석이 비었으면 거기 놓고, 가득 찼으면 같은 보직에 겹친다. 입력은 바꾸지 않는다
 export function buyOutcome(card: CardKey, supply: number, benchOpen: boolean, units: Placed[]): BuyOutcome {
   if (supply < CARDS[card].cost) return { kind: 'poor' }
   if (benchOpen) return { kind: 'bench' }
-  // 시뮬레이션용 복사본. 새로 산 카드는 합성 재료로만 쓰이고 칸을 차지하지 않는다
-  const work = units.map((p) => ({ ...p, unit: { ...p.unit } }))
-  let cur = work.find((p) => p.unit.card === card && p.unit.rank === 1)
-  if (!cur) return { kind: 'full' }
-  cur.unit.rank = 2
-  const steps: BuyStep[] = [{ promote: spotOf(cur) }]
-  // 연쇄: 새 계급과 같은 계급의 같은 카드가 또 있으면 합쳐 한 계급 더 오른다(병장에서 멈춤)
-  while (cur.unit.rank < RANKS.max) {
-    const c: Placed = cur
-    const other = work.find((p) => p !== c && p.unit.card === card && p.unit.rank === c.unit.rank)
-    if (!other) break
-    // 살아남는 칸 = 배치 구역 우선, 같은 구역이면 번호가 작은 쪽
-    const keep = c.zone !== other.zone ? (c.zone === 'deploy' ? c : other) : c.i < other.i ? c : other
-    const drop = keep === c ? other : c
-    work.splice(work.indexOf(drop), 1)
-    keep.unit.rank += 1
-    steps.push({ promote: spotOf(keep), remove: spotOf(drop) })
-    cur = keep
-  }
-  return { kind: 'merge', steps }
+  const spot = stackSpot(card, units)
+  return spot ? { kind: 'merge', at: { zone: spot.zone, i: spot.i } } : { kind: 'full' }
 }
 
 // 해금 순서의 다음 잠긴 카드
@@ -700,9 +703,9 @@ export function motionPhase(seed: number, index: number): number {
   return phase - Math.floor(phase)
 }
 
-// 합성 뒤 undefined면 즉시 선택을 받아야 한다. 입력을 바꾸지 않는다.
+// 겹친 뒤의 특기. 한쪽에만 있으면 그것을 잇는다. 둘이 다르면 undefined이고, 진급하는 순간 다시 고른다
 export function mergeSpecialty(a: Unit, b: Unit): Specialty | undefined {
-  return merge(a, b) !== null && a.rank > 1 && a.spec === b.spec ? a.spec : undefined
+  return a.spec && b.spec && a.spec !== b.spec ? undefined : (a.spec ?? b.spec)
 }
 export function attackRange(card: CardKey, spec?: Specialty): number {
   return CARDS[card].range + (card === 'rifle' && spec ? SPECIALTIES.rifle[spec].range : card === 'mg' && spec === 'B' ? SPECIALTIES.mg.B.range : 0)
@@ -735,6 +738,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   const branch = branchOf(card)
   const mates = BRANCHES[branch].cards.filter((c) => c !== card).map((c) => CARDS[c].name)
   rows.push([`병과 · ${BRANCHES[branch].name}`, `${branches ? (branches.includes(branch) ? '켜짐 · ' : '꺼짐 · ') : ''}짝 ${mates.join(', ')} · ${BRANCHES[branch].effect}`])
+  if (unit.copies !== undefined) rows.unshift(['겹친 장수', `${unit.copies}장 · ${stackText(unit.copies)}`])
   if (spec) rows.push(['특기', `${SPECIALTIES[card][spec].name} · ${SPECIALTIES[card][spec].description}`])
   if (card === 'cook') {
     const reach = cookReach(rank, synergyCount)

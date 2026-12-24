@@ -55,7 +55,7 @@ export type Hud = {
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
 }
-export type Offer = { card: string; cost: number } | null
+export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
 
 let currentCtl: BattleCtl | null = null
 let lastHud: Hud | null = null
@@ -727,6 +727,10 @@ export function shop(
       roleEl.className = `shop-card-role role-${roleMeta.tone}`
       roleEl.textContent = roleMeta.role
       artWrap.appendChild(roleEl)
+      if (offer.up) {
+        artWrap.appendChild(el('span', 'shop-card-up', `▲ ${getRankName(offer.up)}`))
+        cardEl.setAttribute('aria-label', `${cardEl.getAttribute('aria-label')} · 사면 ${getRankName(offer.up)} 진급`)
+      }
 
       // 하단 이름 + 핵심 기능 1줄 요약
       const footer = document.createElement('div')

@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   buyOutcome,
+  buyPromotes,
   nextUnlock,
   parseUnlocked,
   summarizeLog,
@@ -28,59 +29,23 @@ describe('buyOutcome', () => {
   it('대기석이 비어 있으면 합성 후보가 있어도 bench', () => {
     expect(buyOutcome('rifle', 5, true, [b(0, 'rifle', 1)])).toEqual({ kind: 'bench' })
   })
-  it('가득 찼고 같은 카드 이등병이 없으면 full', () => {
+  it('가득 찼고 겹칠 같은 보직이 없으면 full. 병장에게는 겹치지 않는다', () => {
     expect(buyOutcome('rifle', 5, false, [])).toEqual({ kind: 'full' })
-    expect(buyOutcome('rifle', 5, false, [b(0, 'cook', 1), d(1, 'rifle', 2)])).toEqual({ kind: 'full' })
+    expect(buyOutcome('rifle', 5, false, [b(0, 'cook', 1), d(1, 'rifle', 4)])).toEqual({ kind: 'full' })
   })
-  it('가득 찼고 같은 카드 이등병이 있으면 merge. 대기석이 배치 구역보다 앞', () => {
-    expect(buyOutcome('rifle', 5, false, [b(2, 'rifle', 1), d(0, 'rifle', 1)])).toEqual({
-      kind: 'merge',
-      steps: [{ promote: { zone: 'bench', i: 2 } }],
-    })
-    expect(buyOutcome('rifle', 5, false, [d(4, 'rifle', 1)])).toEqual({
-      kind: 'merge',
-      steps: [{ promote: { zone: 'deploy', i: 4 } }],
-    })
+  it('가득 찼으면 계급이 달라도 겹친다: 바로 진급하는 칸 > 많이 겹친 칸 > 배치된 칸 > 앞 번호', () => {
+    const at = (...units: Placed[]) => buyOutcome('rifle', 5, false, units)
+    expect(at(b(0, 'rifle', 3), d(3, 'rifle', 1))).toEqual({ kind: 'merge', at: { zone: 'deploy', i: 3 } }) // 상병 3장은 2장이 더 든다
+    expect(at(b(0, 'rifle', 1), d(3, 'rifle', 2))).toEqual({ kind: 'merge', at: { zone: 'deploy', i: 3 } })
+    expect(at(b(0, 'rifle', 1), d(4, 'rifle', 1))).toEqual({ kind: 'merge', at: { zone: 'deploy', i: 4 } })
+    expect(at(b(3, 'rifle', 1), b(1, 'rifle', 1))).toEqual({ kind: 'merge', at: { zone: 'bench', i: 1 } })
+    expect(at(b(0, 'rifle', 3), b(1, 'cook', 1))).toEqual({ kind: 'merge', at: { zone: 'bench', i: 0 } })
   })
-  it('연쇄: 대기석 1계급 + 배치 구역 2계급이면 배치 구역 칸이 살아남는다', () => {
-    expect(buyOutcome('rifle', 5, false, [b(0, 'rifle', 1), d(3, 'rifle', 2)])).toEqual({
-      kind: 'merge',
-      steps: [
-        { promote: { zone: 'bench', i: 0 } },
-        { promote: { zone: 'deploy', i: 3 }, remove: { zone: 'bench', i: 0 } },
-      ],
-    })
-  })
-  it('연쇄: 같은 구역이면 번호가 작은 칸이 살아남는다', () => {
-    const r = buyOutcome('rifle', 5, false, [b(3, 'rifle', 1), b(1, 'rifle', 2)])
-    expect(r).toEqual({
-      kind: 'merge',
-      steps: [
-        { promote: { zone: 'bench', i: 3 } },
-        { promote: { zone: 'bench', i: 1 }, remove: { zone: 'bench', i: 3 } },
-      ],
-    })
-    const r2 = buyOutcome('rifle', 5, false, [b(1, 'rifle', 1), b(3, 'rifle', 2)])
-    expect(r2).toEqual({
-      kind: 'merge',
-      steps: [
-        { promote: { zone: 'bench', i: 1 } },
-        { promote: { zone: 'bench', i: 1 }, remove: { zone: 'bench', i: 3 } },
-      ],
-    })
-  })
-  it('연쇄는 병장에서 멈춘다. 1·2·3계급이 모두 있으면 steps 3개', () => {
-    const r = buyOutcome('rifle', 5, false, [b(0, 'rifle', 1), b(1, 'rifle', 2), b(2, 'rifle', 3), b(3, 'rifle', 4)])
-    expect(r.kind).toBe('merge')
-    if (r.kind === 'merge') {
-      expect(r.steps).toHaveLength(3)
-      // 병장 칸은 건드리지 않는다
-      expect(JSON.stringify(r.steps)).not.toContain('"i":3')
-    }
-  })
-  it('다른 카드는 연쇄에 끼지 않는다', () => {
-    const r = buyOutcome('rifle', 5, false, [b(0, 'rifle', 1), b(1, 'cook', 2)])
-    expect(r).toEqual({ kind: 'merge', steps: [{ promote: { zone: 'bench', i: 0 } }] })
+  it('상점 표시: 한 장 사서 겹치면 오르는 계급, 안 오르면 null', () => {
+    expect(buyPromotes('rifle', [b(0, 'rifle', 1)])).toBe(2)
+    expect(buyPromotes('rifle', [b(0, 'rifle', 3)])).toBeNull()
+    expect(buyPromotes('rifle', [{ zone: 'deploy', i: 0, unit: { card: 'rifle', rank: 3, copies: 4 } }])).toBe(4)
+    expect(buyPromotes('rifle', [b(0, 'cook', 1), b(1, 'rifle', 4)])).toBeNull()
   })
   it('입력 units를 바꾸지 않는다', () => {
     const units = [b(0, 'rifle', 1), d(3, 'rifle', 2)]

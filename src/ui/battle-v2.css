@@ -847,3 +847,21 @@
     animation: none;
   }
 }
+
+/* 사서 겹치면 진급하는 카드(docs/V2-DESIGN.md §6.6) */
+.shop-card-up {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  z-index: 3;
+  padding: 1px 4px;
+  border: 1px solid var(--outline-dark);
+  border-radius: 3px;
+  background: #ffe066;
+  color: #161105;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 1.15;
+  white-space: nowrap;
+  pointer-events: none;
+}

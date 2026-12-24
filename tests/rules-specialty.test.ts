@@ -7,14 +7,15 @@ describe('특기 선택과 누적 계급', () => {
   it('이등병 진급은 선택하며 A+A/B+B는 상병·병장까지 유지한다', () => {
     expect(mergeSpecialty(unit(1), unit(1))).toBeUndefined()
     for (const rank of [2, 3]) for (const spec of ['A', 'B'] as const) {
-      expect(merge(unit(rank, spec), unit(rank, spec))).toBe(rank + 1)
+      expect(merge(unit(rank, spec), unit(rank, spec))?.rank).toBe(rank + 1)
       expect(mergeSpecialty(unit(rank, spec), unit(rank, spec))).toBe(spec)
     }
   })
-  it('서로 다른 특기와 미선택 재료는 재선택하며 입력을 보존한다', () => {
+  it('서로 다른 특기는 재선택하고, 한쪽만 골랐으면 그것을 이으며 입력을 보존한다', () => {
     const a = unit(3, 'A'), b = unit(3, 'B')
     expect(mergeSpecialty(a, b)).toBeUndefined()
-    expect(mergeSpecialty(unit(2), unit(2, 'A'))).toBeUndefined()
+    expect(mergeSpecialty(unit(1), unit(2, 'A'))).toBe('A')
+    expect(mergeSpecialty(unit(2, 'B'), unit(1))).toBe('B')
     expect(a).toEqual(unit(3, 'A')); expect(b).toEqual(unit(3, 'B'))
     expect(merge(unit(4), unit(4))).toBeNull()
   })

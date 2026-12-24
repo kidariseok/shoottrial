@@ -22,7 +22,7 @@ function fakeBoard(benchFree: number | null, units: BoardUnit[]) {
       placed.push({ zone, i, unit })
       return true
     },
-    promote: (zone: 'bench' | 'deploy', i: number, absorb?: Spot) => {
+    stack: (zone: 'bench' | 'deploy', i: number, absorb?: Spot) => {
       promoted.push({ zone, i, absorb })
     },
   }
@@ -34,31 +34,18 @@ const shopWith = (offers: (CardKey | null)[]) => {
   return s
 }
 
-describe('선택을 기다리는 연쇄 구매', () => {
-  it('각 진급 선택 뒤에 다음 단계로 가고 중복 콜백과 재구매를 무시한다', () => {
-    const board = fakeBoard(null, [b(0, 'rifle', 1), b(1, 'rifle', 2), d(0, 'rifle', 3)])
-    const choices: (() => void)[] = []
-    const calls: number[] = []
-    const pending = {
-      ...board,
-      promote: (_zone: 'bench' | 'deploy', i: number, _absorb?: Spot, done?: () => void) => {
-        calls.push(i)
-        choices.push(done!)
-        return true
-      },
-    }
+describe('선택을 기다리는 겹치기 구매', () => {
+  it('특기를 고를 때까지 완료를 알리지 않고, 그사이 같은 칸을 다시 사지 않는다', () => {
+    const board = fakeBoard(null, [b(0, 'rifle', 1)])
+    let pick = () => {}
+    const pending = { ...board, stack: (_z: 'bench' | 'deploy', _i: number, _absorb?: Spot, done?: () => void) => { pick = done! } }
     const shop = shopWith(['rifle'])
     let completed = 0
     expect(buyCard(shop, pending, 0, 99, () => completed++)).toEqual({ kind: 'merge', cost: 1, card: 'rifle' })
     expect(shop.offers[0]).toBeNull()
-    expect(calls).toHaveLength(1)
     expect(buyCard(shop, pending, 0, 99).kind).toBe('none')
-    choices[0]!(); choices[0]!()
-    expect(calls).toHaveLength(2)
     expect(completed).toBe(0)
-    choices[1]!()
-    expect(calls).toHaveLength(3)
-    choices[2]!(); choices[2]!()
+    pick()
     expect(completed).toBe(1)
   })
 })
@@ -94,6 +81,10 @@ describe('createShop / refill', () => {
 })
 
 describe('toOffers', () => {
+  it('사면 진급하는 카드에만 오를 계급이 붙는다', () => {
+    const s = shopWith(['rifle', 'sniper'])
+    expect(toOffers(s, [b(0, 'rifle', 2), b(1, 'sniper', 3)]).map((o) => o?.up)).toEqual([3, undefined])
+  })
   it('카드는 { card, cost }, null은 null', () => {
     const s = shopWith(['rifle', null, 'sniper', 'rifle', 'blower'])
     expect(toOffers(s)).toEqual([
@@ -132,7 +123,7 @@ describe('buyCard', () => {
     expect(s.offers).toEqual(offers())
   })
 
-  it('대기석이 가득 차도 합성되면 허용: promote만 단계 순서대로, remove는 absorb로', () => {
+  it('대기석이 가득 차도 겹칠 곳이 있으면 허용: 한 칸에 한 장만 겹친다', () => {
     const s = shopWith(offers())
     const units = [b(0, 'rifle', 2), b(1, 'sniper', 1), b(2, 'blower', 1), b(3, 'blower', 2), b(4, 'sniper', 2), d(0, 'rifle', 1)]
     const fb = fakeBoard(null, units)
@@ -141,18 +132,15 @@ describe('buyCard', () => {
     expect(r.cost).toBe(CARDS.rifle.cost)
     expect(r.card).toBe('rifle')
     expect(fb.placed).toHaveLength(0)
-    // 배치 구역 소총수 1 -> 2, 대기석 0번 소총수 2와 합쳐져 배치 구역 칸이 3
-    expect(fb.promoted).toEqual([
-      { zone: 'deploy', i: 0, absorb: undefined },
-      { zone: 'deploy', i: 0, absorb: { zone: 'bench', i: 0 } },
-    ])
+    // 대기석 일병(2장)과 배치된 이등병 모두 한 장이면 진급한다. 더 많이 겹친 일병이 먼저다
+    expect(fb.promoted).toEqual([{ zone: 'bench', i: 0, absorb: undefined }])
     expect(s.offers[0]).toBeNull()
     expect(s.offers.slice(1)).toEqual(offers().slice(1))
   })
 
   it('대기석이 가득 차고 합성도 안 되면 full, 아무것도 안 한다', () => {
     const s = shopWith(offers())
-    const units = [b(0, 'rifle', 2), b(1, 'sniper', 2), b(2, 'blower', 2), b(3, 'blower', 3), b(4, 'cook', 1)]
+    const units = [b(0, 'rifle', 2), b(1, 'sniper', 4), b(2, 'blower', 2), b(3, 'blower', 3), b(4, 'cook', 1)]
     const fb = fakeBoard(null, units)
     const r = buyCard(s, fb, 1, 10)
     expect(r).toEqual({ kind: 'full', cost: 0, card: 'sniper' })

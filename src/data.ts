@@ -111,13 +111,13 @@ export const RANK_VISUAL = {
   title: { y: -80, fontPx: 20 },
 } as const
 
-// GDD §5.3. copies는 계급별 이등병 환산 장수(판매 환급·합성 재료 수)
+// V2-DESIGN §6.6. copies는 그 계급이 되는 데 드는 겹친 장수(이등병 1장부터). 판매 환급도 겹친 장수만큼이다
 export const RANKS = {
   names: ['이등병', '일병', '상병', '병장'],
   max: 4,
   mult: 1.5,
-  copies: [1, 2, 4, 8],
-} as const
+  copies: [1, 2, 3, 5] as readonly number[],
+}
 
 // GDD §5.4. 단계가 켜지는 인원 수(계급 무관). 목록에 없는 단계는 없다
 export const SYNERGY: Record<CardKey, readonly number[]> = {
@@ -206,6 +206,7 @@ export const UI = {
     promoteMs: 200,
     popupMs: 700,
     popupRise: 60,
+    stackHintDy: 84, // 끌어다 겹칠 때 뜨는 안내의 높이(대상 카드 중심에서 위로)
     dragDepth: 100,
     hlAlpha: 0.9,
     hlWidth: 4, // 놓을 수 있는 칸 윤곽 굵기
@@ -245,6 +246,7 @@ export const UI = {
   },
   text: {
     promote: '진급!',
+    stackDone: '최고 계급',
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
     line: '위병소 방어선',

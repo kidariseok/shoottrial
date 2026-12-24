@@ -651,10 +651,11 @@ export class BattleScene extends Scene {
   // 상점 패널. 값이 바뀔 때만 ui.shop을 부른다(부를 때마다 5칸을 새로 그린다)
   syncShop() {
     const open = this.phase === 'prep' && !this.inputBlocked()
-    const key = `${open}|${this.supply}|${this.store.offers.join(',')}`
+    const offers = toOffers(this.store, this.board.units()) // 겹치거나 팔면 진급 표시도 바뀐다
+    const key = JSON.stringify([open, this.supply, offers])
     if (key === this.shopKey) return
     this.shopKey = key
-    ui.shop(open, toOffers(this.store), this.supply, (i) => this.buy(i), () => this.reroll(), () => this.go())
+    ui.shop(open, offers, this.supply, (i) => this.buy(i), () => this.reroll(), () => this.go())
   }
 
   buy(i: number) {

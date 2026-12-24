@@ -1,7 +1,7 @@
 // 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
-// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
+// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 한 장으로 진급하는 때는 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
 import { start, stop, page } from './cdp.mjs'
@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs'
 const [dir, port, chromePort, profile, out, seedsN, casesFile, workers] = process.argv.slice(2)
 import { readFileSync } from 'node:fs'
 async function run(o) {
-  const D = await import('/src/data.ts'); const { refill } = await import('/src/battle/shop.ts'); const { collectAllies } = await import('/src/battle/units.ts')
+  const D = await import('/src/data.ts'); const { refill } = await import('/src/battle/shop.ts'); const { collectAllies } = await import('/src/battle/units.ts'); const { buyPromotes } = await import('/src/rules.ts')
   const { CARDS, LAYOUT, RANKS, SPECIALTIES } = D
   const s = window.__S, C = LAYOUT.cols, R = LAYOUT.deployRows
   delete s.unlockNext
@@ -37,9 +37,9 @@ async function run(o) {
   const merges = () => { for (;;) { const us = units(); let did = false
     for (let a = 0; a < us.length && !did; a++) for (let b = a + 1; b < us.length && !did; b++) {
       const x = us[a], y = us[b]
-      if (x.unit.card !== y.unit.card || x.unit.rank !== y.unit.rank || x.unit.rank >= RANKS.max) continue
+      if (x.unit.card !== y.unit.card || x.unit.rank >= RANKS.max || y.unit.rank >= RANKS.max) continue // 계급이 달라도 겹친다(T-136)
       const [k, g] = x.zone === 'deploy' || y.zone !== 'deploy' ? [x, y] : [y, x]
-      s.board.promote(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
+      s.board.stack(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
   const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
@@ -52,9 +52,9 @@ async function run(o) {
     if (o.mode !== 'smart') return -CARDS[c].cost
     const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
     const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1, ...o.cap }[c]
-    const twin = units().some((u) => u.unit.card === c && u.unit.rank === 1)
-    if (cap && count(c) >= cap && !twin) return -99
-    return base + (twin ? 2 : 0) - count(c) * 0.3 }
+    const up = buyPromotes(c, units()) !== null, stack = units().some((u) => u.unit.card === c && u.unit.rank < RANKS.max) // 한 장이면 진급하는가, 겹칠 곳이 있는가
+    if (cap && count(c) >= cap && !up) return -99 // 정원이 찬 보직은 바로 진급할 때만 더 산다(상병까지)
+    return base + (up ? 2 : stack ? 1 : 0) - count(c) * 0.3 }
   const buyAll = () => { let any = false; for (let g = 0; g < 40; g++) { let best = -1
     s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= s.supply && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
     if (best < 0) return any
