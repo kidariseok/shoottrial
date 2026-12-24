@@ -2,6 +2,7 @@ import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
+import { createSky, type Sky } from './sky'
 import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
 import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, squashY, unsquashY, type FlowPhase, type Spot } from '../rules'
@@ -35,6 +36,7 @@ export type Board = {
   toCell(x: number, y: number): { col: number; y: number }
   // LAYOUT 기준 y -> 월드 y(화면 내림 포함)
   worldY(baseY: number): number
+  sky: Sky // 웨이브마다 바뀌는 하늘빛
   // 배치 구역에 놓인 카드(대기석 제외)
   deployed(): { unit: Unit; col: number; row: number; view: GameObjects.Container }[]
   setPhase(phase: FlowPhase): void
@@ -76,6 +78,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
   const bg = hasArt('bg_gate')
   if (bg) scene.add.image(0, 0, 'bg_gate').setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  const sky = createSky(scene)
   const layer = scene.add.container(0, dy)
   const gfx = scene.add.graphics().setAlpha(bg ? ART.gridAlpha : 1)
   layer.add(gfx)
@@ -549,6 +552,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     move,
     dealDeck,
     toScreen,
+    sky,
     toCell,
     worldY,
     deployed,

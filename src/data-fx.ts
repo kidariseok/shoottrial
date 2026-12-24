@@ -351,3 +351,23 @@ export function turnPose(left: number): { width: number; back: boolean } {
   if (left >= sec * 2) return { width: 1, back: false }
   return { width: Math.max(min, Math.abs(left - sec) / sec), back: left < sec }
 }
+
+// 웨이브마다 조금씩 밝아지는 하늘빛. 한 줄이 한 웨이브이고 마지막 줄은 이긴 아침이다
+// [밤 그늘의 진하기, 더하는 빛의 색, 위쪽 세기, 아래쪽 세기]. 붉은 예고와 헷갈리지 않게 푸른빛에서 연한 금빛으로만 간다
+export const SKY: { night: number; fadeMs: number; stages: readonly (readonly [number, number, number, number])[] } = {
+  night: 0x030816,
+  fadeMs: 1200,
+  stages: [
+    [0.5, 0x24406e, 0, 0],
+    [0.44, 0x24406e, 0.08, 0],
+    [0.38, 0x24406e, 0.16, 0.04],
+    [0.3, 0x2c4c7c, 0.26, 0.08],
+    [0.24, 0x34567f, 0.32, 0.1],
+    [0.18, 0x3f6286, 0.35, 0.12],
+    [0.13, 0x4d6c88, 0.37, 0.13],
+    [0.09, 0x647686, 0.38, 0.13],
+    [0.06, 0x82806f, 0.39, 0.13],
+    [0.03, 0xa08a5c, 0.4, 0.13],
+    [0, 0xd8bd84, 0.52, 0.3],
+  ],
+}

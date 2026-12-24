@@ -481,6 +481,7 @@ export class BattleScene extends Scene {
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)
     this.waveRewarded = false
     this.dealMines()
+    this.board.sky.set(this.wave)
     this.prepLeft = this.wave === 1 ? BATTLE.prepFirst : BATTLE.prepNext
     if (this.training) {
       this.store.offers = [...TRAINING.offers]
@@ -1155,6 +1156,7 @@ export class BattleScene extends Scene {
     clearAlliedActions(this)
     this.cancelSelection()
     this.result = win ? 'win' : 'lose'
+    if (win) this.board.sky.set(WAVES.length + 1)
     this.syncLock()
     this.flushVulnKills() // 지는 웨이브의 취약 처치도 남긴다(이긴 판은 clearWave가 이미 비웠다)
     this.endSupport()
