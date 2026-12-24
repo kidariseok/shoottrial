@@ -263,7 +263,6 @@ export const UI = {
     reviveScale: 1.4, // 부활 번쩍임이 커지는 배율
     reviveAlpha: 0.9,
     reviveMs: 400,
-    supportPickAlpha: 0.25, // 열 고르기 강조 알파
     supportLineW: 10, // K9 포격 예고선 굵기
     supportLineAlpha: 0.85,
   },
@@ -273,6 +272,7 @@ export const UI = {
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
     line: '위병소 방어선',
+    pickLeft: '남은 시간', // K9·수류탄 자리를 고르는 동안
     fontPx: 26,
     fontFamily: 'sans-serif',
     color: '#ffffff',
@@ -825,6 +825,13 @@ export const V2_FX = {
   aim: { color: 0xff5a3c, fill: 0.06, line: 1, lineW: 5, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
+  // 위치 고르기. lane: K9 열 칸, field·range: 수류탄을 던질 수 있는 테두리와 떨어질 범위, timer: 남은 시간 막대(상단 막대 바로 아래)
+  aimPick: {
+    lane: { inset: 5, fill: 0.07, line: 0.95, lineW: 5 },
+    field: { line: 0.55, lineW: 3 },
+    range: { fill: 0.16, line: 1, lineW: 5, start: { col: 2, y: 2 } },
+    timer: { h: 12, dy: 6, bg: 0x141c26, bgAlpha: 0.85, fontPx: 26, textDy: 28 },
+  },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },

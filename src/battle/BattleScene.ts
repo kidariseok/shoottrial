@@ -58,7 +58,9 @@ export class BattleScene extends Scene {
   public strikes: Strike[] = []
   public supportSources: SupportSource[] = []
   private supportOverride = false
-  private pickBands: GameObjects.Rectangle[] = []
+  private pickBands: GameObjects.Shape[] = [] // 고르는 동안의 표시(열 칸·던질 범위·남은 시간)
+  private pickRange: GameObjects.Ellipse | null = null // 수류탄이 떨어질 범위. 손끝을 따라다니고, 던지면 떨어질 때까지 남는다
+  private pickTimer: { bar: GameObjects.Rectangle; text: GameObjects.Text } | null = null
   // v2(docs/V2-DESIGN.md §2~§5)
   public covers!: Covers
   public rockets: Rocket[] = []
@@ -84,7 +86,7 @@ export class BattleScene extends Scene {
   public focusCd = 0
   public aiming: 'grenade' | 'build' | null = null // 위치를 고르는 중인 명령
   private aimLeft = 0
-  private lobs: { col: number; y: number; left: number }[] = []
+  private lobs: { col: number; y: number; left: number; mark: GameObjects.Ellipse | null }[] = []
   private focusMark: GameObjects.Ellipse | null = null
   public orders: string[] = [] // 이번 판에 고른 작전 카드
   public mods: Mods = orderMods([])
@@ -158,6 +160,8 @@ export class BattleScene extends Scene {
     this.picking = 0
     this.strikes = []
     this.pickBands = []
+    this.pickRange = null
+    this.pickTimer = null
     // ponytail: 게이트 때 debug.ts로 옮긴다
     const sup = new URLSearchParams(location.search).get('support')
     this.supportOverride = sup !== null
@@ -349,6 +353,11 @@ export class BattleScene extends Scene {
       takeCover: () => this.takeCover(),
       buildCover: this.training ? undefined : () => this.buildCover(),
       skip: this.training ? () => this.endTraining(false) : undefined,
+    })
+    this.input.on('pointermove', (p: Input.Pointer) => {
+      if (!this.pickRange) return
+      const at = this.board.toCell(p.worldX, p.worldY)
+      this.placeRange(this.pickRange, at.col, at.y)
     })
     this.input.on('pointerdown', (p: Input.Pointer) => {
       if (this.inputBlocked()) return
@@ -585,11 +594,52 @@ export class BattleScene extends Scene {
     this.endAim()
     this.aiming = kind
     this.aimLeft = COMMAND.aimSec
+    if (kind === 'grenade') {
+      this.showRange()
+      return this.syncLock()
+    }
     const { color, alpha } = V2_FX.pick
-    const y0 = this.board.toScreen(0, kind === 'build' ? GRID.deployTop : 0).y
-    const y1 = this.board.toScreen(0, kind === 'build' ? GRID.lineY : GRID.deployTop).y
+    const y0 = this.board.toScreen(0, GRID.deployTop).y
+    const y1 = this.board.toScreen(0, GRID.lineY).y
     for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell, color, alpha))
     this.syncLock()
+  }
+
+  // 수류탄: 던질 수 있는 곳의 테두리와 떨어질 범위
+  private showRange() {
+    const { field, range } = V2_FX.aimPick
+    const { color } = V2_FX.pick
+    const y0 = this.board.toScreen(0, 0).y
+    const y1 = this.board.toScreen(0, GRID.lineY).y
+    this.pickBands.push(colBand(this, LAYOUT.width / 2, y0, y1, LAYOUT.cols * LAYOUT.cell, color, 0).setStrokeStyle(field.lineW, color, field.line))
+    const d = COMMAND.grenadeRadius * LAYOUT.cell * 2
+    this.pickRange = this.add.ellipse(0, 0, d, d, color, range.fill).setStrokeStyle(range.lineW, color, range.line).setDepth(UI.fx.fxDepth)
+    this.placeRange(this.pickRange, range.start.col, range.start.y)
+    this.showPickTime(COMMAND.aimSec, COMMAND.aimSec)
+  }
+
+  // 화면 위쪽은 세로가 눌려 있어(squashY) 판정 원의 위아래 끝을 화면으로 옮겨 맞춘다
+  private placeRange(mark: GameObjects.Ellipse, col: number, y: number) {
+    const top = this.board.toScreen(col, y - COMMAND.grenadeRadius)
+    const bottom = this.board.toScreen(col, y + COMMAND.grenadeRadius).y
+    mark.setPosition(top.x, (top.y + bottom) / 2).setScale(1, (bottom - top.y) / mark.height)
+  }
+
+  // 고를 수 있는 시간이 얼마나 남았는가. 제한이 없는 훈련에는 없다
+  private showPickTime(left: number, of: number) {
+    if (this.training) return
+    const { h, dy, bg, bgAlpha, fontPx, textDy } = V2_FX.aimPick.timer
+    if (!this.pickTimer) {
+      const y = hudBottom(this) + dy
+      const bar = (color: number, alpha: number) => this.add.rectangle(0, y, LAYOUT.width, h, color, alpha).setOrigin(0, 0).setScrollFactor(0).setDepth(UI.fx.labelDepth)
+      this.pickBands.push(bar(bg, bgAlpha))
+      this.pickTimer = {
+        bar: bar(V2_FX.pick.color, 1),
+        text: this.add.text(LAYOUT.width / 2, y + textDy, '', { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color: UI.text.color, backgroundColor: UI.card.nameStroke, padding: { x: 8, y: 2 } }).setOrigin(0.5).setScrollFactor(0).setDepth(UI.fx.labelDepth),
+      }
+    }
+    this.pickTimer.bar.setScale(Math.max(0, left / of), 1)
+    this.pickTimer.text.setText(`${UI.text.pickLeft} ${Math.max(1, Math.ceil(left))}초`)
   }
 
   private endAim() {
@@ -604,12 +654,15 @@ export class BattleScene extends Scene {
   }
 
   throwGrenade(col: number, y: number) {
+    const mark = this.pickRange
+    this.pickRange = null // 던지면 떨어질 때까지 남긴다
     this.endAim()
-    if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return
-    this.lobs.push({ col, y, left: COMMAND.grenadeFlight })
+    if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return mark?.destroy()
+    this.lobs.push({ col, y, left: COMMAND.grenadeFlight, mark })
     this.used = true
     const from = this.board.toScreen(col, GRID.lineY)
     const to = this.board.toScreen(col, y)
+    if (mark) this.placeRange(mark, col, y)
     lob(this, from.x, from.y, to.x, to.y, COMMAND.grenadeFlight, 'grenade')
     commandFx(this, 'grenade', to.x, to.y)
     this.log({ e: 'command', wave: this.wave, kind: 'grenade' })
@@ -642,11 +695,13 @@ export class BattleScene extends Scene {
     }
     if (this.aiming && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.aimLeft -= dt
+      this.showPickTime(this.aimLeft, COMMAND.aimSec)
       if (this.aimLeft <= 0) this.endAim()
     }
     this.lobs = this.lobs.filter((g) => {
       g.left -= dt
       if (g.left > 0) return true
+      g.mark?.destroy()
       const p = this.board.toScreen(g.col, g.y)
       const dmg = grenadeDamage(this.wave, this.mods)
       playAt(BATTLE_AUDIO.grenade, g.col)
@@ -666,6 +721,7 @@ export class BattleScene extends Scene {
   private endCommands() {
     this.endFocus()
     this.endAim()
+    for (const g of this.lobs) g.mark?.destroy()
     this.lobs = []
     this.rockets = []
   }
@@ -792,7 +848,9 @@ export class BattleScene extends Scene {
     this.picking = SUPPORT.pickSec
     const y0 = this.board.worldY(LAYOUT.entryY)
     const y1 = this.board.worldY(LAYOUT.lineY)
-    for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell, UI.colors.supportPick, UI.fx.supportPickAlpha))
+    const { inset, fill, line, lineW } = V2_FX.aimPick.lane
+    for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell - inset * 2, UI.colors.supportPick, fill).setStrokeStyle(lineW, UI.colors.supportPick, line))
+    this.showPickTime(SUPPORT.pickSec, SUPPORT.pickSec)
     this.syncLock()
   }
 
@@ -815,6 +873,11 @@ export class BattleScene extends Scene {
     this.picking = 0
     for (const b of this.pickBands) b.destroy()
     this.pickBands = []
+    this.pickRange?.destroy()
+    this.pickRange = null
+    this.pickTimer?.bar.destroy()
+    this.pickTimer?.text.destroy()
+    this.pickTimer = null
     this.syncLock()
   }
 
@@ -836,6 +899,7 @@ export class BattleScene extends Scene {
   private tickSupport(dt: number) {
     if (this.picking > 0 && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.picking -= dt
+      this.showPickTime(this.picking, SUPPORT.pickSec)
       if (this.picking <= 0) this.endPick()
     }
     this.strikes = this.strikes.filter((s) => {
