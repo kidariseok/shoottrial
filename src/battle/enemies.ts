@@ -1,6 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
-import { playSfx } from '../audio'
+import { playAt, stopSfx } from '../audio'
+import { AUDIO } from '../data-audio'
 import { behindSandbag, blastThrough, commanded, commandHaste, mgteamRange, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
@@ -113,7 +114,7 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
 // 취약 중이면 피해가 커진다(damageTaken). 숫자도 늘어난 값을 보여 준다
 export function hurtEnemy(scene: Scene, e: Enemy, base: number): void {
-  if (base > 0 && e.hp > 0 && !e.gone) playSfx(BATTLE_AUDIO.hit)
+  if (base > 0 && e.hp > 0 && !e.gone) playAt(BATTLE_AUDIO.hit, e.col)
   const dmg = enemyDirectDamage(e.type, base, e.vuln)
   e.hp -= dmg
   if (!hitSprite(e.view)) hitFlash(scene, e.view.x, e.view.y, bodySize(e.type), bodySize(e.type))
@@ -121,8 +122,9 @@ export function hurtEnemy(scene: Scene, e: Enemy, base: number): void {
   drawBar(e)
 }
 
-// 예고를 취소한다(끊기·이동·제거)
+// 예고를 취소한다(끊기·이동·제거). 예고 소리도 함께 끊는다
 export function dropAim(e: Enemy): void {
+  if (e.aim) stopSfx(e)
   e.aim?.mark.destroy()
   e.aim?.ring.destroy()
   e.aim = null
@@ -146,6 +148,7 @@ export function counter(scene: Scene, e: Enemy): boolean {
   e.ready = 0
   e.supp = { gauge: 0, left: SUPPRESS.sec, immune: 0 }
   suppressMark(scene, e.view.x, e.view.y)
+  playAt(BATTLE_AUDIO.counter, e.col)
   return true
 }
 
@@ -188,6 +191,7 @@ function sap(ctx: Ctx, e: Enemy, dt: number): boolean {
   if (!e.aim) {
     e.plant = 0
     startAim(ctx, e, goal, SAPPER.radius)
+    playAt(BATTLE_AUDIO.charge, e.col, e)
   }
   e.plant += dt
   tightenAim(e, Math.min(1, e.plant / SAPPER.sec))
@@ -219,7 +223,7 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     explosion(ctx.scene, p.x, p.y)
     scorch(ctx.scene, p.x, p.y, r.radius * LAYOUT.cell)
     shake(ctx.scene, 'light')
-    playSfx(BATTLE_AUDIO.explosion)
+    playAt(BATTLE_AUDIO.explosion, r.col)
     for (const a of ctx.allies) {
       const share = r.coverDmg === undefined ? rocketShare(dist(r, a), r.radius) : dist(r, a) <= r.radius ? 1 : 0
       if (a.combat.alive && share > 0) damageAlly(ctx.scene, a, r.dmg * share * blastThrough(sandbags(ctx.covers), a))
@@ -313,10 +317,16 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
       if (!attack.fire && !e.aim && e.lane === null && aimStarts(e.type, e.ready)) startAim(ctx, e, foe, ENEMIES[e.type].splash)
-      if (e.aim) tightenAim(e, 1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))
+      if (e.aim) {
+        const sec = AIM[e.type] ?? 1
+        const left = Math.max(0, ENEMIES[e.type].interval - e.ready)
+        tightenAim(e, 1 - left / sec)
+        // 사거리 끝에서는 조준을 잡자마자 놓치기를 되풀이한다. aimHold초를 버틴 조준만 그 순간 한 번 알린다
+        const held = sec - left
+        if (held >= AUDIO.aimHold && held - dt * haste < AUDIO.aimHold) playAt(BATTLE_AUDIO.aim, e.col, e)
+      }
       if (attack.fire) {
-        const sound = BATTLE_AUDIO.enemy[e.type]
-        if (sound) playSfx(sound)
+        playAt(BATTLE_AUDIO.enemy[e.type], e.col)
         const dmg = enemyAttackDamage(e.type, e.wave)
         const { x, y } = e.view
         if (ENEMIES[e.type].splash > 0) {
@@ -364,7 +374,7 @@ export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; c
   for (const m of ctx.board.mines()) {
     const live = ctx.enemies.filter((e) => e.col === m.col && e.hp > 0 && !e.gone)
     if (!live.some((e) => mineTriggered(e.y, m.row))) continue
-    playSfx(BATTLE_AUDIO.explosion)
+    playAt(BATTLE_AUDIO.mine, m.col)
     for (const e of live) {
       if (!inBlast(e.y, m.row)) continue
       const combo = pushMult(e.pushedAt, ctx.clock)

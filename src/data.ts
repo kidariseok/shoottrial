@@ -32,16 +32,24 @@ export const LAYOUT = {
 export const CARD_KEYS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
 export type CardKey = (typeof CARD_KEYS)[number]
 
-// 기존 음원 재사용. 공격 준비가 아니라 행동이 성립한 순간 한 번 요청한다.
+// 어떤 일에 어떤 소리가 나는가. 크기·간격·우선순위는 src/data-audio.ts에 있다
+// 공격 준비가 아니라 행동이 성립한 순간 한 번 요청한다. 날아가는 것은 발사음(attack·enemy)과 착탄음(explosion)이 따로다
 export const BATTLE_AUDIO = {
-  bgm: { 1: 'bgm_defcon1', 2: 'bgm_defcon2' },
-  enemy: { infantry: 'sfx_rifle', assault: 'sfx_rifle', shield: 'sfx_rifle', marksman: 'sfx_sniper', rpg: 'sfx_boom', boss: 'sfx_boom', dog: null, dogPlus: null, mgteam: 'sfx_rifle', sapper: 'sfx_rifle', commander: 'sfx_rifle' },
-  attack: {
-    rifle: 'sfx_rifle', sniper: 'sfx_sniper', blower: 'sfx_wind', cook: 'sfx_heal',
-    miner: 'sfx_rifle', chem: 'sfx_rifle', medic: 'sfx_heal', mortar: 'sfx_boom',
-    antitank: 'sfx_boom', signal: null, mg: 'sfx_rifle', engineer: 'sfx_hit',
+  bgm: { prep: 'bgm_prep', 2: 'bgm_defcon2', 1: 'bgm_defcon1', boss: 'bgm_boss', result: 'bgm_result' },
+  amb: 'amb_snow',
+  enemy: {
+    infantry: 'sfx_enemy_rifle', assault: 'sfx_enemy_rifle', shield: 'sfx_enemy_rifle', sapper: 'sfx_enemy_rifle', commander: 'sfx_enemy_rifle',
+    mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog',
   },
-  hit: 'sfx_hit', explosion: 'sfx_boom', merge: 'sfx_merge', buy: 'sfx_buy',
+  attack: {
+    rifle: 'sfx_rifle', miner: 'sfx_rifle', chem: 'sfx_rifle', mg: 'sfx_mg', sniper: 'sfx_sniper', mortar: 'sfx_mortar_fire', antitank: 'sfx_at_fire',
+    blower: 'sfx_wind', cook: 'sfx_heal', medic: 'sfx_heal', engineer: 'sfx_build', signal: null,
+  },
+  explosion: 'sfx_boom', mine: 'sfx_mine', grenade: 'sfx_grenade', // 포탄·로켓·폭약의 착탄, 지뢰, 수류탄
+  supportCall: 'sfx_radio', supportFall: 'sfx_support_whistle', supportBlast: 'sfx_support_blast',
+  hit: 'sfx_hit', down: 'sfx_down', coverHit: 'sfx_cover_hit', coverBreak: 'sfx_cover_break', build: 'sfx_build',
+  aim: 'sfx_aim_warn', charge: 'sfx_charge', counter: 'sfx_counter', bossEnter: 'sfx_engine', waveStart: 'sfx_wave_start',
+  merge: 'sfx_merge', buy: 'sfx_buy', order: 'sfx_order',
 } as const
 
 // GDD §5.2. range 단위는 "칸"이다. color는 아트 전 임시색(ART §2: 붉은색 계열 금지)

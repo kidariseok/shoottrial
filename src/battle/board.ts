@@ -1,6 +1,6 @@
 import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
-import { playSfx } from '../audio'
+import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
 import { addSprite, applyRankArt, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
@@ -208,7 +208,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     scene.tweens.add({ targets: popup, y: target.y - UI.fx.popupRise, alpha: 0, duration: UI.fx.popupMs, onComplete: () => popup.destroy() })
     promoteMotion(view, rank)
     promoteFx(scene, target.x, target.y)
-    playSfx(BATTLE_AUDIO.merge)
+    playAt(BATTLE_AUDIO.merge, (target.x / LAYOUT.width) * LAYOUT.cols - 0.5) // 대기석은 칸 수가 달라 화면 위치로 잰다
     opts.onMerge?.(card, rank)
     if (spec || !opts.onSpecialty) {
       done?.()

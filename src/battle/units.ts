@@ -1,6 +1,6 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
 import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
-import { playSfx } from '../audio'
+import { playAt } from '../audio'
 import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
@@ -166,11 +166,12 @@ export function damageAlly(scene: Scene, ally: Ally, base: number, quiet = false
   const dmg = allyDamageTaken(base, ally.unit.card, ally.unit.spec, medicDamageMult(medics, ally.col, ally.row), c.protection > 0 ? c.protectionMult : 1)
   c.hp -= dmg
   if (!quiet) {
-    if (dmg > 0) playSfx(BATTLE_AUDIO.hit)
+    if (dmg > 0) playAt(BATTLE_AUDIO.hit, ally.col)
     if (!hitSprite(ally.view)) hitFlash(scene, ally.view.x, ally.view.y, LAYOUT.cell - UI.card.inset * 2, LAYOUT.cell - UI.card.inset * 2)
     dmgText(scene, ally.view.x, ally.view.y, dmg)
   }
   if (c.hp <= 0) {
+    playAt(BATTLE_AUDIO.down, ally.col)
     c.hp = 0
     c.alive = false
     ally.alive = false
@@ -311,7 +312,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     target.combat.protection = channel.protect
     target.combat.protectionMult = channel.protectionMult
     source.combat.reviveUsed += 1
-    playSfx(BATTLE_AUDIO.attack.medic)
+    playAt(BATTLE_AUDIO.attack.medic, target.col)
     channel.mark.destroy()
     return false
   })
@@ -328,6 +329,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         shell.mark.setVisible(true)
         const source = allies.find((a) => a.unit === shell.source && a.combat.alive)
         if (source) {
+          playAt(BATTLE_AUDIO.attack.mortar, source.col)
           lob(scene, source.view.x, source.view.y, shell.mark.x, shell.mark.y, shell.left, 'shell')
           muzzle(scene, source.view.x, source.view.y - UI.fx.muzzleDy)
           playAct(source.view, artKey('ally', 'mortar', 'attack'), mortarDelay(source.unit.rank))
@@ -336,7 +338,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     }
     shell.left -= dt
     if (shell.left > COMBAT.tieEps) return true
-    playSfx(BATTLE_AUDIO.attack.mortar)
+    playAt(BATTLE_AUDIO.explosion, shell.col)
     for (const e of mortarHits(shell, enemies, shell.radius)) {
       hurtEnemy(scene, e, shell.atk * (1 + mods.blast))
       if (shell.vuln > 0) e.vuln = Math.max(e.vuln, shell.vuln)
@@ -372,7 +374,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (bag && bag.hp <= 0) {
       busy.add(bag)
       if (rebuildCover(bag, dt, engineerRebuildSec(spec), ENGINEER.rebuildHp)) {
-        playSfx(BATTLE_AUDIO.attack.engineer)
+        playAt(BATTLE_AUDIO.attack.engineer, bag.col)
         burst(scene, 'dustRing', bag.view.x, bag.view.y)
         healText(scene, bag.view.x, bag.view.y, bag.hp)
       }
@@ -400,7 +402,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         burst(scene, 'dust', bag.view.x, bag.view.y)
         c.cd = iv
         if (busy.has(bag)) break
-        playSfx(BATTLE_AUDIO.attack.engineer)
+        playAt(BATTLE_AUDIO.attack.engineer, bag.col)
         healText(scene, bag.view.x, bag.view.y, repairCover(bag, engineerRepair(rank, spec)))
         break
       case 'mortar': {
@@ -410,6 +412,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const radius = mortarRadius(rank, spec)
         const screen = ctx.board.toScreen(point.col, point.y)
         for (const offset of mortarShotOffsets(rank)) pending.shells.push({ source: a.unit, wave: ctx.wave, launchLeft: offset, ...point, left: mortarDelay(rank) + offset, radius, atk: stats(card, rank, spec).atk, vuln: spec === 'B' ? SPECIALTIES.mortar.B.vulnSec : 0, mark: mortarWarning(scene, screen.x, screen.y, radius).setVisible(offset === 0) })
+        playAt(BATTLE_AUDIO.attack.mortar, a.col)
         muzzle(scene, mx, my)
         act()
         c.cd = iv
@@ -418,7 +421,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
       case 'antitank': {
         const first = seek(a, CARDS.antitank.range)
         if (!first) break
-        playSfx(BATTLE_AUDIO.attack.antitank)
+        playAt(BATTLE_AUDIO.attack.antitank, a.col)
         const behind = rank >= ABILITY.sergeant ? enemies.filter((e) => e !== first && e.hp > 0 && !e.gone && onRay(a, first, e, COMBAT.pierceWidth)).sort((p, q) => dist(a, p) - dist(a, q)) : []
         const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
         for (const e of [first, ...behind]) {
@@ -439,7 +442,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
       case 'chem': {
         const target = seek(a, attackRange(card, spec))
         if (!target) break
-        playSfx(BATTLE_AUDIO.attack[a.unit.card])
+        playAt(BATTLE_AUDIO.attack[a.unit.card], a.col)
         const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
         const shots = card === 'rifle' && rank >= ABILITY.corporal ? ABILITY.burstCount : 1
         muzzle(scene, mx, my)
@@ -458,7 +461,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         // 가장 가까운 적을 향해 쏘고, 그 사선(폭 pierceWidth) 위 뒤쪽 적을 가까운 순으로 관통한다
         const first = seek(a, CARDS.sniper.range)
         if (!first) break
-        playSfx(BATTLE_AUDIO.attack.sniper)
+        playAt(BATTLE_AUDIO.attack.sniper, a.col)
         const behind = enemies
           .filter((e) => e !== first && e.hp > 0 && !e.gone && onRay(a, first, e, sniperWidth(spec)))
           .sort((p, q) => dist(a, p) - dist(a, q))
@@ -483,7 +486,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         // 부채꼴: 안의 적 전부 피해 + 취약. 아직 안 밀린 적만 민다(적마다 1회)
         const targets = blowerCone(a, enemies, blowerRange(counts.blower))
         if (targets.length === 0) break
-        playSfx(BATTLE_AUDIO.attack.blower)
+        playAt(BATTLE_AUDIO.attack.blower, a.col)
         const atk = stats('blower', rank, spec).atk
         for (const e of targets) {
           if (!e.knocked) {
@@ -520,7 +523,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
           acted = true
         }
         if (acted) {
-          playSfx(BATTLE_AUDIO.attack.cook)
+          playAt(BATTLE_AUDIO.attack.cook, a.col)
           act()
           c.cd = iv
         }

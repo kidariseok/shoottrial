@@ -1,5 +1,6 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { BATTLE_AUDIO, CARD_KEYS, ENEMIES, LAYOUT } from '../src/data'
 import { AUDIO, BGM, SFX, type LoopKey } from '../src/data-audio'
 
 vi.mock('../src/platform', () => ({ onPause: vi.fn(), onResume: vi.fn() }))
@@ -182,6 +183,43 @@ describe('소리 표', () => {
   })
 })
 
+describe('소리 연결', () => {
+  const source = (dir: string): string =>
+    readdirSync(dir, { withFileTypes: true })
+      .map((f) => (f.isDirectory() ? source(`${dir}/${f.name}`) : ['data-audio.ts', 'soundboard.ts', 'device.ts'].includes(f.name) ? '' : readFileSync(`${dir}/${f.name}`, 'utf8')))
+      .join('\n')
+  const leaves = (v: unknown): string[] => (typeof v === 'string' ? [v] : v ? Object.values(v).flatMap(leaves) : [])
+
+  it('표의 모든 소리를 게임에서 쓴다', () => {
+    const code = source('src')
+    // 확인용 화면(soundboard·device)은 게임으로 치지 않는다
+    expect([...Object.keys(SFX), ...Object.keys(BGM)].filter((k) => !code.includes(`'${k}'`))).toEqual([])
+    // 전투 표에 적기만 하고 부르지 않는 칸도 막는다
+    const battle = source('src/battle')
+    const slots = Object.entries(BATTLE_AUDIO).flatMap(([k, v]) => (k === 'bgm' ? Object.keys(v).filter((n) => !Number(n)).map((n) => `bgm.${n}`) : [k]))
+    expect(slots.filter((k) => !new RegExp(`BATTLE_AUDIO\\.${k}\\b`).test(battle))).toEqual([])
+    expect(battle).toContain('BATTLE_AUDIO.bgm[')
+  })
+
+  it('전투 소리 키는 모두 표와 파일에 있고, 모든 병과·적에 정해져 있다', () => {
+    const files = new Set(readdirSync('public/assets'))
+    for (const key of leaves(BATTLE_AUDIO)) {
+      expect(key in SFX || key in BGM, key).toBe(true)
+      const n = key in SFX ? SFX[key as keyof typeof SFX].n : 1
+      for (let i = 1; i <= n; i++) expect(files.has(`${i === 1 ? key : `${key}_${i}`}.m4a`), `${key} ${i}`).toBe(true)
+    }
+    expect(Object.keys(BATTLE_AUDIO.attack).sort()).toEqual([...CARD_KEYS].sort())
+    expect(Object.keys(BATTLE_AUDIO.enemy).sort()).toEqual(Object.keys(ENEMIES).sort())
+  })
+
+  it('배경음을 낮추는 것은 폭발뿐이고 발사음은 낮추지 않는다', () => {
+    const ducks = Object.entries(SFX).filter(([, d]) => 'duck' in d).map(([k]) => k).sort()
+    expect(ducks).toEqual([BATTLE_AUDIO.explosion, BATTLE_AUDIO.grenade, BATTLE_AUDIO.mine, BATTLE_AUDIO.supportBlast].sort())
+    const fired = [...leaves(BATTLE_AUDIO.attack), ...leaves(BATTLE_AUDIO.enemy)]
+    expect(fired.filter((k) => ducks.includes(k))).toEqual([])
+  })
+})
+
 const vol = (key: LoopKey) => BGM[key].vol
 
 describe('playBgm', () => {
@@ -250,6 +288,62 @@ describe('playBgm', () => {
     audio.playBgm(null)
     last()
     await wait(500)
+    expect(loops('bgm_boss')).toHaveLength(0)
+  })
+
+  it('새 곡이 풀릴 때까지 앞 곡을 그대로 내고, 풀리면 그때 바꾼다', async () => {
+    let done = () => {}
+    decoding.bgm_defcon2 = new Promise((r) => { done = r })
+    audio.playBgm('bgm_lobby')
+    await wait(400)
+    audio.playBgm('bgm_defcon2')
+    await wait(2000)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby'))
+    done()
+    await wait(150)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby') / 2)
+    expect(level('bgm_defcon2')).toBeCloseTo(vol('bgm_defcon2') / 2)
+    await wait(150)
+    expect([playing('bgm_lobby'), playing('bgm_defcon2')]).toEqual([0, 1])
+  })
+
+  it('푸는 동안 다른 곡을 부르면 마지막 것만, 나던 곡을 다시 부르면 끊지 않고 남긴다', async () => {
+    let done = () => {}
+    decoding.bgm_defcon2 = new Promise((r) => { done = r })
+    audio.playBgm('bgm_lobby')
+    await wait(400)
+    audio.playBgm('bgm_defcon2')
+    await wait(10)
+    audio.playBgm('bgm_lobby')
+    done()
+    await wait(500)
+    expect(loops('bgm_defcon2')).toHaveLength(0)
+    expect(loops('bgm_lobby')).toHaveLength(1)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby'))
+  })
+
+  it('null은 푸는 중인 곡을 버리고 앞 곡을 바로 줄인다', async () => {
+    let done = () => {}
+    decoding.bgm_defcon2 = new Promise((r) => { done = r })
+    audio.playBgm('bgm_lobby')
+    await wait(400)
+    audio.playBgm('bgm_defcon2')
+    await wait(10)
+    audio.playBgm(null)
+    await wait(300)
+    expect(playing('bgm_lobby')).toBe(0)
+    done()
+    await wait(500)
+    expect(loops('bgm_defcon2')).toHaveLength(0)
+  })
+
+  it.each(['missing', 'broken'] as const)('새 곡이 %s이면 앞 곡을 멈춘다', async (why) => {
+    ;(why === 'missing' ? missing : broken).add('bgm_boss')
+    audio.playBgm('bgm_lobby')
+    await wait(400)
+    audio.playBgm('bgm_boss')
+    await wait(400)
+    expect(playing('bgm_lobby')).toBe(0)
     expect(loops('bgm_boss')).toHaveLength(0)
   })
 
@@ -331,6 +425,7 @@ describe('playBgm', () => {
     audio.playBgm('bgm_defcon2')
     await wait(60)
     audio.playBgm('bgm_defcon1')
+    await wait(0) // 풀리는 순간 줄이던 첫 곡은 바로 멈추고 둘째 곡이 줄기 시작한다
     expect(playing('bgm_lobby')).toBe(0)
     await wait(300)
     expect(playing('bgm_defcon2')).toBe(0)
@@ -513,6 +608,25 @@ describe('playSfx', () => {
     expect(sources.slice(0, 3).map((s) => s.stoppedAt !== null)).toEqual([true, true, false])
   })
 
+  it('폭발 꼬리는 새 총성에 자리를 내주고, 알림은 끝까지 지킨다', async () => {
+    for (let i = 0; i < 4; i++) audio.startVoice('sfx_boom', i % 3)
+    for (let i = 0; i < 4; i++) audio.startVoice('sfx_charge', 0)
+    expect(audio.playSfx('sfx_rifle')).toBe(false)
+    await wait(AUDIO.tailMs + 1)
+    for (let i = 0; i < 6; i++) audio.startVoice('sfx_rifle', i % 3)
+    expect(alive().filter((s) => s.file === 'sfx_charge')).toHaveLength(4)
+    expect(alive().filter((s) => s.file.startsWith('sfx_rifle'))).toHaveLength(4)
+    expect(audio.getAudioState().activeSfx).toBe(AUDIO.maxSfx)
+  })
+
+  it('조준 경고로 꽉 차도 새 경고와 폭약 타이머가 나고, 타이머는 경고에 밀리지 않는다', () => {
+    expect(audio.playSfx('sfx_charge')).toBe(true)
+    for (let i = 0; i < 12; i++) expect(audio.playSfx('sfx_aim_warn')).toBe(true)
+    expect(audio.getAudioState().activeSfx).toBe(AUDIO.maxSfx)
+    expect(alive().map((s) => s.file)).toContain('sfx_charge')
+    expect(audio.playSfx('sfx_boom')).toBe(false)
+  })
+
   it('중요한 소리로 꽉 차 있으면 총성이 밀어내지 못한다', () => {
     for (let i = 0; i < 8; i++) expect(audio.startVoice('sfx_boom', i % 3)).toBe(true)
     expect(audio.playSfx('sfx_rifle')).toBe(false)
@@ -571,6 +685,25 @@ describe('playSfx', () => {
     expect(level('bgm_lobby')).toBeCloseTo(full * AUDIO.duck.to)
     await wait(1000)
     expect(level('bgm_lobby')).toBeCloseTo(full)
+  })
+
+  it('열에 맞춰 좌우로 나뉘고 가장자리도 다 쏠리지 않는다', () => {
+    const last = LAYOUT.cols - 1
+    expect([0, last / 2, last].map(audio.lanePan)).toEqual([-AUDIO.panMax, 0, AUDIO.panMax])
+    expect([-3, last + 3].map(audio.lanePan)).toEqual([-AUDIO.panMax, AUDIO.panMax])
+    audio.playAt('sfx_boom', 0)
+    expect(sources[0]!.panner.pan.value).toBe(-AUDIO.panMax)
+  })
+
+  it('폭약 타이머는 같은 순간에도 각자 나고, 끊긴 쪽 소리만 멈춘다', () => {
+    const [a, b] = [{}, {}]
+    expect(audio.playAt('sfx_charge', 0, a)).toBe(true)
+    expect(audio.playAt('sfx_charge', 4, b)).toBe(true)
+    audio.playAt('sfx_rifle', 2)
+    audio.stopSfx(a)
+    expect(sources.map((s) => s.stoppedAt !== null)).toEqual([true, false, false])
+    audio.stopSfx(a)
+    expect(audio.getAudioState().activeSfx).toBe(2)
   })
 
   it('게임 시드 난수를 쓰지 않는다', async () => {
