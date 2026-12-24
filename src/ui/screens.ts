@@ -28,7 +28,7 @@ import { soldierSheet } from './soldier-card'
 import { loadRuns } from '../battle/persist'
 import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
-import { betterText, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
+import { betterText, goalLabel, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
 import { squadPool } from '../squad'
 import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
@@ -1063,7 +1063,7 @@ export function result(
   const goalBox = el('div', 'result-line goal')
   const bar = el('div', 'goal-bar')
   for (let i = 0; i < goal.of; i++) bar.append(el('span', i < goal.now ? 'on' : ''))
-  goalBox.append(el('div', 'result-cap', '다음 목표'), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
+  goalBox.append(el('div', 'result-cap', goalLabel(goal)), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
   body.append(goalBox)
 
   const actions = document.createElement('div')

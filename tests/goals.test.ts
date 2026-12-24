@@ -1,7 +1,7 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
-import { betterText, clock, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
+import { betterText, clock, lossText, nextGoal, notWonWith, goalLabel, recordText, waveAdvice, worstWave } from '../src/goals'
 import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
 
@@ -111,6 +111,17 @@ describe('다음 목표', () => {
     expect(nextGoal(clean, ALL)).toEqual({ text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: 3, of: 12 })
     expect(clean).toMatchObject({ wins: 2, bestLines: 5, bestWave: 7, runs: 1 })
     expect(recordWin(clean, 1, []).bestLines).toBe(5)
+  })
+
+  it('열두 병과와 모두 이기면 다 이뤘다고 적고 같은 목표를 되풀이하지 않는다', () => {
+    const near = recordWin(old, 5, CARD_KEYS.slice(0, 8))
+    expect(notWonWith(near)).toEqual(CARD_KEYS.slice(8))
+    expect(goalLabel(nextGoal(near, ALL))).toBe('다음 목표')
+    const all = recordWin(near, 5, CARD_KEYS.slice(8))
+    expect(notWonWith(all)).toEqual([])
+    expect(nextGoal(all, ALL)).toEqual({ text: '모든 병과와 함께 이겼습니다', unit: '함께 이긴 병과', now: 12, of: 12, done: true })
+    expect(goalLabel(nextGoal(all, ALL))).toBe('목표 달성')
+    expect(notWonWith(old)).toEqual([]) // 첫 승리 전에는 표시하지 않는다
   })
 
   it('이긴 기록은 다시 읽어도 남고, 틀리면 그 값만 버린다', () => {

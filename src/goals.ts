@@ -101,7 +101,8 @@ export const RESULT_NAMES = { win: '승리', lose: '패배', quit: '중단' } as
 export const clock = (sec: number): string => (sec < 60 ? `${Math.round(sec)}초` : `${Math.floor(Math.round(sec) / 60)}분 ${Math.round(sec) % 60}초`)
 
 // 다음 목표 하나. now/of는 진행 막대, unit은 막대 옆에 적는 말이다
-export type Goal = { text: string; unit: string; now: number; of: number }
+export type Goal = { text: string; unit: string; now: number; of: number; done?: true } // done: 더 남은 목표가 없다
+export const goalLabel = (g: Goal): string => (g.done ? '목표 달성' : '다음 목표')
 type Progress = Pick<Save, 'bestWave' | 'wins' | 'bestLines' | 'wonWith'>
 
 // 해금 → 완주 → 저지선을 더 남기기 → 다른 편성. 최고 웨이브는 "도달"이라 막아 낸 웨이브는 하나 적다
@@ -113,5 +114,9 @@ export function nextGoal(s: Progress, unlocked: readonly CardKey[]): Goal {
   const left = s.bestLines ?? 0
   if (left < LAYOUT.cols) return { text: left > 0 ? `저지선 ${left}개 넘게 남기고 이기기` : '저지선을 남기고 이기기', unit: '남긴 저지선', now: left, of: LAYOUT.cols }
   const won = CARD_KEYS.filter((c) => s.wonWith?.includes(c)).length
-  return { text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: won, of: CARD_KEYS.length }
+  const all = { unit: '함께 이긴 병과', now: won, of: CARD_KEYS.length }
+  return won < all.of ? { text: '다른 편성으로 이기기', ...all } : { text: '모든 병과와 함께 이겼습니다', ...all, done: true }
 }
+
+// 아직 함께 이기지 않은 병과. 첫 승리 전에는 모두 해당해 뜻이 없으므로 비운다
+export const notWonWith = (s: Progress): CardKey[] => (s.wins ? CARD_KEYS.filter((c) => !s.wonWith?.includes(c)) : [])

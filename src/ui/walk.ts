@@ -4,7 +4,7 @@ import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'pha
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
-import { nextGoal } from '../goals'
+import { goalLabel, nextGoal } from '../goals'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
 import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, type PanelKind } from './lobby'
 import {
@@ -481,7 +481,7 @@ export class WalkScene extends Scene {
     const text = (tx: number, ty: number, s: string, size: number, color: string): GameObjects.Text =>
       this.add.text(tx, ty, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setDepth(906)
     this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
-    text(x + pad, top + 8, '다음 목표', 17, '#e8c35a')
+    text(x + pad, top + 8, goalLabel(goal), 17, '#e8c35a')
     text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
     text(x + pad, top + 31, goal.text, 24, '#ece6d3')
     const gap = 4

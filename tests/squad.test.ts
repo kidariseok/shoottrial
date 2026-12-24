@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, SQUAD, type CardKey } from '../src/data'
-import { RECOMMENDED, shopPool, squadBranches, squadGap, squadPool } from '../src/squad'
+import { RECOMMENDED, shopPool, squadBranches, squadGap, squadPool, isRecommended } from '../src/squad'
 
 const ALL = [...CARD_KEYS]
 const first = ALL.slice(0, SQUAD.size)
@@ -83,5 +83,14 @@ describe('편성 도움 (T-140)', () => {
   it('켤 수 있는 병과 연계를 알려 준다', () => {
     expect(squadBranches(RECOMMENDED)).toEqual(['보병', '포병', '공병'])
     expect(squadBranches(['rifle', 'sniper'])).toEqual([])
+  })
+})
+
+describe('추천 편성과 같은지', () => {
+  it('순서와 상관없이 같은 병과면 참, 하나라도 다르면 거짓이다', () => {
+    const same = [...RECOMMENDED].reverse()
+    expect(isRecommended(CARD_KEYS, same)).toBe(true)
+    expect(isRecommended(CARD_KEYS, same.slice(1))).toBe(false)
+    expect(isRecommended(CARD_KEYS, [...same.slice(1), 'chem'])).toBe(false)
   })
 })

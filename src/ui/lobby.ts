@@ -3,11 +3,11 @@ import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
-import { clock, RESULT_NAMES } from '../goals'
+import { clock, notWonWith, RESULT_NAMES } from '../goals'
 import { WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
-import { RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -606,6 +606,8 @@ function openSquad(unlocked: CardKey[]): void {
   const advice = el('div', 'squad-advice')
   advice.append(gap, branches)
   const items = new Map<CardKey, HTMLElement>()
+  const notWon = notWonWith(currentSave)
+  if (notWon.length > 0) grid.append(el('p', 'squad-goal', `아직 함께 이기지 않은 병과 ${notWon.length}종: ${notWon.map(getCardName).join(' · ')}`))
   // 누르면 화면의 선택만 바뀐다. 저장은 "이대로 출전"에서 한다
   const rec = el('button', 'mil-btn squad-rec', '추천 편성') as HTMLButtonElement
   rec.type = 'button'
@@ -626,6 +628,9 @@ function openSquad(unlocked: CardKey[]): void {
     note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
     note.classList.toggle('warn', warning !== undefined)
     go.disabled = left > 0
+    const same = isRecommended(unlocked, [...picked])
+    rec.replaceChildren(el('span', '', '추천 편성'), ...(same ? [el('small', '', '지금 편성')] : []))
+    rec.setAttribute('aria-pressed', String(same))
     const lack = squadGap([...picked])
     gap.textContent = lack ?? '장갑차 상대·치료·앞줄 병과가 모두 있습니다.'
     gap.classList.toggle('warn', lack !== null)
@@ -646,6 +651,7 @@ function openSquad(unlocked: CardKey[]): void {
       el('div', 'lobby-codex-sub', `보급 ${CARDS[card].cost} · ${role.role}`),
       el('div', 'lobby-codex-sub', fixed ? '고정 · 시작 신병' : role.summary)
     )
+    if (notWon.includes(card)) item.append(el('div', 'lobby-codex-sub squad-new', '☆ 첫 승리 전'))
     item.addEventListener('click', () => {
       if (fixed) return paint('소총수는 시작 신병과 합쳐야 해서 늘 함께 갑니다.')
       if (!picked.has(card) && picked.size >= SQUAD.size) return paint(`${SQUAD.size}종이 찼습니다. 뺄 병과를 먼저 누르세요.`)
