@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { awardMedals, careerRank, careerTitle, dDay, daysLeft, eliteOf, elitesOf, frontOf, frontOpen, frontsDone, heldOf, levelMult, levelOf, meritOf, proveElite, raiseLevel, recordHeld } from '../src/career'
-import { CARD_KEYS, UNLOCK } from '../src/data'
+import { CARD_KEYS, LAYOUT, UNLOCK } from '../src/data'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, FRONT_UNLOCKS, LEVELS } from '../src/data-career'
 import { defaultSave, parseSave, type Save } from '../src/save'
 
@@ -60,12 +60,15 @@ describe('전역까지(V2-DESIGN §6.9)', () => {
   it('정예 병과는 저지선을 충분히 남기고 이겨야 얻고, 예전 저장의 기록도 인정한다', () => {
     expect(ELITES).toHaveLength(FRONTS.length)
     expect(elitesOf(at({}))).toEqual([])
-    expect(elitesOf(at({ bestLines: 4 }))).toEqual(['commando'])
-    expect(proveElite(at({}), 0, 2)).toMatchObject({ elite: null, save: { elites: [] } })
-    const a = proveElite(at({}), 0, 3)
+    const need = ELITES[0].lines
+    expect(need).toBe(LAYOUT.cols) // 첫 전선은 하나도 잃지 않아야 한다
+    expect(elitesOf(at({ bestLines: need }))).toEqual(['commando'])
+    expect(elitesOf(at({ bestLines: need - 1 }))).toEqual([])
+    expect(proveElite(at({}), 0, need - 1)).toMatchObject({ elite: null, save: { elites: [] } })
+    const a = proveElite(at({}), 0, need)
     expect(a).toMatchObject({ elite: 'commando', save: { elites: ['commando'] } })
     expect(proveElite(a.save, 0, 5).elite).toBeNull()
-    expect(proveElite(at({ bestLines: 4 }), 1, 5).save.elites).toEqual(['commando', 'shingung']) // 예전 기록을 잃지 않는다
+    expect(proveElite(at({ bestLines: need }), 1, 5).save.elites).toEqual(['commando', 'shingung']) // 예전 기록을 잃지 않는다
     expect(elitesOf(at({ bestLines: 5, elites: [] }))).toEqual([]) // 다른 전선에서 남긴 저지선으로 위병소 정예를 주지 않는다
   })
 

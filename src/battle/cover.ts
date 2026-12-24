@@ -2,6 +2,7 @@ import type { Scene, GameObjects } from 'phaser'
 import { playAt } from '../audio'
 import { BATTLE_AUDIO, COVER, GRID, LAYOUT, UI, V2_FX, type Mods } from '../data'
 import { dist, splitCover, type Pos } from '../rules'
+import type { CoverLook } from '../data-fx'
 import type { Board } from './board'
 import { hasArt } from './art'
 import { coverBreak, coverHit } from './fx-v2'
@@ -9,10 +10,25 @@ import { coverBreak, coverHit } from './fx-v2'
 // 엄폐물 하나. y는 칸 단위. row는 모래주머니가 놓인 배치 행(잔해는 -1). work는 공병이 다시 세우려고 들인 초
 export type Cover = { kind: 'sandbag' | 'rubble'; col: number; row: number; y: number; hp: number; maxHp: number; work: number; view: GameObjects.Container; bar: GameObjects.Graphics }
 // 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다. guard: 모래주머니가 받는 피해 배율(공병 병과 연계)
-export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[]; guard: number }
+export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[]; guard: number; look: CoverLook }
 
-export function createCovers(scene: Scene, board: Board): Covers {
-  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [], guard: 1 }
+export function createCovers(scene: Scene, board: Board, look: CoverLook = null): Covers {
+  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [], guard: 1, look }
+}
+
+// 엄폐물 위에 쌓인 눈(눈마루). 부서지면 흘러내려 줄어든다
+function drawCap(c: Cover, frame: number): void {
+  const cap = c.view.getData('cap') as GameObjects.Graphics | undefined
+  if (!cap) return
+  const { snow, shade } = c.view.getData('look') as NonNullable<CoverLook>
+  cap.clear()
+  const px = 2 // 그림과 같은 도트 굵기
+  for (const [color, dy] of [[shade, px], [snow, 0]] as const)
+    for (const [x, y, w, h] of V2_FX.snowCap[c.kind][frame]!)
+      for (let k = 0; k < h; k += px) {
+        const half = Math.round(((w / 2) * Math.sqrt(1 - (1 - (k + px) / h) ** 2)) / px) * px // 위는 둥글고 아래는 평평한 눈더미
+        cap.fillStyle(color).fillRect(x + w / 2 - half, y + k + dy, half * 2, px)
+      }
 }
 
 // 온전·반파·파괴 세 모습. 그림이 없으면 도형으로 그린다
@@ -20,6 +36,7 @@ function draw(c: Cover): void {
   const ratio = c.hp / c.maxHp
   const frame = c.hp <= 0 ? 2 : ratio > 0.5 ? 0 : 1
   const sprite = c.view.getData('sprite') as GameObjects.Sprite | undefined
+  drawCap(c, frame)
   if (sprite) sprite.setFrame(frame)
   else {
     const g = c.view.getData('shape') as GameObjects.Graphics
@@ -70,6 +87,12 @@ function add(cs: Covers, kind: Cover['kind'], col: number, row: number, y: numbe
     const s = cs.scene.add.sprite(0, V2_FX[kind].h / 2, key, 0).setOrigin(0.5, 1) // 그림은 바닥 중앙이 기준이다
     view.add(s)
     view.setData('sprite', s)
+    if (cs.look) {
+      s.setTint(cs.look.tint)
+      const cap = cs.scene.add.graphics()
+      view.add(cap)
+      view.setData('cap', cap).setData('look', cs.look)
+    }
   } else {
     const g = cs.scene.add.graphics()
     view.add(g)

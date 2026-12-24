@@ -2,6 +2,8 @@ import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
+import { GROUNDS, type GroundId } from '../data-fx'
+import { drawHill } from './hill'
 import { createSky, type Sky } from './sky'
 import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
@@ -69,18 +71,20 @@ export function drawRank(gfx: GameObjects.Graphics, rank: number): void {
 
 const labelStyle = (color: string) => ({ fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color })
 
-export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
+export function createBoard(scene: Scene, opts: { dy: number; line: string; ground: GroundId; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
   const { dy } = opts
   // keep(훈련): 병사를 팔거나 배치 구역에서 빼지 못한다. 배울 병사가 없어지면 훈련이 막힌다
   const allowed = (from: Zone, to: Zone, outcome: ReturnType<typeof dropOutcome>) => !(opts.keep && (to === 'sell' || (to === 'bench' && from === 'deploy'))) && dropAllowed(phase, from, to, outcome)
   const { cell, cols, marginX } = LAYOUT
   // 판 전체를 dy만큼 내린다. HUD 띠(0~hudH)는 이 컨테이너 밖이라 움직이지 않는다
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
-  const bg = hasArt('bg_gate')
-  if (bg) scene.add.image(0, 0, 'bg_gate').setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
-  const sky = createSky(scene)
+  const ground = GROUNDS[opts.ground]
+  if (!hasArt(ground.bg) && ground.draw) drawHill(scene, ground.bg)
+  const bg = hasArt(ground.bg) || ground.draw
+  if (bg) scene.add.image(0, 0, ground.bg).setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  const sky = createSky(scene, ground.sky)
   const layer = scene.add.container(0, dy)
-  const gfx = scene.add.graphics().setAlpha(bg ? ART.gridAlpha : 1)
+  const gfx = scene.add.graphics().setAlpha(bg ? ground.alpha : 1)
   layer.add(gfx)
   // 칸 강조용. 카드 뷰보다 먼저 만들어 아래에 깔린다. 월드 좌표(슬롯 좌표)로 그린다
   const hl = scene.add.graphics()
@@ -98,23 +102,23 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   // 적 진입: 위 끝을 HUD 바로 아래까지 늘려, 화면이 길면 남는 위쪽이 진입로 배경이 된다
   const entryTop = LAYOUT.hudH - dy
   const entryBottom = LAYOUT.entryY + LAYOUT.entryRows * cell
-  gfx.fillStyle(UI.colors.entry).fillRect(0, entryTop, LAYOUT.width, entryBottom - entryTop)
+  gfx.fillStyle(ground.grid.entry).fillRect(0, entryTop, LAYOUT.width, entryBottom - entryTop)
   for (let y = entryBottom - cell; y > entryTop; y -= cell) gfx.lineStyle(UI.stroke, UI.colors.bg).lineBetween(0, y, LAYOUT.width, y)
 
   // 지뢰 구역(1단계는 놓을 수 없는 곳)
   for (let r = 0; r < LAYOUT.mineRows; r++)
-    for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.mineY + r * cell, cell, cell, UI.colors.mine, true)
+    for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.mineY + r * cell, cell, cell, ground.grid.mine, true)
   // 배치 구역
   for (let r = 0; r < LAYOUT.deployRows; r++)
-    for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.deployY + r * cell, cell, cell, UI.colors.deployCell, true)
+    for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.deployY + r * cell, cell, cell, ground.grid.deployCell, true)
   // 방어선
   gfx.fillStyle(UI.colors.line).fillRect(0, LAYOUT.lineY, LAYOUT.width, LAYOUT.lineH)
-  const lineLabel = label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
+  const lineLabel = label(opts.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, ground.label)
   // 대기석 띠 + 칸 + 판매 칸
-  gfx.fillStyle(UI.colors.bench).fillRect(0, LAYOUT.benchY, LAYOUT.width, LAYOUT.benchH)
+  gfx.fillStyle(ground.grid.bench).fillRect(0, LAYOUT.benchY, LAYOUT.width, LAYOUT.benchH)
   const benchTop = LAYOUT.benchY + (LAYOUT.benchH - LAYOUT.benchCell) / 2
   for (let i = 0; i <= LAYOUT.benchSlots; i++)
-    grid(LAYOUT.benchMarginX + i * LAYOUT.benchCell, benchTop, LAYOUT.benchCell, LAYOUT.benchCell, i === LAYOUT.benchSlots ? UI.colors.sell : UI.colors.bench, true)
+    grid(LAYOUT.benchMarginX + i * LAYOUT.benchCell, benchTop, LAYOUT.benchCell, LAYOUT.benchCell, i === LAYOUT.benchSlots ? UI.colors.sell : ground.grid.bench, true)
   label(UI.text.sell, LAYOUT.benchMarginX + (LAYOUT.benchSlots + 0.5) * LAYOUT.benchCell, benchTop + LAYOUT.benchCell / 2)
 
   // 칸 목록: 배치 15 + 대기석 5 + 판매 1. 중심 월드 좌표에 dy를 한 번 더한다(카드 뷰는 layer 밖)

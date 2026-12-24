@@ -1,3 +1,4 @@
+import { ART, UI } from './data'
 // v2 연출 수치(T-132 소유). 게임 규칙 수치는 여기 두지 않는다(docs/V2-DESIGN.md §9)
 // 길이는 논리 좌표 px, 시간은 게임 기준 ms(트윈이라 2배속이면 절반, 일시정지면 멈춘다)
 export const FX2 = {
@@ -209,6 +210,11 @@ export const FX2 = {
     y: 0.5, bandH: 168, bandColor: 0x120d10, bandAlpha: 0.82, stripeH: 22, stripeTint: 0xff7a2e, inMs: 150, holdMs: 560, outMs: 200, slide: 260,
     fontPx: 60, nameDy: 16, color: '#ffffff', stroke: '#3a0f08', strokeW: 8, tagPx: 28, tagDy: 42, tagColor: '#ffb15a', edgeColor: 0xff4a2a, edgeAlpha: 0.38, edgeW: 220,
   },
+  // 판을 시작할 때 한 번: 전선 이름과 임무. 병사 이름과 정찰 보고(60) 위에 뜬다
+  front: {
+    y: 0.36, depth: 60.5, bandH: 190, bandColor: 0x0b1118, bandAlpha: 0.86, lineH: 4, lineColor: 0xffd23a, inMs: 260, holdMs: 1500, outMs: 420, slide: 120,
+    fontPx: 66, nameDy: -22, color: '#ffffff', stroke: '#0b1118', strokeW: 6, orderPx: 34, orderDy: 46, orderColor: '#ffe066',
+  },
   final: {
     y: 0.3, fontPx: 64, color: '#fff3c4', stroke: '#3a2a08', strokeW: 9, inMs: 160, holdMs: 560, outMs: 240, popScale: 1.8, stars: 20, embers: 12,
     glow: { from: 120, to: 620, ms: 420, alpha: 0.95, color: 0xfff0c0 },
@@ -237,6 +243,9 @@ export const FX2 = {
     top: -30,
     warmStepMs: 120, // 시작하자마자 화면이 차 있도록 미리 돌릴 때의 간격
     snow: { frame: ['flake', 'dot'], fallMs: { min: 8000, max: 15000 }, windX: { min: -30, max: 12 }, scale: { min: 0.35, max: 1 }, alpha: { min: 0.35, max: 0.85 }, tint: [0xffffff, 0xdfeeff], rotate: 0, spreadX: 160 },
+    // 옆으로 몰아치는 눈. 긴 줄(drop)은 바람 방향으로 눕는다
+    blizzard: { frame: ['flake', 'dot', 'drop'], fallMs: { min: 1500, max: 2600 }, windX: { min: -520, max: -340 }, scale: { min: 0.6, max: 1.6 }, alpha: { min: 0.3, max: 0.75 }, tint: [0xffffff, 0xdfeeff], rotate: 45, spreadX: 500 },
+    veil: { key: 'fx_gust', size: 256, seed: 5, lines: 46, len: { min: 24, max: 90 }, alphaLine: { min: 0.25, max: 0.8 }, px: 2, slope: 0.5, scale: 2, alpha: 0.5, inMs: 700, loops: 8, ms: 5200 },
     rain: { frame: ['drop'], fallMs: { min: 950, max: 1300 }, windX: { min: -170, max: -150 }, scale: { min: 1, max: 1.9 }, alpha: { min: 0.3, max: 0.65 }, tint: [0xaac8e6, 0xd2e4f5], rotate: 7, spreadX: 220 },
   },
 
@@ -354,20 +363,71 @@ export function turnPose(left: number): { width: number; back: boolean } {
 
 // 웨이브마다 조금씩 밝아지는 하늘빛. 한 줄이 한 웨이브이고 마지막 줄은 이긴 아침이다
 // [밤 그늘의 진하기, 더하는 빛의 색, 위쪽 세기, 아래쪽 세기]. 붉은 예고와 헷갈리지 않게 푸른빛에서 연한 금빛으로만 간다
-export const SKY: { night: number; fadeMs: number; stages: readonly (readonly [number, number, number, number])[] } = {
-  night: 0x030816,
-  fadeMs: 1200,
-  stages: [
-    [0.5, 0x24406e, 0, 0],
-    [0.44, 0x24406e, 0.08, 0],
-    [0.38, 0x24406e, 0.16, 0.04],
-    [0.3, 0x2c4c7c, 0.26, 0.08],
-    [0.24, 0x34567f, 0.32, 0.1],
-    [0.18, 0x3f6286, 0.35, 0.12],
-    [0.13, 0x4d6c88, 0.37, 0.13],
-    [0.09, 0x647686, 0.38, 0.13],
-    [0.06, 0x82806f, 0.39, 0.13],
-    [0.03, 0xa08a5c, 0.4, 0.13],
-    [0, 0xd8bd84, 0.52, 0.3],
+// 다섯째 값은 밤 그늘 대신 쓸 색
+export type SkyStages = readonly (readonly [number, number, number, number, number?])[]
+export const SKY = { night: 0x030816, fadeMs: 1200 }
+const GATE_SKY: SkyStages = [
+  [0.5, 0x24406e, 0, 0],
+  [0.44, 0x24406e, 0.08, 0],
+  [0.38, 0x24406e, 0.16, 0.04],
+  [0.3, 0x2c4c7c, 0.26, 0.08],
+  [0.24, 0x34567f, 0.32, 0.1],
+  [0.18, 0x3f6286, 0.35, 0.12],
+  [0.13, 0x4d6c88, 0.37, 0.13],
+  [0.09, 0x647686, 0.38, 0.13],
+  [0.06, 0x82806f, 0.39, 0.13],
+  [0.03, 0xa08a5c, 0.4, 0.13],
+  [0, 0xd8bd84, 0.52, 0.3],
+]
+// 눈마루: 달밤 → 눈보라(4·7·9는 뿌연 회청색) → 갠 새벽
+const HILL_SKY: SkyStages = [
+  [0.42, 0x24406e, 0.05, 0],
+  [0.36, 0x24406e, 0.1, 0],
+  [0.32, 0x2c4c7c, 0.14, 0.04],
+  [0.16, 0x7f93aa, 0.46, 0.2],
+  [0.3, 0x2c4c7c, 0.18, 0.06],
+  [0.26, 0x34567f, 0.2, 0.08],
+  [0.12, 0x8a9db2, 0.5, 0.24],
+  [0.2, 0x3f6286, 0.22, 0.1],
+  [0.06, 0x93a5b8, 0.54, 0.28],
+  [0.16, 0xff9a4a, 0.3, 0, 0x26305a],
+  [0, 0xff9a3c, 0.5, 0.05],
+]
+
+// 전선마다의 바닥(stages.ts StageDef.ground). bg 그림이 있으면 쓰고, 없으면 draw로 그린다(720×1560 한 장). grid는 칸 색
+// cover: 엄폐물에 얹는 눈. gate의 grid는 UI.colors 그대로다
+export type GroundId = 'gate' | 'hill'
+export type CoverLook = { tint: number; snow: number; shade: number } | null
+export const GROUNDS: Record<GroundId, { bg: string; draw: boolean; sky: SkyStages; grid: { entry: number; mine: number; deployCell: number; bench: number }; alpha: number; label: string; cover: CoverLook }> = {
+  gate: { bg: 'bg_gate', draw: false, sky: GATE_SKY, grid: { entry: UI.colors.entry, mine: UI.colors.mine, deployCell: UI.colors.deployCell, bench: UI.colors.bench }, alpha: ART.gridAlpha, label: UI.text.lineLabelColor, cover: null },
+  hill: { bg: 'bg_hill', draw: true, sky: HILL_SKY, grid: { entry: 0x4a5f7c, mine: 0x55657e, deployCell: 0x40587a, bench: 0x26344a }, alpha: 0.28, label: '#fff1c2', cover: { tint: 0xd6e4f4, snow: 0xe9f3fd, shade: 0xa9c0d8 } },
+}
+
+// bg_hill 그림이 없을 때 코드로 그리는 눈마루 고지(battle/hill.ts). 절반 크기 좌표(360×780). 자리와 크기는 모두 여기 있다
+type HillProp = readonly ['pine' | 'rock' | 'bags' | 'tent' | 'crate', number, number, number] // [종류, x, y(바닥), 크기. bags는 자루 수]
+type Blob = readonly [number, number, number, number] // [x, y, 가로 반지름, 세로 반지름]
+export const HILL = {
+  w: 360, h: 780, seed: 7, horizon: 96, floor: 118, stars: 60, drifts: 90, sparkles: 320,
+  c: {
+    star: 0xcfe0f5, snow: 0x7288a4, shade: 0x5c7190, lit: 0x92a8c0, bright: 0xc3d5e6, path: 0x64799a, print: 0x4b5f7f, outline: 0x1c2636, dark: 0x141b28,
+    pine: 0x2c4a4a, pineDark: 0x1d3438, trunk: 0x33291f, rock: 0x4d5868, rockDark: 0x394353, bag: 0x7d7358, bagDark: 0x5b533f, tent: 0x47583f, tentDark: 0x374731,
+    lamp: 0xffcf7a, wood: 0x5f4e36, woodDark: 0x43382a, wire: 0x34415a,
+  },
+  sky: [0x0c1428, 0x101b34, 0x162440, 0x1d2f4e, 0x263b5d],
+  ridges: [
+    { y: 70, amp: 24, len: 38, phase: 0.6, cap: 8, rock: 0x33476a, snow: 0x5b7497 },
+    { y: 88, amp: 18, len: 27, phase: 2.4, cap: 7, rock: 0x2c3d5a, snow: 0x6f89a9 },
+    { y: 106, amp: 11, len: 21, phase: 4.1, cap: 6, rock: 0x27354d, snow: 0x869dba },
   ],
+  shade: [[60, 210, 60, 14], [300, 260, 66, 16], [70, 400, 56, 18], [310, 450, 60, 16], [50, 620, 60, 20], [320, 660, 56, 18]] as readonly Blob[],
+  lit: [[96, 170, 46, 8], [276, 186, 52, 9], [44, 300, 40, 12], [322, 352, 42, 12], [52, 500, 44, 12], [316, 560, 40, 13], [66, 720, 50, 12], [300, 740, 52, 12]] as readonly Blob[],
+  tracks: [[166, 14, 0], [196, 18, 1.4], [140, 10, 3]] as readonly (readonly [number, number, number])[],
+  wires: [[8, 200, 760], [352, 200, 760]] as readonly (readonly [number, number, number])[],
+  props: [
+    ['pine', 34, 150, 1], ['pine', 66, 138, 0.8], ['pine', 326, 148, 1.05], ['pine', 292, 136, 0.75], ['pine', 14, 176, 1.1], ['pine', 350, 184, 1.1], ['pine', 104, 132, 0.6], ['pine', 252, 130, 0.6],
+    ['rock', 88, 176, 1], ['rock', 270, 188, 1.2], ['rock', 40, 238, 1.3], ['rock', 322, 270, 1.1], ['rock', 300, 232, 0.7], ['rock', 64, 262, 0.7],
+    ['bags', 18, 330, 5], ['bags', 288, 340, 5], ['rock', 44, 392, 1.2], ['pine', 338, 420, 1.15], ['rock', 312, 432, 0.8], ['pine', 26, 452, 1.05],
+    ['tent', 46, 566, 1], ['tent', 316, 574, 1], ['crate', 78, 584, 1], ['crate', 266, 592, 1], ['bags', 20, 610, 6], ['bags', 276, 618, 6],
+    ['pine', 24, 706, 1.2], ['pine', 338, 712, 1.2], ['rock', 76, 716, 1], ['rock', 290, 730, 1.1], ['crate', 44, 756, 1], ['crate', 306, 764, 1],
+  ] as readonly HillProp[],
 }

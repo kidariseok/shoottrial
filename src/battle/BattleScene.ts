@@ -1,14 +1,14 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { hudBottom, scoutStrip } from './scout'
-import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
+import { forecastStrip, type Forecast, guideBottom, hudBottom, scoutStrip } from './scout'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { awardMedals, frontOf, proveElite, recordHeld } from '../career'
-import { FRONTS } from '../data-career'
+import { CAREER, FRONTS } from '../data-career'
 import { medalsEarned } from '../medals'
 import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
-import { RUBBLE, WAVES } from '../stages'
+import { stageOf, type StageDef } from '../stages'
 import * as ui from '../ui/screens'
 import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
@@ -16,7 +16,8 @@ import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
-import { bossIntro, commandFx, finalBlow, howitzer, lob, scorch, streak } from './fx-v2'
+import { bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
+import { GROUNDS } from '../data-fx'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
@@ -131,6 +132,7 @@ export class BattleScene extends Scene {
   public reviveUsed = false
   public gaveUp = false // 포기로 끝났는가(03-05 기록이 쓴다)
   private scout: GameObjects.Container | null = null // 준비 단계의 정찰 보고
+  private forecast: GameObjects.Container | null = null // 눈보라 예보(준비)와 눈보라 표시(전투)
   private lineMarks: GameObjects.GameObject[][] = [] // 열마다 저지선 소진 표시(부활하면 되살린 열만 지운다)
   private shopKey = ''
   // 판 기록(GDD §11). Phaser Scene.events를 덮지 않도록 runEvents로 짓는다
@@ -155,7 +157,7 @@ export class BattleScene extends Scene {
     this.waveRewarded = false
     ui.chooseSpecialty(null)
     this.phase = 'prep'
-    this.wave = this.training ? 1 : Math.min(WAVES.length, Math.max(1, debug.wave ?? 1))
+    this.wave = this.training ? 1 : Math.min(CAREER.waves, Math.max(1, debug.wave ?? 1))
     this.supply = this.training ? TRAINING.supply : (debug.supply ?? ECONOMY.startSupply)
     this.step = 0
     this.bought = 0
@@ -221,6 +223,7 @@ export class BattleScene extends Scene {
     this.newUnlock = null
     this.lineMarks = []
     this.scout = null
+    this.forecast = null
     this.shopKey = ''
     this.runEvents = []
     this.wallSec = 0
@@ -231,6 +234,11 @@ export class BattleScene extends Scene {
     this.hudCalls = 0
     this.data.set('motionSerial', 0)
     this.tweens.resumeAll()
+  }
+
+  // 지금 전선의 판(웨이브 표·엄폐물·날씨)
+  get stage(): StageDef {
+    return stageOf(this.front)
   }
 
   private log(ev: LogEvent) {
@@ -336,6 +344,8 @@ export class BattleScene extends Scene {
 
     this.board = createBoard(this, {
       dy,
+      ground: this.stage.ground,
+      line: `${FRONTS[this.front]!.name} ${UI.text.line}`,
       keep: this.training,
       name: (card) => card === 'rifle' ? sv.name || ROOKIE.name : CHARACTERS[card].name,
       onSpecialty: (unit, done) => this.chooseSpecialty(unit, done),
@@ -353,7 +363,8 @@ export class BattleScene extends Scene {
         ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult, branchesOf(allies)) })
       },
     })
-    this.covers = createCovers(this, this.board) // 카드보다 먼저 만들어 모래주머니가 카드 뒤에 깔린다
+    weather(this, this.stage.weather)
+    this.covers = createCovers(this, this.board, GROUNDS[this.stage.ground].cover) // 카드보다 먼저 만들어 모래주머니가 카드 뒤에 깔린다
     for (const [col, row] of COVER.start) buildSandbag(this.covers, col, row, this.mods)
     // 신병을 먼저 놓아야 디버그 덱이 같은 칸을 차지하지 않는다
     this.board.place('deploy', deployIndex(ROOKIE.col, ROOKIE.row), { card: ROOKIE.card, rank: 1, name: sv.name || ROOKIE.name })
@@ -390,6 +401,7 @@ export class BattleScene extends Scene {
     })
     this.ready = true
     this.startPrep()
+    if (!this.training) frontIntro(this, FRONTS[this.front]!.name, FRONTS[this.front]!.order)
     if (this.training && TRAINING.steps[this.step]!.no > 4) this.startFight() // ?step=5 이상
     this.syncHud()
   }
@@ -501,15 +513,28 @@ export class BattleScene extends Scene {
       this.store.offers = [...TRAINING.offers]
       return this.syncShop()
     }
-    this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1) // 정찰 보고가 보여 준 그대로 나온다
+    this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1, this.stage.waves) // 정찰 보고가 보여 준 그대로 나온다
     this.scout?.destroy()
     this.scout = scoutStrip(this, this.plan)
-    if (this.wave === 1) ui.banner(UI.text.bannerIntro, 'info')
+    this.setForecast(blizzardSoon(this.stage, this.wave))
     this.pool = shopPool(this.squad, this.newUnlock)
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
     if (this.wave === UNLOCK.atWave) this.unlockNext() // 새 카드는 다음 준비 단계 풀부터
     this.syncShop()
     if (ORDER_WAVES.includes(this.wave)) this.offerOrders()
+  }
+
+  // 눈보라: 준비 단계의 예보와 전투 중 표시. 바람은 전투가 시작될 때 불고, 막아 내면 갠다
+  private setForecast(kind: Forecast | null) {
+    this.forecast?.destroy()
+    this.forecast = kind && forecastStrip(this, kind)
+    this.placeForecast()
+  }
+
+  private placeForecast() {
+    if (!this.forecast) return
+    const { gap, h } = SCOUT.strip
+    this.forecast.setY(this.phase === 'prep' ? Math.max(hudBottom(this) + gap + h, guideBottom(this)) + gap * 2 : hudBottom(this) + gap * 2)
   }
 
   private dealMines() {
@@ -757,6 +782,7 @@ export class BattleScene extends Scene {
     if (!next) return
     this.unlocked = CARD_KEYS.filter((k) => this.unlocked.includes(k) || k === next)
     this.sv.unlocked = this.unlocked
+    if (this.sv.squad && this.sv.squad.length < SQUAD.size) this.sv.squad = [...this.sv.squad, next] // 다음 판에 빠뜨리지 않게 빈자리에 넣는다
     void save(this.sv).catch(() => {})
     this.newUnlock = next
     this.log({ e: 'unlock', card: next, via: 'wave5' })
@@ -765,19 +791,25 @@ export class BattleScene extends Scene {
 
   startFight() {
     if (this.inputBlocked() || this.phase !== 'prep') return
-    playBgm(WAVES[this.wave - 1]?.boss ? BATTLE_AUDIO.bgm.boss : BATTLE_AUDIO.bgm[defconOf(this.wave)])
+    playBgm(this.stage.waves[this.wave - 1]?.boss ? BATTLE_AUDIO.bgm.boss : BATTLE_AUDIO.bgm[defconOf(this.wave)])
     this.syncSignalSupport()
     clearAlliedActions(this)
     this.phase = 'fight'
     this.scout?.destroy()
     this.scout = null
+    const storm = this.stage.blizzard.includes(this.wave)
+    this.setForecast(storm ? 'storm' : null)
+    if (storm) {
+      weather(this, 'blizzard')
+      playSfx(BATTLE_AUDIO.gust)
+    }
     this.board.setPhase('fight')
     this.board.setTokens(0, false) // 쓰지 않은 토큰은 사라지고 묻힌 지뢰는 남는다
     this.endAim()
-    layRubble(this.covers, RUBBLE)
+    layRubble(this.covers, this.stage.rubble)
     startWave(collectAllies(this.board), this.mods)
     this.killTimes = []
-    this.gasDrops = this.training ? [] : gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra)
+    this.gasDrops = this.training ? [] : gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra, this.stage.waves)
     armGas(this.gas, this.gasDrops)
     this.spawned = []
     this.clock = 0
@@ -786,12 +818,12 @@ export class BattleScene extends Scene {
     this.noticeAt = 0
     this.noticeText = ''
     this.bossDowns = 0
-    if (this.wave === BATTLE.defcon1From && !WAVES[this.wave - 1]?.flag) {
+    if (this.wave === BATTLE.defcon1From && !this.stage.waves[this.wave - 1]?.flag) {
       ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
       shake(this, 'heavy')
     } else {
       playSfx(BATTLE_AUDIO.waveStart)
-      if (WAVES[this.wave - 1]?.flag) ui.banner(this.wave === WAVES.length ? `${UI.text.bannerFinal} ${this.plan.filter((ev) => ev.type === 'boss').length}대` : UI.text.bannerFlag, 'flag')
+      if (this.stage.waves[this.wave - 1]?.flag) ui.banner(this.wave === this.stage.waves.length ? `${FRONTS[this.front]!.name} ${UI.text.bannerFinal} ${this.plan.filter((ev) => ev.type === 'boss').length}대` : UI.text.bannerFlag, 'flag')
     }
     this.syncShop()
   }
@@ -974,10 +1006,12 @@ export class BattleScene extends Scene {
     clearGas(this.gas)
     endWave(collectAllies(this.board))
     this.phase = 'settle'
+    this.setForecast(null)
+    weather(this, this.stage.weather) // 눈보라가 갠다
     this.board.setPhase('settle')
     this.settleLeft = BATTLE.settleSec
     // 이자는 정산 시점 보급 기준. 마지막 웨이브 승리는 이 함수를 거치지 않는다
-    this.supply += income({ supply: this.supply, flag: WAVES[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
+    this.supply += income({ supply: this.supply, flag: this.stage.waves[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
     const lost = this.runEvents.filter((ev) => ev.e === 'line_lost' && ev.wave === this.wave).length
     if (!this.training) ui.banner(waveReport({ wave: this.wave, kills: this.kills - this.killsBefore, lost, bosses: this.bossDowns, supply: this.supply - before }), 'info')
     this.syncShop()
@@ -1019,6 +1053,7 @@ export class BattleScene extends Scene {
     switch (this.phase) {
       case 'prep':
         this.scout?.setY(hudBottom(this) + SCOUT.strip.gap)
+        this.placeForecast()
         if (!this.training) this.prepLeft -= dt
         if (this.prepLeft <= 0) this.startFight()
         break
@@ -1054,7 +1089,8 @@ export class BattleScene extends Scene {
     // 2. 아군 수집(매 틱 새로)
     const allies = collectAllies(this.board)
     // 3. 적 행동, 방어선 도달 처리
-    const foes = { scene: this, board: this.board, enemies: this.enemies, allies: this.trainingId === 'line' ? [] : allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods }
+    const wind = windOf(this.stage, this.wave)
+    const foes = { scene: this, board: this.board, enemies: this.enemies, allies: this.trainingId === 'line' ? [] : allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods, wind }
     const branches = branchesOf(allies)
     this.covers.guard = branches.includes('engineers') ? BRANCH_FX.coverDamage : 1
     const reached = tickEnemies(foes, dt)
@@ -1065,7 +1101,7 @@ export class BattleScene extends Scene {
     for (const { col, line } of breachLines(this.lineUsed, through.map((e) => e.col))) this.sweepLine(col, line, through.find((e) => e.col === col)?.type)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
-    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
+    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand, wind }, dt)
     // 지뢰: 아군 사격 뒤, 정리 전(터진 지뢰의 사망도 같은 틱 정리가 센다)
     tickMines({ scene: this, board: this.board, enemies: this.enemies, clock: this.clock, wave: this.wave, mods: this.mods, log: (ev) => this.log(ev) })
     this.tickSupport(dt)
@@ -1110,7 +1146,7 @@ export class BattleScene extends Scene {
     // 5. 종료 판정
     if (baseFallen(this.lineUsed)) this.onBaseDown()
     else if (this.nextIdx >= this.plan.length && this.enemies.length === 0) {
-      if (this.wave === WAVES.length) {
+      if (this.wave === this.stage.waves.length) {
         this.clearWave()
         this.finish(true)
       } else this.startSettle()
@@ -1196,7 +1232,11 @@ export class BattleScene extends Scene {
     clearAlliedActions(this)
     this.cancelSelection()
     this.result = win ? 'win' : 'lose'
-    if (win) this.board.sky.set(WAVES.length + 1)
+    this.setForecast(null)
+    if (win) {
+      this.board.sky.set(this.stage.waves.length + 1)
+      weather(this, 'none') // 이긴 아침에는 갠다
+    }
     this.syncLock()
     this.flushVulnKills() // 지는 웨이브의 취약 처치도 남긴다(이긴 판은 clearWave가 이미 비웠다)
     this.endSupport()
@@ -1212,7 +1252,7 @@ export class BattleScene extends Scene {
     const fellBefore = loadRuns().some((r) => (r.front ?? 0) === front && r.result === 'lose')
     saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents, front })
     // 막아 낸 웨이브는 최고 웨이브·승리보다 먼저 적는다. 예전 저장은 그 둘에서 막아 낸 웨이브를 계산하므로, 뒤에 적으면 이번 판이 이미 한 것으로 보인다
-    const held = win ? WAVES.length : this.wave - 1
+    const held = win ? this.stage.waves.length : this.wave - 1
     const { save: next, gain } = recordHeld(this.sv, front, held)
     Object.assign(this.sv, next, afterRun(this.sv, this.wave))
     // 결과 창은 1.5초 뒤에 열린다. 그 사이 앱이 꺼져도 승리가 남도록 여기서 적는다
@@ -1260,7 +1300,7 @@ export class BattleScene extends Scene {
     if (this.phase === 'prep' && this.guideWave !== this.wave && !this.coaching) {
       this.guideWave = this.wave
       const forced = new URLSearchParams(location.search).get('guide') === '1' // ?guide=1: 이미 본 적도 다시 안내한다
-      const fresh = newEnemies(this.wave, forced ? [] : this.sv.seen)
+      const fresh = newEnemies(this.wave, forced ? [] : this.sv.seen, this.stage.waves)
       if (fresh.length === 0) return
       this.guideQueue = [...fresh]
       this.nextGuide()
@@ -1468,7 +1508,7 @@ export class BattleScene extends Scene {
     const deployed = this.board.deployed().map((d) => d.unit.card)
     const h: ui.Hud = {
       wave: this.wave,
-      waves: WAVES.length,
+      waves: this.stage.waves.length,
       defcon: defconOf(this.wave),
       supply: this.supply,
       lines: this.lineUsed.map((u) => !u),

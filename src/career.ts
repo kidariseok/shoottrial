@@ -1,6 +1,6 @@
 // 전역까지의 성장(docs/V2-DESIGN.md §6.9): 남은 날·계급·유공·훈장을 저장에서 계산한다. 화면·저장 없이 계산만 한다
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, LEVELS, MEDALS, type EliteId, type MedalId } from './data-career'
-import type { CardKey } from './data'
+import { LAYOUT, type CardKey } from './data'
 import type { Save } from './save'
 
 type Progress = Pick<Save, 'bestWave' | 'wins' | 'held'>
@@ -59,6 +59,8 @@ export const awardMedals = (s: Save, ids: readonly MedalId[]): Save => ({
 })
 export const hasMedal = (s: Pick<Save, 'medals'>, id: MedalId): boolean => s.medals?.[id] !== undefined
 
+// 정예를 증명하는 법을 말로 적는다
+export const proofText = (lines: number): string => (lines >= LAYOUT.cols ? '저지선을 하나도 잃지 않고' : `저지선 ${lines}개 이상 남기고`)
 // 증명해서 얻은 정예 병과. 정예가 생기기 전의 저장은 위병소에서 남긴 저지선으로 계산한다
 export const elitesOf = (s: Pick<Save, 'elites' | 'bestLines'>): EliteId[] =>
   ELITES.filter((e, i) => s.elites?.includes(e.id) ?? (i === 0 && (s.bestLines ?? 0) >= e.lines)).map((e) => e.id)

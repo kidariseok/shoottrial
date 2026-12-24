@@ -1,8 +1,8 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
-import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
+import { CARD_KEYS, CARDS, UNLOCK, type CardKey } from '../src/data'
 import { frontOpen, frontsDone, proveElite, recordHeld } from '../src/career'
-import { CAREER, CAREER_RANKS, ELITES, FRONTS } from '../src/data-career'
+import { CAREER, CAREER_RANKS, ELITES, FRONTS, FRONT_UNLOCKS } from '../src/data-career'
 import { betterText, clock, daySpan, lossText, momentsOf, nextGoal, notWonWith, goalLabel, placeOf, reachedOf, recordText, stillText, waveAdvice, worstWave } from '../src/goals'
 import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
@@ -102,8 +102,8 @@ describe('다음 목표', () => {
   const old: Save = { ...defaultSave(), unlocked: ALL, bestWave: 7, runs: 1, firstRun: false }
 
   it('갓 시작했거나 5웨이브에서 지면 다음 해금을 알려 준다', () => {
-    expect(nextGoal(defaultSave(), UNLOCK.base)).toEqual({ text: '5웨이브에 도달하면 기관총사수', unit: '해금한 병과', now: 3, of: 12 })
-    expect(nextGoal({ ...defaultSave(), bestWave: 5 }, [...UNLOCK.base, 'mg'])).toMatchObject({ text: '5웨이브에 도달하면 대전차병', now: 4 })
+    expect(nextGoal(defaultSave(), UNLOCK.base)).toEqual({ text: '5웨이브에 도달하면 박격포병', unit: '해금한 병과', now: 3, of: 12 })
+    expect(nextGoal({ ...defaultSave(), bestWave: 5 }, [...UNLOCK.base, 'mortar'])).toMatchObject({ text: '5웨이브에 도달하면 대전차병', now: 4 })
   })
 
   it('다 해금한 예전 저장은 완주가 목표다. 10웨이브에서 진 것은 막아 낸 것이 아니다', () => {
@@ -113,7 +113,7 @@ describe('다음 목표', () => {
 
   it('첫 승리 뒤에는 정예 증명, 그다음은 열린 다음 전선이거나 다른 편성이다', () => {
     const first = recordWin(old, ELITES[0].lines - 1, ['rifle', 'mg'])
-    expect(nextGoal(first, ALL, 0)).toEqual({ text: '저지선 3개 이상 남기고 이기면 특임대원', unit: '증명한 정예 병과', now: 0, of: ELITES.length })
+    expect(nextGoal(first, ALL, 0)).toEqual({ text: '저지선을 하나도 잃지 않고 이기면 특임대원', unit: '증명한 정예 병과', now: 0, of: ELITES.length })
     const clean = recordWin(first, 5, ['rifle', 'cook'])
     const next = nextGoal(clean, ALL, 0)
     expect(next).toEqual(frontOpen(clean, 1)
@@ -125,8 +125,8 @@ describe('다음 목표', () => {
 
   it('다른 전선에서는 그 전선의 해금과 진행을 본다', () => {
     const s: Save = { ...old, held: [10, 3, 0, 0, 0], elites: [], wins: 1 }
-    expect(nextGoal(s, [...UNLOCK.base, 'mg', 'antitank', 'cook'], 1).text).toBe('5웨이브에 도달하면 공병')
-    expect(nextGoal(s, [...UNLOCK.base, 'mg', 'antitank', 'cook'], 0).text).toContain('특임대원') // 위병소에서 열 것은 다 열었다
+    expect(nextGoal(s, [...UNLOCK.base, ...FRONT_UNLOCKS[0]!], 1).text).toBe(`5웨이브에 도달하면 ${CARDS[FRONT_UNLOCKS[1]![0]!].name}`)
+    expect(nextGoal(s, [...UNLOCK.base, ...FRONT_UNLOCKS[0]!], 0).text).toContain('특임대원') // 위병소에서 열 것은 다 열었다
     expect(nextGoal(s, ALL, 1)).toMatchObject({ text: '눈마루 고지에서 10웨이브 막아 내기', now: 3 })
   })
 

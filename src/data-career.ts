@@ -14,7 +14,7 @@ export const CAREER = {
 // 순서가 곧 진격로다. 모두 가상 지명이다. ready: 전투가 만들어진 전선(없으면 지도에만 보인다)
 export const FRONTS = [
   { id: 'gate', name: '위병소', order: '위병소를 사수하라', about: '밤을 틈타 넘어온 적을 부대 정문에서 막는다.', ready: true },
-  { id: 'hill', name: '눈마루 고지', order: '고지를 지켜라', about: '눈 덮인 능선. 시야가 짧고 바람이 세다.', ready: false },
+  { id: 'hill', name: '눈마루 고지', order: '고지를 지켜라', about: '눈 덮인 능선. 눈보라가 불면 모두 느려진다.', ready: true },
   { id: 'bridge', name: '안개천 교량', order: '다리를 넘겨주지 마라', about: '비 내리는 강가. 하나뿐인 다리를 지킨다.', ready: false },
   { id: 'fence', name: '철책 돌파', order: '이제 우리가 나아간다', about: '빼앗긴 초소를 하나씩 되찾으며 북으로 나아간다.', ready: false },
   { id: 'buffer', name: '완충지대', order: '전쟁을 끝내라', about: '마지막 총공세. 여기서 이기면 전쟁이 끝난다.', ready: false },
@@ -53,9 +53,10 @@ export const MEDAL_KEYS = Object.keys(MEDALS) as MedalId[]
 export const MEDAL_RULE = { firstWave: 5, counters: 20, veterans: 3, armor: 3, gunnerKills: 5, stories: 20 }
 
 // 정예 병과: 전선마다 하나. 그 전선을 저지선 lines개 이상 남기고 이겨야만 얻는다(광고·유공으로는 못 얻는다). 실력의 상징이다
+// lines는 숙련 봇도 네 판에 한 판쯤만 해내는 값이다(T-141 측정: 위병소 6종 5개 25%, 눈마루 6종 3개 22%)
 // ready: 싸울 수 있는 병과로 만들어졌다. 아니면 증명만 적어 두고, 만들어지는 대로 쓸 수 있다
 export const ELITES = [
-  { id: 'commando', name: '특임대원', lines: 3, lure: '섬광탄으로 적의 조준을 한꺼번에 끊는다', ready: false },
+  { id: 'commando', name: '특임대원', lines: 5, lure: '섬광탄으로 적의 조준을 한꺼번에 끊는다', ready: false },
   { id: 'shingung', name: '신궁 사수', lines: 3, lure: '날아오는 것은 무엇이든 쏘아 떨어뜨린다', ready: false },
   { id: 'k9', name: 'K9 자주포반', lines: 3, lure: '한 줄을 통째로 뒤흔드는 포격을 스스로 쏜다', ready: false },
   { id: 'ugv', name: '무인전투차', lines: 3, lure: '맨 앞에서 버티며 쉬지 않고 쏜다', ready: false },
@@ -68,9 +69,9 @@ export const LEVELS = { max: 5, perLevel: 0.05, cost: [20, 40, 70, 110] as reado
 
 // 병과가 열리는 전선. 그 전선의 5웨이브에 닿을 때마다 순서대로 하나씩 열린다. 앞 전선의 것이 모두 열려야 다음으로 간다
 export const FRONT_UNLOCKS: readonly (readonly CardKey[])[] = [
-  ['mg', 'antitank', 'cook'],
-  ['engineer', 'chem', 'medic'],
-  ['signal', 'miner', 'mortar'],
+  ['mortar', 'antitank', 'engineer'],
+  ['chem', 'signal', 'mg'],
+  ['miner', 'medic', 'cook'],
   [],
   [],
 ]

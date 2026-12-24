@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CARD_KEYS, SQUAD, type CardKey } from '../src/data'
+import { CARD_KEYS, SQUAD, UNLOCK, type CardKey } from '../src/data'
+import { FRONT_UNLOCKS } from '../src/data-career'
 import { RECOMMENDED, shopPool, squadBranches, squadGap, squadPool, isRecommended } from '../src/squad'
 
 const ALL = [...CARD_KEYS]
@@ -65,18 +66,25 @@ describe('shopPool', () => {
 })
 
 describe('편성 도움 (T-140)', () => {
-  it('추천 편성은 8종이고, 해금하지 않은 자리는 지금 규칙대로 채운다', () => {
+  it('추천 편성은 해금한 것만 담고 모자라도 채우지 않는다(적게 데려가면 상점이 짙어진다)', () => {
     expect(squadPool(ALL, RECOMMENDED)).toEqual(ALL.filter((k) => RECOMMENDED.includes(k)))
-    const got = squadPool(ALL.filter((k) => k !== 'antitank'), RECOMMENDED)
-    expect(got).toHaveLength(SQUAD.size)
-    expect(got).toContain('miner')
-    expect(got).not.toContain('antitank')
+    expect(squadPool(ALL.filter((k) => k !== 'antitank'), RECOMMENDED)).toEqual(ALL.filter((k) => k !== 'antitank' && RECOMMENDED.includes(k)))
+    const gate: CardKey[] = [...UNLOCK.base, ...FRONT_UNLOCKS[0]!]
+    expect(squadPool([...gate, 'chem', 'signal'], RECOMMENDED)).toEqual(ALL.filter((k) => gate.includes(k)))
+  })
+
+  it('SQUAD.min종 이상 골랐으면 고른 그대로, 모자라면 해금한 카드로 채운다', () => {
+    const five: CardKey[] = ['rifle', 'sniper', 'blower', 'mortar', 'antitank']
+    expect(five).toHaveLength(SQUAD.min)
+    expect(squadPool(ALL, five)).toEqual(ALL.filter((k) => five.includes(k)))
+    expect(squadPool(ALL, five.slice(0, 4))).toHaveLength(SQUAD.size)
   })
 
   it('모자란 역할은 급한 것 하나만 말하고, 추천 편성에는 할 말이 없다', () => {
     expect(squadGap(RECOMMENDED)).toBeNull()
     expect(squadGap(['rifle'])).toContain('장갑차')
     expect(squadGap(RECOMMENDED.filter((k) => k !== 'cook'))).toContain('치료')
+    expect(squadGap(['rifle'], [...UNLOCK.base])).toContain('밀어낼') // 아직 열지 못한 병과를 데려가라고 하지 않는다
     expect(squadGap(RECOMMENDED.filter((k) => k !== 'blower'))).toContain('밀어낼')
   })
 

@@ -70,9 +70,9 @@ describe('GDD 수치 고정 (4단계)', () => {
 
 describe('nextUnlock (화학병)', () => {
   it('독가스를 처음 만나는 전선 다음에 열리고, 전체 해금이면 null', () => {
-    const gate = ['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook'] as const
-    expect(nextUnlock([...gate, 'engineer'])).toBeNull()
-    expect(nextUnlock([...gate, 'engineer'], 1)).toBe('chem')
+    const gate = ['rifle', 'sniper', 'blower', 'mortar', 'antitank', 'engineer'] as const
+    expect(nextUnlock([...gate])).toBeNull()
+    expect(nextUnlock([...gate], 1)).toBe('chem')
     expect(nextUnlock([...CARD_KEYS], 4)).toBeNull()
   })
 })
