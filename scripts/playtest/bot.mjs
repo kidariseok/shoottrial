@@ -51,7 +51,8 @@ async function run(o) {
     const before = s.supply; s.buy(best); pick(); if (s.supply === before) return any; any = true; merges(); place() } return any }
   const smart = o.mode === 'smart'
   const RANK = ['promote', 'kit', 'plates', 'doctrine', 'rapid', 'fortify', 'ap', 'trench', 'he', 'crit', 'liaison', 'hq', 'convoy', 'tower', 'grenades', 'wire', 'minefield']
-  const orders = () => { // 선택창이 떠 있으면 고른다. 임시 구현이 첫 장을 바로 골랐으면 마지막 것을 바꿔 끼운다
+  s.showOrders = () => {} // 선택창을 띄우지 않는다. 화면 구현이 먼저 골라 버리면 봇의 선택이 무시된다
+  const orders = () => {
     const offers = s.orderOffers ?? []; if (!offers.length || offers.done) return
     const want = smart && !o.randomOrders ? [...offers].sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b))[0] : offers[Math.floor(rnd() * offers.length)]
     if (s.ordering) s.pickOrder(want)
@@ -71,7 +72,7 @@ async function run(o) {
       return }
     const live = s.enemies.filter((e) => e.hp > 0 && !e.gone)
     const aims = live.filter((e) => e.aim)
-    const threat = aims.find((e) => e.type === 'rpg') ?? live.find((e) => e.type === 'rpg' && e.y > 0.5) ?? aims[0]
+    const threat = aims.find((e) => e.type === 'rpg') ?? aims[0] // 예고가 뜬 적을 찍어 끊는다
     if (threat && s.focusCd <= 0) s.focusEnemy(threat)
     let best = null, n = 0
     for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
@@ -85,6 +86,7 @@ async function run(o) {
     covers()
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
     s.go() }
+  const seen = { supp: 0, aim: 0, ally: 0, cov: 0 } // 제압 횟수, 예고 시작, 아군이 엄폐 뒤에 있던 비율
   const waves = []; let cur = null, steps = 0, revived = 0
   while (!s.result && steps < 30000) {
     if (s.selecting) { pick(); continue }
@@ -99,13 +101,15 @@ async function run(o) {
       const c = by.indexOf(Math.max(...by)); if (by[c] >= 5 && s.wave >= 5) { s.fireSupport(); s.pickColumn(c) } }
     const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1 }
     if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.hp1 = Math.max(0, s.baseHp); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
+    if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) seen.supp++; e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) seen.aim++; e.__aim = !!e.aim }
+      if (steps % 10 === 0) for (const a of collectAllies(s.board)) if (a.combat.alive) { seen.ally++; if (s.covers.list.some((c) => c.kind === 'sandbag' && c.hp > 0 && c.col === a.col && a.y > c.y && a.y - c.y <= 1.51)) seen.cov++ } }
     if (steps % 200 === 0) for (const ch of [...s.children.list]) if (ch.type === 'Container' && !ch.getData('slot') && !s.enemies.some((e) => e.view === ch) && ch.getData('base')) ch.destroy()
     if (s.phase === 'fight' && s.clock > 240) return { result: 'stall', wave: s.wave, sec: s.wallSec, waves, seed: o.seed }
   }
   if (cur) waves.push(cur)
   const buys = {}, cmds = {}; for (const e of s.runEvents) { if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1; if (e.e === 'command') cmds[e.kind] = (cmds[e.kind] ?? 0) + 1 }
   const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
-  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, seen, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
 }
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
@@ -119,8 +123,8 @@ const reset = async (o) => { const D = await import('/src/data.ts'); const dbg =
   back(D, JSON.parse(window.__O))
   dbg.orders = o.orders
   if (o.patch) new Function('D', o.patch)(D)
-  localStorage.clear(); const s = window.__S; dbg.seed = o.seed * 100003; s.ready = false; s.scene.resume(); s.scene.restart()
-  for (let k = 0; k < 1200; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }
+  localStorage.clear(); const s = window.__S; window.__N = (window.__N ?? 0) + 1; dbg.seed = o.seed * 100003 - window.__N * D.RUN.reseedStep; /* 씬이 재시작 횟수만큼 시드를 옮기므로 되돌린다: 같은 시드면 어느 페이지에서든 같은 판이다 */ s.ready = false; s.scene.resume(); s.scene.restart()
+  for (let k = 0; k < 4000; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }
   if (!s.ready) throw new Error('재시작 실패 ' + JSON.stringify({ status: s.scene.settings.status, paused: s.paused, result: s.result, hidden: document.hidden, frame: s.game.loop.frame })); s.game.scene.pause('battle') }
 await Promise.all(Array.from({ length: +workers }, async () => { let p
   while (jobs.length) { const j = jobs.shift(); const o = { ...CASES[j.ci], seed: j.seed }
@@ -129,6 +133,6 @@ await Promise.all(Array.from({ length: +workers }, async () => { let p
     catch (e) { res[j.ci].push({ result: 'error', wave: 0, seed: j.seed, err: [String(e).slice(0, 300), ...(p?.errors ?? []).slice(0, 2)].join(' | ') }); await p?.close(); p = undefined } }
   await p?.close() }))
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
-CASES.forEach((c, i) => { const rs = res[i]; { const L = rs.filter((r) => r.waves?.length && r.result !== 'win').map((r) => r.waves[r.waves.length - 1]); const q = (k) => med(L.map((l) => l[k]).filter((v) => v !== undefined)); if (L.length) console.log(`   패배 웨이브: 아군 ${q('n')}명 중 끝에 ${q('alive')}명 생존, 절반 쓰러진 시각 ${q('half')}초(${L.filter((l) => l.half !== undefined).length}/${L.length}판), 전멸 ${q('wipe')}초(${L.filter((l) => l.wipe !== undefined).length}/${L.length}판), 끝 ${q('sec')}초, 남은 적 ${q('foes')}, 돌파 ${JSON.stringify(L.reduce((m, l) => { for (const k in l.leak ?? {}) m[k] = (m[k] ?? 0) + l.leak[k]; return m }, {}))}`) } const d = {}; for (const r of rs) d[r.wave] = (d[r.wave] ?? 0) + 1; const er = rs.find((r) => r.err || r.errors)
-  console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}, 명령/판 ${JSON.stringify(Object.fromEntries(['focus', 'cover', 'grenade', 'build'].map((k) => [k, +(rs.reduce((m, r) => m + (r.cmds?.[k] ?? 0), 0) / rs.length).toFixed(1)])))}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
+CASES.forEach((c, i) => { const bad = res[i].filter((r) => r.result === 'error'), rs = res[i].filter((r) => r.result !== 'error'); { const L = rs.filter((r) => r.waves?.length && r.result !== 'win').map((r) => r.waves[r.waves.length - 1]); const q = (k) => med(L.map((l) => l[k]).filter((v) => v !== undefined)); if (L.length) console.log(`   패배 웨이브: 아군 ${q('n')}명 중 끝에 ${q('alive')}명 생존, 절반 쓰러진 시각 ${q('half')}초(${L.filter((l) => l.half !== undefined).length}/${L.length}판), 전멸 ${q('wipe')}초(${L.filter((l) => l.wipe !== undefined).length}/${L.length}판), 끝 ${q('sec')}초, 남은 적 ${q('foes')}, 돌파 ${JSON.stringify(L.reduce((m, l) => { for (const k in l.leak ?? {}) m[k] = (m[k] ?? 0) + l.leak[k]; return m }, {}))}`) } const d = {}; for (const r of rs) d[r.wave] = (d[r.wave] ?? 0) + 1; const er = bad[0] ?? rs.find((r) => r.errors)
+  console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}, 명령/판 ${JSON.stringify(Object.fromEntries(['focus', 'cover', 'grenade', 'build'].map((k) => [k, +(rs.reduce((m, r) => m + (r.cmds?.[k] ?? 0), 0) / rs.length).toFixed(1)])))}${bad.length ? `, 무효 ${bad.length}판` : ''}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
 writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)

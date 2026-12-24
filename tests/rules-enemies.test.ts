@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { ENEMIES, ENEMY_KEYS } from '../src/data'
+import { ROCKET, ENEMIES, ENEMY_KEYS } from '../src/data'
 import { WAVES } from '../src/stages'
-import { antitankDamage, enemyAttackDamage, enemyAttackStep, enemyAttackTargets, enemyDirectDamage, engageTarget, mineDamage, spawnPlan } from '../src/rules'
+import { antitankDamage, enemyAttackDamage, enemyAttackStep, enemyDirectDamage, engageTarget, mineDamage, rocketShare, spawnPlan } from '../src/rules'
 import { createRng } from '../src/debug'
 
 const ally = (col: number, y: number, alive = true) => ({ col, y, alive, taunt: false })
@@ -35,19 +35,18 @@ describe('T-121 원거리 교전', () => {
   })
   it('후반 피해가 증가하되 초반 기본 피해는 유지한다', () => {
     expect(enemyAttackDamage('infantry', 1)).toBe(10)
-    expect(enemyAttackDamage('infantry', 10)).toBeCloseTo(17.2) // v2: 웨이브당 8%
-    expect(enemyAttackDamage('marksman', 7)).toBeCloseTo(41.44)
+    expect(enemyAttackDamage('infantry', 10)).toBe(19)
+    expect(enemyAttackDamage('marksman', 7)).toBeCloseTo(44.8)
   })
 })
 
 describe('T-121 적 역할과 대응', () => {
-  it('RPG는 맞은 칸과 인접 아군을 타격하고 대각/먼 아군·쓰러진 아군을 제외한다', () => {
-    const center = ally(2, 5.5), side = ally(3, 5.5), back = ally(2, 6.5)
-    const diagonal = ally(3, 6.5), fallen = ally(1, 5.5, false), far = ally(0, 5.5)
-    const team = [center, side, back, diagonal, fallen, far]
-    expect(enemyAttackTargets('rpg', center, team)).toEqual([center, side, back])
-    expect(enemyAttackTargets('marksman', center, team)).toEqual([center])
-    expect(enemyAttackTargets('rpg', fallen, team)).toEqual([])
+  it('로켓은 폭심을 전부, 인접 칸을 일부 타격하고 대각·먼 아군은 빗나간다', () => {
+    const { splash } = ENEMIES.rpg
+    expect(rocketShare(0, splash)).toBe(1)
+    expect(rocketShare(1, splash)).toBe(ROCKET.edgeMult)
+    expect(rocketShare(Math.SQRT2, splash)).toBe(0)
+    expect(rocketShare(2, splash)).toBe(0)
   })
   it('방패는 일반 직접 피해를 줄이고 대전차/대전차지뢰는 장갑 배율을 받는다', () => {
     expect(enemyDirectDamage('shield', 100, 0)).toBeCloseTo(55)

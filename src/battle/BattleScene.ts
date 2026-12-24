@@ -10,8 +10,8 @@ import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMot
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
-import { dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
-import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, settleCovers, type Covers } from './cover'
+import { counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
+import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
@@ -449,6 +449,7 @@ export class BattleScene extends Scene {
     this.log({ e: 'order', wave: this.wave, id })
     const got = ORDERS[id]!.mods
     this.support += got.support ?? 0
+    if (got.coverHp) reinforce(this.covers, this.mods)
     if (got.mines) this.dealMines() // 고르는 시점은 준비 단계 첫 순간이라 아직 묻은 토큰이 없다
     this.syncLock()
     this.syncShop()
@@ -481,6 +482,7 @@ export class BattleScene extends Scene {
     const { r, lineW, color } = V2_FX.focus
     this.focusMark = this.add.ellipse(e.view.x, e.view.y, r * 2, r * 2).setStrokeStyle(lineW, color).setDepth(UI.fx.fxDepth)
     commandFx(this, 'focus', e.view.x, e.view.y)
+    if (counter(this, e)) this.command = Math.min(COMMAND.max, this.command + COMMAND.counterGain)
     this.log({ e: 'command', wave: this.wave, kind: 'focus' })
   }
 
@@ -834,7 +836,7 @@ export class BattleScene extends Scene {
         this.kills += 1
         this.command = gainCommand(this.command, 0, 1, this.mods)
         this.killTimes = [...this.killTimes.filter((s) => this.clock - s <= FX.streakSec), this.clock]
-        if (this.killTimes.length >= 3) streak(this, this.killTimes.length)
+        if (this.killTimes.length >= FX.streakMin) streak(this, this.killTimes.length)
         dropAim(e)
         if (this.nextIdx >= this.plan.length && this.enemies.every((o) => o === e || o.gone || o.hp <= 0)) finalBlow(this, e.view.x, e.view.y)
         if (e.vuln > 0) this.vulnKills += 1

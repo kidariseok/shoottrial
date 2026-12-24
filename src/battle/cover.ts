@@ -42,7 +42,7 @@ function add(cs: Covers, kind: Cover['kind'], col: number, row: number, y: numbe
   const view = cs.scene.add.container(p.x, p.y + V2_FX[kind].dy)
   const key = `cover_${kind}`
   if (hasArt(key)) {
-    const s = cs.scene.add.sprite(0, 0, key, 0)
+    const s = cs.scene.add.sprite(0, V2_FX[kind].h / 2, key, 0).setOrigin(0.5, 1) // 그림은 바닥 중앙이 기준이다
     view.add(s)
     view.setData('sprite', s)
   } else {
@@ -79,6 +79,16 @@ export function buildSandbag(cs: Covers, col: number, row: number, mods: Mods): 
   remove(cs, (c) => c.kind === 'sandbag' && c.col === col && c.row === row)
   add(cs, 'sandbag', col, row, GRID.deployTop + row, COVER.allyHp * (1 + mods.coverHp))
   return true
+}
+
+// 요새화를 고르면 이미 세운 것도 늘어난 만큼 튼튼해진다
+export function reinforce(cs: Covers, mods: Mods): void {
+  const max = COVER.allyHp * (1 + mods.coverHp)
+  for (const c of sandbags(cs)) {
+    c.hp += max - c.maxHp
+    c.maxHp = max
+    draw(c)
+  }
 }
 
 export function layRubble(cs: Covers, spots: readonly (readonly [number, number])[]): void {

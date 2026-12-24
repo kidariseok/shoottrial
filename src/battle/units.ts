@@ -1,7 +1,7 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, DOWN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
 import { playSfx } from '../audio'
-import { coverFor, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
@@ -123,7 +123,7 @@ function stand(scene: Scene, ally: Ally, hp: number): void {
 export function hunker(allies: Ally[]): void {
   for (const a of allies) {
     if (!a.combat.alive) continue
-    a.combat.hold = COMMAND.coverSec
+    a.combat.hold = COMMAND.coverHold
     a.combat.protection = Math.max(a.combat.protection, COMMAND.coverSec)
     a.combat.protectionMult = COMMAND.coverMult
   }
@@ -254,18 +254,18 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     else drawDown(a)
   }
   // 집중 사격 표적이 사거리 안이면 먼저 고른다
-  const seek = (a: Ally, range: number): Enemy | null => (focus && focus.hp > 0 && !focus.gone && dist(a, focus) <= range ? focus : pickTarget(a, enemies, range))
+  const seek = (a: Ally, range: number): Enemy | null => focusTarget(a, enemies, range, focus)
   // 직사 한 발: 작전 카드·집중 사격·치명타를 곱하고, 잔해에 막히고, 제압을 쌓는다
   const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => {
     let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0))
     if (e === focus) dmg *= COMMAND.focusMult
     if (e.supp.left > 0) dmg *= 1 + mods.suppressedDmg
     const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit
-    if (crit) dmg *= 2
+    if (crit) dmg *= CRIT_MULT
     if (o.block) dmg = absorb(covers, coverFor(rubble(covers), a, e, COVER.rubbleReach), dmg)
     hurtEnemy(scene, e, dmg)
     if (crit) critText(scene, e.view.x, e.view.y, dmg)
-    suppress(scene, e, (SUPPRESS.perHit[a.unit.card] ?? 0) * (1 + mods.suppress))
+    suppress(scene, e, (SUPPRESS.perHit[a.unit.card] ?? 0) * (1 + mods.suppress) * (e === focus ? COMMAND.focusSuppress : 1))
   }
   // 처치 예약은 대상 하나당 하나. 재배치·합성으로 참조가 사라지거나 거리가 벌어져도 취소한다.
   pending.channels = pending.channels.filter((channel) => {

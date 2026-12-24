@@ -128,7 +128,7 @@ export const ECONOMY = {
   earlyBonus: 1,
   rerollCost: 1,
   shopSize: 5,
-  waveHpGrowth: 0.45,
+  waveHpGrowth: 0.5,
 } as const
 
 // 매 판 시작 신병: 배치 구역 가운데 열 맨 아래 칸
@@ -285,6 +285,7 @@ export const UI = {
 // cfg는 Phaser 파티클 설정 그대로(속도·각도(도)·수명(ms)·크기·알파·색·중력). n은 한 번에 내는 개수
 export const FX = {
   streakSec: 1.2, // 이 시간 안의 처치를 연속 처치로 센다
+  streakMin: 3,
   maxParticles: 400, // 동시 파티클 상한. 넘으면 새 연출은 남은 자리만큼만 낸다
   // 렉 방지 예산(2026-10-30 측정: 한 화면에 객체 약 380, 글자 40+, 텍스처 종류 70+, 가산 혼합 19). 숫자 글자는 하나하나가 캔버스 텍스처라 상한을 둔다
   maxTexts: 24, // 동시에 떠 있는 숫자·글자 상한(넘으면 새 숫자는 건너뛴다)
@@ -379,7 +380,7 @@ export const FX = {
 // color는 아트 전 임시색(ART §2: 적은 회갈색 계열, 붉은색·주황은 적의 공격·경보에만), size는 칸 대비 비율
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
-export const ENEMY_COMBAT = { damageGrowth: 0.08, pressAfter: 9, pressRate: 0.25 }
+export const ENEMY_COMBAT = { damageGrowth: 0.1, pressAfter: 9, pressRate: 0.25 }
 export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
@@ -616,13 +617,13 @@ export const COVER = {
 
 // §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
 export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2 }
-export const ROCKET = { flight: 0.35, edgeMult: 0.5 } // edgeMult: 폭심이 아닌 아군이 받는 비율
+export const ROCKET = { flight: 0.35, coreRadius: 0.5, edgeMult: 0.5 } // coreRadius(칸) 안은 전부, 그 밖은 edgeMult만큼 받는다
 export const SUPPRESS = {
   max: 100,
-  decay: 12, // 초당 감소
+  decay: 8, // 초당 감소
   sec: 1.6,
   immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
-  perHit: { rifle: 14, miner: 8, chem: 8 } as Partial<Record<CardKey, number>>,
+  perHit: { rifle: 26, miner: 14, chem: 14, sniper: 50 } as Partial<Record<CardKey, number>>,
   immune: ['boss', 'shield'] as readonly EnemyType[],
 }
 // 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다
@@ -632,17 +633,21 @@ export const DOWN = { baseSec: 8, stepSec: 5, hpRatio: 0.4, medicMult: 0.6 }
 export const COMMAND = {
   max: 100,
   start: 40,
-  regen: 3, // 초당
+  regen: 2.5, // 초당
   perKill: 2,
   focusSec: 5,
-  focusCooldown: 6,
-  focusMult: 1.25,
+  focusCooldown: 5,
+  focusMult: 1.35,
+  focusYield: 2, // 이 거리(칸) 안에 다른 적이 있는 아군은 눈앞의 적부터 쏜다
+  focusSuppress: 2.5, // 집중 사격 표적에 제압이 쌓이는 배율: 조준 예고를 끊는 도구다
+  counterGain: 10, // 저지: 조준 예고 중인 적을 집중 사격으로 찍으면 바로 끊기고 돌려받는 지휘력
   focusPick: 0.8, // 누른 점에서 이 거리(칸) 안의 적을 고른다
-  coverCost: 35,
-  coverSec: 2.5,
-  coverMult: 0.3,
-  coverRepair: 0.25, // 전원 엄폐가 서 있는 모래주머니를 보수하는 최대 HP 비율
-  grenadeCost: 50,
+  coverCost: 25,
+  coverSec: 2.5, // 피해가 줄어드는 시간
+  coverHold: 1.5, // 그중 사격을 멈추는 시간
+  coverMult: 0.15,
+  coverRepair: 0.35, // 전원 엄폐가 서 있는 모래주머니를 보수하는 최대 HP 비율
+  grenadeCost: 60,
   grenadeRadius: 1.3,
   grenadeDamage: 120,
   grenadeGrowth: 0.3, // 웨이브마다 더해지는 피해 비율
@@ -653,6 +658,7 @@ export const COMMAND = {
 // §5 작전 카드. 효과는 전부 더하는 값이고 0이 기본이다(rules.orderMods가 합친다)
 export const MOD_KEYS = ['smallArms', 'suppress', 'suppressedDmg', 'haste', 'crit', 'backRow', 'coverHp', 'coverRepair', 'coverHaste', 'wire', 'support', 'blast', 'grenadeCost', 'mines', 'maxHp', 'downSpeed', 'downHp', 'income', 'command', 'promote'] as const
 export type Mods = Record<(typeof MOD_KEYS)[number], number>
+export const CRIT_MULT = 2 // 급소 사격
 export const ORDER_WAVES: readonly number[] = [2, 4, 6, 8]
 export const ORDERS: Record<string, { name: string; desc: string; style: string; tier: 1 | 2 | 3; mods: Partial<Mods> }> = {
   ap: { name: '철갑탄 지급', desc: '소총수·지뢰설치병·화학병 피해 +30%', style: '화력전', tier: 1, mods: { smallArms: 0.3 } },
@@ -676,7 +682,7 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
 
 // 전투 코드가 그리는 v2 표식(연출 수치는 src/data-fx.ts)
 export const V2_FX = {
-  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2 },
+  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1 },
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },

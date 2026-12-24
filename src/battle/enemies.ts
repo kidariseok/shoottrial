@@ -1,7 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, COVER, ROCKET, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
+import { ABILITY, AIM, COVER, ROCKET, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { blastThrough, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { blastThrough, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
@@ -134,6 +134,16 @@ export function suppress(scene: Scene, e: Enemy, amount: number): void {
   }
 }
 
+// 저지: 조준 예고 중인 적의 사격을 그 자리에서 끊고 멈춰 세운다. 제압 면역 시간이어도 통한다
+export function counter(scene: Scene, e: Enemy): boolean {
+  if (!e.aim || e.hp <= 0 || e.gone) return false
+  dropAim(e)
+  e.ready = 0
+  e.supp = { gauge: 0, left: SUPPRESS.sec, immune: 0 }
+  suppressMark(scene, e.view.x, e.view.y)
+  return true
+}
+
 // 예고 표시: RPG는 떨어질 자리의 원, 지정사수는 조준선
 function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
   const { aim } = V2_FX
@@ -156,8 +166,8 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     shake(ctx.scene, 'light')
     playSfx(BATTLE_AUDIO.explosion)
     for (const a of ctx.allies) {
-      const d = dist(r, a)
-      if (a.combat.alive && d <= r.radius) damageAlly(ctx.scene, a, r.dmg * (d < 0.5 ? 1 : ROCKET.edgeMult) * blastThrough(sandbags(ctx.covers), a))
+      const share = rocketShare(dist(r, a), r.radius)
+      if (a.combat.alive && share > 0) damageAlly(ctx.scene, a, r.dmg * share * blastThrough(sandbags(ctx.covers), a))
     }
     blastCovers(ctx.covers, r, r.radius, r.dmg)
     return false
@@ -237,7 +247,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
       if (!attack.fire && !e.aim && aimStarts(e.type, e.ready)) startAim(ctx, e, foe)
-      if (e.aim) e.aim.mark.setAlpha(0.55 + 0.45 * (1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))) // 쏠 때가 가까울수록 진해진다
+      if (e.aim) e.aim.mark.setAlpha(V2_FX.aim.alphaFrom + (V2_FX.aim.alphaTo - V2_FX.aim.alphaFrom) * (1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))) // 쏠 때가 가까울수록 진해진다
       if (attack.fire) {
         const sound = BATTLE_AUDIO.enemy[e.type]
         if (sound) playSfx(sound)

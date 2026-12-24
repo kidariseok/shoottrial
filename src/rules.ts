@@ -32,6 +32,7 @@ import {
   DOWN,
   MOD_KEYS,
   ORDERS,
+  ROCKET,
   SUPPRESS,
   type Mods,
 } from './data'
@@ -262,10 +263,9 @@ export function enemyDirectDamage(type: EnemyType, base: number, vuln: number): 
   return damageTaken(base, vuln) * ENEMIES[type].armor
 }
 
-export function enemyAttackTargets<T extends Friend>(type: EnemyType, target: T, allies: T[]): T[] {
-  if (!target.alive) return []
-  const radius = ENEMIES[type].splash
-  return radius > 0 ? allies.filter((a) => a.alive && dist(target, a) <= radius + COMBAT.tieEps) : [target]
+// 로켓이 떨어진 곳에서 d칸 떨어진 아군이 받는 비율
+export function rocketShare(d: number, radius: number): number {
+  return d > radius + COMBAT.tieEps ? 0 : d < ROCKET.coreRadius ? 1 : ROCKET.edgeMult
 }
 
 // GDD §5.2. 제설병 부채꼴: 자기 열과 양옆 열, 앞쪽(y가 작은) range칸 안의 산 적 전부
@@ -848,6 +848,13 @@ export function orderMods(ids: readonly string[]): Mods {
 export function rollOrders(owned: readonly string[], rand: () => number, n = 3): string[] {
   const pool = Object.keys(ORDERS).filter((id) => !owned.includes(id))
   return Array.from({ length: Math.min(n, pool.length) }, () => pool.splice(Math.floor(rand() * pool.length), 1)[0] as string)
+}
+
+// 집중 사격 표적이 있을 때 고를 적: 표적이 사거리 안이면 표적, 단 코앞에 다른 적이 있으면 그 적이 먼저다
+export function focusTarget<T extends Foe>(ally: Pos, enemies: T[], range: number, focus: T | null): T | null {
+  const near = pickTarget(ally, enemies, range)
+  if (!focus || focus.hp <= 0 || focus.gone || dist(ally, focus) > range) return near
+  return near && dist(ally, near) <= COMMAND.focusYield ? near : focus
 }
 
 // 오래 멈춰 쏜 적의 줄어든 사거리(칸). 붙어 싸우는 거리보다 짧아지지 않는다

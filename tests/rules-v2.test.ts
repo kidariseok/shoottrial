@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { AIM, COMMAND, COMBAT, COVER, DOWN, ENEMIES, ENEMY_COMBAT, LAYOUT, ORDERS, ORDER_WAVES, SUPPRESS, type EnemyType } from '../src/data'
 import { RUBBLE } from '../src/stages'
 import { createRng } from '../src/debug'
-import { aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
+import { aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, focusTarget, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
 
 const none = orderMods([])
 
@@ -91,6 +91,19 @@ describe('v2 제압', () => {
     expect(suppressTick({ ...zero, gauge: 50 }, 1).gauge).toBe(50 - SUPPRESS.decay)
     expect(suppressTick({ ...zero, gauge: 1 }, 10).gauge).toBe(0)
     expect(suppressHit(zero, 'boss', 999)).toEqual({ state: zero, triggered: false })
+  })
+})
+
+describe('v2 집중 사격', () => {
+  const foe = (col: number, y: number, hp = 10) => ({ col, y, hp, gone: false })
+  it('사거리 안의 표적을 먼저 고르고, 코앞에 다른 적이 있으면 양보한다', () => {
+    const me = { col: 2, y: 5 }
+    const far = foe(2, 1), mid = foe(2, 2.5), close = foe(2, 5 - COMMAND.focusYield)
+    expect(focusTarget(me, [far, mid], 5, far)).toBe(far)
+    expect(focusTarget(me, [far, mid, close], 5, far)).toBe(close)
+    expect(focusTarget(me, [far, mid], 3, far)).toBe(mid)
+    expect(focusTarget(me, [far, mid], 5, null)).toBe(mid)
+    expect(focusTarget(me, [foe(2, 1, 0), mid], 5, foe(2, 1, 0))).toBe(mid)
   })
 })
 
