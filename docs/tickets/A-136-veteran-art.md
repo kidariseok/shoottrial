@@ -91,3 +91,19 @@
 2. 기존 처리 도구로 public/assets와 art/LEDGER.json을 갱신하고 docs/shots에서 소총수 게임 크기를 먼저 확인한다.
 3. 표 순서로 나머지 보직을 처리하고 비교·실루엣·게임 크기를 기록한다.
 4. http://localhost:5186/?scene=gallery 및 npm run verify, git status --short로 확인한다. 전투 연결은 T-137 담당이다.
+
+### 생성 지시문
+
+각 보직의 ally_<카드>_idle과 card_<카드>를 참조했다. 아래 두 문단 사이에 각 보직의 영문 요청을 넣었다. 기본 사용 순서는 1·2 / 3·4·5 / 6 / 8 / 9~12이며 7번째 앉는 중간 자세는 제외한다.
+
+Same character as attached reference, promoted veteran of fictional allied army in our original mobile game. Match chibi pixel art, chunky square pixels, dark navy outline, upper left cel lighting, large head short legs, olive green digital camouflage, round camo helmet, orange armband, gloves and boots. Adult. Strict 3/4 overhead BACK VIEW facing UP away from viewer, only back of helmet visible. No firing, flashes, smoke, effects, injuries, pain, shadows, lettering, numbers, badges, logos, flags, insignia, pink or purple on figure. Solid flat magenta #ff00ff background.
+Landscape 3:2 sprite sheet STRICT FOUR columns THREE rows, exactly twelve full body sprites identical scale, one centered per cell wide empty margins all around including gear. No grid lines.
+
+
+Row 1: at rest, subtle breathing variation, starts action, peak action.
+Row 2: action recovery, step back with one arm out to balance, sit down, seated quietly head bowed.
+Row 3: standing at attention, raise right hand, salute at helmet, lower right hand. Equipment on left for salute.
+
+- [x] 1/18 소총수 성공. 진급만 좌우 반전해 오른손 경례로 맞췄다. docs/shots/A-136-rifle.png에서 배치 배율과 발 기준 확인. 60키 계약과 고정 장수 검사 추가.
+
+rifle — Rifleman. Thick broad plate carrier vest, prominent raised twin night vision tubes sticking ABOVE helmet, new dark rifle with scope and foregrip sticking up at right shoulder, barrel toward top edge. Action: bring rifle up, lean forward holding steady, ease back.

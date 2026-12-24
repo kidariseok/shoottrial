@@ -1680,6 +1680,66 @@
       "edited": true,
       "checked": "2026-12-24",
       "scale": 0.150943
+    },
+    {
+      "id": "ally_rifle_vet_idle",
+      "file": "public/assets/ally_rifle_vet_idle.png",
+      "source": "art/source/ally_rifle_vet_idle",
+      "tool": "codex-gpt-6.3-astra",
+      "prompt": "docs/tickets/A-136-veteran-art.md",
+      "license": "proprietary",
+      "edited": true,
+      "checked": "2026-12-24",
+      "scale": 0.406844,
+      "poseHeight": 107
+    },
+    {
+      "id": "ally_rifle_vet_attack",
+      "file": "public/assets/ally_rifle_vet_attack.png",
+      "source": "art/source/ally_rifle_vet_attack",
+      "tool": "codex-gpt-6.3-astra",
+      "prompt": "docs/tickets/A-136-veteran-art.md",
+      "license": "proprietary",
+      "edited": true,
+      "checked": "2026-12-24",
+      "scale": 0.406844,
+      "poseHeight": 106
+    },
+    {
+      "id": "ally_rifle_vet_hit",
+      "file": "public/assets/ally_rifle_vet_hit.png",
+      "source": "art/source/ally_rifle_vet_hit",
+      "tool": "codex-gpt-6.3-astra",
+      "prompt": "docs/tickets/A-136-veteran-art.md",
+      "license": "proprietary",
+      "edited": true,
+      "checked": "2026-12-24",
+      "scale": 0.406844,
+      "poseHeight": 106
+    },
+    {
+      "id": "ally_rifle_vet_down",
+      "file": "public/assets/ally_rifle_vet_down.png",
+      "source": "art/source/ally_rifle_vet_down",
+      "tool": "codex-gpt-6.3-astra",
+      "prompt": "docs/tickets/A-136-veteran-art.md",
+      "license": "proprietary",
+      "edited": true,
+      "checked": "2026-12-24",
+      "scale": 0.406844,
+      "poseHeight": 83
+    },
+    {
+      "id": "ally_rifle_vet_promote",
+      "file": "public/assets/ally_rifle_vet_promote.png",
+      "source": "art/source/ally_rifle_vet_promote",
+      "tool": "codex-gpt-6.3-astra",
+      "prompt": "docs/tickets/A-136-veteran-art.md",
+      "license": "proprietary",
+      "edited": true,
+      "checked": "2026-12-24",
+      "scale": 0.406844,
+      "poseHeight": 114
     }
   ]
 }

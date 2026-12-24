@@ -135,5 +135,10 @@
   "ally_mg_down",
   "ally_mg_promote",
   "card_mg",
-  "icon_mg"
+  "icon_mg",
+  "ally_rifle_vet_idle",
+  "ally_rifle_vet_attack",
+  "ally_rifle_vet_hit",
+  "ally_rifle_vet_down",
+  "ally_rifle_vet_promote"
 ]
