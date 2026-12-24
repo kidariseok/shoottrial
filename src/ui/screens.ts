@@ -28,14 +28,17 @@ import { soldierSheet } from './soldier-card'
 import { loadRuns } from '../battle/persist'
 import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
-import { betterText, goalLabel, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
+import { betterText, daySpan, goalLabel, lossText, momentsOf, nextGoal, placeOf, reachedOf, recordText, stillText, waveAdvice, worstWave, type Moment } from '../goals'
 import { squadPool } from '../squad'
 import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
 import './barracks.css'
 import './career.css'
-import type { Gain } from '../career'
-import type { EliteId, MedalId } from '../data-career'
+import { dDay, proveElite, recordHeld, servedRatio, type Gain } from '../career'
+import { CAREER, CAREER_RANKS, ELITES, FRONTS, MEDALS, type EliteId, type MedalId } from '../data-career'
+import { stageOf } from '../stages'
+import { eliteIcon, medalIcon } from './medal'
+import { frontScene } from './front-map'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
 // ponytail: 첫 상점이 열리기 전에 목록이 안 왔으면 그 판 첫 상점만 그림 없이 열린다, 그 뒤 렌더부터 적용
@@ -1013,6 +1016,8 @@ export function result(
 ): void {
   const refsObj = ensureRefs()
   if (!refsObj) return
+  stopCount()
+  const front = r.career?.front ?? 0
 
   if (r.win) {
     triggerHaptic(() => hapticNotification('success'))
@@ -1026,12 +1031,12 @@ export function result(
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
-  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? '작전 성공 — 위병소 사수' : '작전 실패 — 저지선 붕괴, 위병소 함락'
+  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? `작전 성공 — ${placeOf(front)} 사수` : `작전 실패 — ${placeOf(front)} 함락`
 
   const body = document.createElement('div')
   body.className = 'modal-body'
 
-  // 숫자 두 개 → 웨이브 칸 → 활약 한 줄 → 다음 판에 쓸 도움말 순으로 읽힌다
+  // 나아간 만큼(남은 날·유공) → 숫자 두 개 → 웨이브 칸 → 활약 한 줄 → 다음 판에 쓸 도움말 순으로 읽힌다
   const waves = lastHud?.waves ?? 10
   const tiles = el('div', 'result-tiles')
   const waveNum = el('div', 'result-num')
@@ -1052,7 +1057,7 @@ export function result(
   body.append(tiles, steps)
 
   // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
-  const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
+  const [prev, last] = [undefined, undefined, ...loadRuns().filter((x) => (x.front ?? 0) === front)].slice(-2) // 같은 전선의 판끼리만 견준다
   const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
   const ace = !r.gaveUp && r.ace && r.ace.kills >= 1 ? r.ace : null
   const best = r.gaveUp ? null : ace ? aceText(ace) : resultHighlight(r.win, lastHud, run?.events)
@@ -1080,7 +1085,7 @@ export function result(
   const squad = squadPool(unlocked, debug.squad ?? before.squad)
   const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events, r.wave)
   if (loss) {
-    const advice = waveAdvice(loss.wave, unlocked, squad, loss.by)
+    const advice = waveAdvice(loss.wave, unlocked, squad, loss.by, stageOf(front).waves)
     const why = el('div', 'result-line result-tip result-why')
     why.append(el('div', '', lossText(loss)))
     if (advice) why.append(el('div', 'result-advice', advice))
@@ -1089,18 +1094,45 @@ export function result(
     const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
     if (tip) body.append(el('div', 'result-line result-tip', tip))
   }
-  const record = recordText(before.bestWave, r.wave) ?? (run ? betterText(prev, run) : null)
+  const record = recordText(reachedOf(before, front), r.wave) ?? (run ? betterText(prev, run) : null)
   if (record) steps.after(el('div', 'result-record', record))
-  // 이긴 기록은 전투가 이긴 순간에 적었다(BattleScene.finish). 여기서는 다음 목표를 고르는 데만 쓴다
+  // 기록은 전투가 판이 끝난 순간에 적었다(BattleScene.finish). 여기서는 보여 줄 말을 고르려고 같은 순서로 다시 계산한다
   const left = lastHud?.lines.filter(Boolean).length ?? 0
-  const won = (s: Save): Save => (run && r.win ? recordWin(s, left, squad) : s)
+  const held = r.win ? CAREER.waves : r.wave - 1
+  let after = run || r.career ? recordHeld(before, front, held).save : before
+  if (r.win && after !== before) after = recordWin(proveElite(after, front, left).save, left, squad)
   if (run) void afterBattle((s) => s).catch(() => {})
-  const goal = nextGoal(won({ ...before, bestWave: Math.max(before.bestWave, r.wave) }), CARD_KEYS.filter((c) => unlocked.includes(c) || c === r.unlocked))
+  const goal = nextGoal(after, CARD_KEYS.filter((c) => unlocked.includes(c) || c === r.unlocked), front)
   const goalBox = el('div', 'result-line goal')
   const bar = el('div', 'goal-bar')
   for (let i = 0; i < goal.of; i++) bar.append(el('span', i < goal.now ? 'on' : ''))
   goalBox.append(el('div', 'result-cap', goalLabel(goal)), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
   body.append(goalBox)
+
+  // 남은 날. 전투가 넘긴 값만 보여 준다
+  let count = (): void => {}
+  if (r.career) {
+    const { gain } = r.career
+    const { from, to } = daySpan(before, gain)
+    const days = el('div', 'result-days')
+    const line = el('div', 'days-line')
+    const now = el('strong', 'days-now', dDay(to))
+    if (gain.days) line.append(el('span', 'days-from', dDay(from)), el('span', 'days-arrow', '→'))
+    line.append(now)
+    const served = el('div', 'days-bar')
+    served.style.setProperty('--from', `${100 * servedRatio(before)}%`)
+    served.style.setProperty('--to', `${100 * servedRatio(after)}%`)
+    served.append(el('span', 'days-new'), el('span', 'days-old'))
+    const foot = el('div', 'days-foot')
+    foot.append(el('span', '', gain.days ? `전역까지 ${gain.days}일 줄었습니다` : '전역까지 남은 날'), el('b', 'days-merit', `유공 +${gain.merit}`))
+    days.append(line, served, foot)
+    if (!gain.days) days.append(el('div', 'days-still', stillText(after, front, held)))
+    tiles.before(days)
+    count = () => {
+      days.classList.add('go')
+      if (gain.days) countDays(now, from, to)
+    }
+  }
 
   const actions = document.createElement('div')
   actions.className = 'modal-actions'
@@ -1127,6 +1159,106 @@ export function result(
   card.append(header, body, actions)
   refsObj.resultBackdrop.appendChild(card)
   refsObj.resultBackdrop.classList.remove('hidden')
+  const moments = r.career ? momentsOf(after, r.career) : []
+  if (moments.length) showMoments(refsObj.resultBackdrop, moments, count)
+  else count()
+}
+
+let countTimer: ReturnType<typeof setInterval> | null = null
+function stopCount(): void {
+  if (countTimer !== null) clearInterval(countTimer)
+  countTimer = null
+}
+// 남은 날이 세어 내려간다. 움직임을 줄인 기기에서는 바로 끝 값이다
+function countDays(at: HTMLElement, from: number, to: number): void {
+  stopCount()
+  if (typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const steps = 24
+  let i = 0
+  at.textContent = dDay(from)
+  countTimer = setInterval(() => {
+    i += 1
+    at.textContent = dDay(Math.round(to + (from - to) * (1 - i / steps) ** 2))
+    if (i % 4 === 0) playSfx('sfx_click')
+    if (i < steps) return
+    stopCount()
+    at.classList.add('landed')
+    playSfx('sfx_order')
+    triggerHaptic(() => hapticImpact('medium'))
+  }, 45)
+}
+
+// 처음 있는 일을 한 장씩 크게 보여 준다. 결과 창 위에 덮고, 다 보거나 건너뛰면 onDone을 부른다
+const MOMENT_GUARD_MS = 350 // 전투에서 누르던 손가락이 첫 장을 넘기지 않게 한다
+function showMoments(host: HTMLElement, list: Moment[], onDone: () => void): void {
+  const layer = el('div', 'result-moment')
+  layer.setAttribute('role', 'dialog')
+  layer.setAttribute('aria-modal', 'true')
+  let i = -1
+  let shownAt = 0
+  const close = (): void => {
+    layer.remove()
+    onDone()
+  }
+  const next = (): void => {
+    if (Date.now() - shownAt < MOMENT_GUARD_MS) return
+    i += 1
+    const m = list[i]
+    if (!m) return close()
+    shownAt = Date.now()
+    const view = momentView(m)
+    layer.className = `result-moment at-${m.kind}`
+    layer.setAttribute('aria-label', `${view.kicker}: ${view.name}`)
+    playSfx(view.sfx)
+    triggerHaptic(() => (m.kind === 'medal' ? hapticNotification('success') : hapticImpact('heavy')))
+    const stage = el('div', 'moment-stage')
+    const art = el('div', 'moment-art')
+    art.append(view.art)
+    stage.append(el('div', 'moment-rays'), art)
+    const sparks = el('div', 'moment-sparks')
+    for (let k = 0; k < 16; k++) {
+      const s = el('span', '')
+      s.style.setProperty('--x', `${(k * 37) % 100}%`)
+      s.style.setProperty('--d', `${-((k * 0.61) % 3.2)}s`)
+      sparks.append(s)
+    }
+    const go = el('button', 'mil-btn action-go moment-next', i < list.length - 1 ? `다음 (${i + 1}/${list.length})` : '결과 보기')
+    go.type = 'button'
+    const parts: HTMLElement[] = [sparks, el('div', 'moment-kicker', view.kicker), stage, el('div', 'moment-name', view.name), el('div', 'moment-text', view.text)]
+    if (view.tag) parts.push(el('div', 'moment-tag', view.tag))
+    parts.push(go)
+    if (i < list.length - 1) {
+      const skip = el('button', 'moment-skip', '건너뛰기')
+      skip.type = 'button'
+      skip.addEventListener('click', (e) => {
+        e.stopPropagation()
+        close()
+      })
+      parts.push(skip)
+    }
+    layer.replaceChildren(...parts)
+  }
+  layer.addEventListener('click', next) // 단추를 눌러도, 화면 아무 데나 눌러도 넘어간다
+  next()
+  host.append(layer)
+}
+
+type MomentView = { kicker: string; art: HTMLElement; name: string; text: string; tag?: string; sfx: 'sfx_merge' | 'sfx_order' | 'sfx_wave_start' }
+function momentView(m: Moment): MomentView {
+  if (m.kind === 'medal') return { kicker: '훈장 수여', art: medalIcon(m.id), name: MEDALS[m.id].name, text: `${MEDALS[m.id].how}.`, tag: `호칭 “${MEDALS[m.id].title}”`, sfx: 'sfx_order' }
+  if (m.kind === 'elite') {
+    const e = ELITES.find((x) => x.id === m.id)!
+    return { kicker: '정예 병과 증명', art: eliteIcon(e.id), name: e.name, text: `${e.lure}.`, tag: e.ready ? '이제 편성에 넣을 수 있습니다' : '합류 준비 중', sfx: 'sfx_merge' }
+  }
+  if (m.kind === 'front') {
+    const f = FRONTS[m.front]!
+    return { kicker: m.open ? '다음 전선이 열렸습니다' : '다음 전선', art: frontScene(m.front), name: f.name, text: f.about, tag: m.open ? f.order : '준비 중', sfx: 'sfx_wave_start' }
+  }
+  // 계급 이름이 그대로인 진급(병장 → 분대장)은 호칭으로 말한다
+  const [was, now] = [CAREER_RANKS[m.done - 1]!, CAREER_RANKS[m.done]!]
+  const art = el('div', 'rank-patch')
+  for (let k = 0; k <= Math.min(m.done, CAREER_RANKS.length - 2); k++) art.append(el('span', 'rank-bar'))
+  return { kicker: now.name === was.name ? '새 직책' : '진급 신고', art, name: now.name === was.name ? now.title : `${was.name} → ${now.name}`, text: now.name === was.name ? '더 많은 전우를 이끈다.' : `이제 “${now.title}”입니다.`, sfx: 'sfx_merge' }
 }
 
 export function askRevive(onYes: () => void, onNo: () => void): void {

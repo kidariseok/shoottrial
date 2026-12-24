@@ -138,6 +138,9 @@ class El {
   append(...nodes: El[]): void { for (const n of nodes) { n.parentElement = this; this.children.push(n) } }
   appendChild(n: El): El { this.append(n); return n }
   replaceChildren(...nodes: El[]): void { this.children = []; this.text = ''; this.append(...nodes) }
+  before(n: El): void { const p = this.parentElement!; n.parentElement = p; p.children.splice(p.children.indexOf(this), 0, n) }
+  after(n: El): void { const p = this.parentElement!; n.parentElement = p; p.children.splice(p.children.indexOf(this) + 1, 0, n) }
+  remove(): void { const p = this.parentElement; if (p) p.children = p.children.filter((c) => c !== this) }
   contains(t: El): boolean { return t === this || this.children.some((c) => c.contains(t)) }
   setAttribute(k: string, v: string): void { this.attrs.set(k, v) }
   addEventListener(type: string, cb: (e: unknown) => void): void { if (type === 'click') this.handlers.push(cb) }
@@ -390,5 +393,54 @@ describe('전투 화면 동작', () => {
     screens.result({ win: false, wave: 4, kills: 37, gaveUp: true }, vi.fn(), vi.fn())
     expect(ui.all('result-best')).toHaveLength(0)
     expect(ui.all('result-tip')).toHaveLength(0)
+  })
+
+  describe('나아간 만큼(T-143)', () => {
+    const none = { days: 0, merit: 3, rank: null }
+    const show = (o: object, again = vi.fn()) => screens.result({ win: false, wave: 5, kills: 37, ...o }, again, vi.fn())
+
+    it('남은 날이 어디서 어디로 줄었는지와 유공을 적고, 제목은 싸운 전선이다', () => {
+      show({ career: { front: 1, gain: { days: 40, merit: 40, rank: null }, medals: [], elite: null } })
+      expect(ui.one('modal-header').textContent).toBe('작전 실패 — 눈마루 고지 함락')
+      expect(ui.one('days-from').textContent).toBe('D-1000')
+      expect(ui.one('days-now').textContent).toBe('D-960')
+      expect(ui.one('days-merit').textContent).toBe('유공 +40')
+      expect([ui.all('days-still').length, ui.all('result-moment').length]).toEqual([0, 0])
+    })
+
+    it('날이 줄지 않으면 까닭을 적는다. 중단한 판도 같다', () => {
+      show({ wave: 1, gaveUp: true, career: { front: 0, gain: { ...none, merit: 0 }, medals: [], elite: null } })
+      expect(ui.one('modal-header').textContent).toBe('작전 중단 — 자발적 포기')
+      expect(ui.all('days-from')).toHaveLength(0)
+      expect(ui.one('days-still').textContent).toContain('1웨이브를 막으면 10일')
+    })
+
+    it('처음 있는 일을 한 장씩 넘기고, 다 보면 결과 단추가 그대로 눌린다', () => {
+      vi.useFakeTimers()
+      try {
+        const again = vi.fn()
+        show({ win: true, wave: 10, career: { front: 0, gain: { days: 200, merit: 100, rank: '일병' }, medals: ['gate', 'first'], elite: 'commando' } }, again)
+        const seen: string[] = []
+        while (ui.all('result-moment').length) {
+          seen.push(`${ui.one('moment-kicker').textContent}/${ui.one('moment-name').textContent}`)
+          ui.one('result-moment').click() // 뜨자마자 누른 것은 무시한다
+          expect(ui.one('moment-name').textContent).toBe(seen[seen.length - 1]!.split('/')[1])
+          vi.advanceTimersByTime(400)
+          ui.one('result-moment').click()
+        }
+        expect(seen.slice(0, 4)).toEqual(['진급 신고/이등병 → 일병', '훈장 수여/위병소 방어장', '훈장 수여/첫 교전장', '정예 병과 증명/특임대원'])
+        expect(seen[4]).toMatch(/^다음 전선.*눈마루 고지$/)
+        ui.one('result-card').one('modal-actions').children[0]!.click()
+        expect(again).toHaveBeenCalledTimes(1)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('건너뛰면 남은 장을 모두 닫는다', () => {
+      show({ career: { front: 0, gain: none, medals: ['first', 'counter'], elite: null } })
+      ui.one('moment-skip').click()
+      expect(ui.all('result-moment')).toHaveLength(0)
+    })
   })
 })
