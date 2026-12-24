@@ -6,8 +6,8 @@ const on = (cells: boolean[][]) => cells.flat().filter(Boolean).length
 
 describe('병사 소개(V2-DESIGN §6.7)', () => {
   it('12종과 정예 모두 소개할 말이 있고, 말에 숫자를 적지 않으며, 적을 실존 국가로 부르지 않는다', () => {
-    expect(Object.keys(SOLDIER_INTRO).sort()).toEqual([...CARD_KEYS, 'commando', 'shingung', 'k9'].sort())
-    for (const card of [...CARD_KEYS, 'commando', 'shingung', 'k9'] as const) {
+    expect(Object.keys(SOLDIER_INTRO).sort()).toEqual([...CARD_KEYS, 'commando', 'shingung', 'k9', 'ugv', 'heli'].sort())
+    for (const card of [...CARD_KEYS, 'commando', 'shingung', 'k9', 'ugv', 'heli'] as const) {
       const { does, good, spot, row } = SOLDIER_INTRO[card]
       for (const text of [does, good, spot]) {
         expect(text.length).toBeGreaterThan(0)

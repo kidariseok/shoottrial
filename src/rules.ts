@@ -851,8 +851,10 @@ export function rankPerks(card: CardKey): { corporal: string; sergeant: string }
     mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
     // 정예는 진급하지 않는다. 앞 칸은 스스로 하는 일, 뒤 칸은 웨이브마다의 성장
     commando: [`${ELITE.commando.flash}초마다 섬광탄 · ${ELITE.commando.radius}칸 안의 조준을 끊고 ${ELITE.commando.stun}초 정지`, eliteGrowth],
-    shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 날아오는 것을 격추`, eliteGrowth],
+    shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 로켓이나 드론을 격추`, eliteGrowth],
     k9: [`${CARDS.k9.interval}초마다 적이 가장 많은 열에 포탄 ${SUPPORT.at.length}발`, eliteGrowth],
+    ugv: [`${ELITE.ugv.taunt}칸 안의 적을 도발 · 공병만 고칠 수 있음`, eliteGrowth],
+    heli: [`${ELITE.heli.every}초마다 공격헬기가 ${ELITE.heli.half * 2}줄을 쓸고 지나감`, eliteGrowth],
     engineer: [`수리량 ×${ENGINEER.corporalRepair}`, `작업 범위 +${ENGINEER.sergeantReach}칸`],
   }
   const [corporal, sergeant] = perks[card]
@@ -885,6 +887,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
     rows[1]![0] = card === 'k9' ? '포탄 한 발' : '직접 공격'
     rows.push(['사거리', reachCells(card, 0).label], ['스스로 하는 일', corporal], ['성장', sergeant])
     if (card === 'commando') rows.push(['한 번에', `${ELITE.commando.burst}발`])
+    if (card === 'heli') rows.push(['헬기 기관포', num(value.atk * ELITE.heli.mult)])
     return rows
   }
   // 전투 정보창은 지금 켜졌는지까지, 도감·상점은 조건과 효과만 보여 준다
@@ -1136,9 +1139,9 @@ export function flashSpot(from: Pos, foes: readonly (Foe & { aiming: boolean })[
   }).filter((s) => s.aims > 0 || s.n >= crowd).sort((p, q) => q.aims - p.aims || q.n - p.n)[0] ?? null
 }
 // 신궁이 먼저 떨어뜨릴 로켓의 번호(가장 먼저 닿을 것). 폭파조의 폭약(coverDmg)은 날아오는 것이 아니다. 없으면 -1
-export function nextRocket(rockets: readonly { left: number; coverDmg?: number }[]): number {
+export function nextRocket(rockets: readonly { left: number; coverDmg?: number; shown?: { peak?: number } }[]): number { // 포물선(peak)으로 나는 포탄은 떨어뜨리지 못한다. 로켓과 드론만이다
   let best = -1
-  rockets.forEach((r, i) => { if (r.left > 0 && r.coverDmg === undefined && (best < 0 || r.left < rockets[best]!.left)) best = i })
+  rockets.forEach((r, i) => { if (r.left > 0 && r.coverDmg === undefined && !r.shown?.peak && (best < 0 || r.left < rockets[best]!.left)) best = i })
   return best
 }
 // 날아다니는 적 가운데 방어선에 가장 가까운 적
@@ -1153,6 +1156,26 @@ export function busiestCol(foes: readonly Foe[]): number {
     if (here.length > best.n || (here.length > 0 && here.length === best.n && y > best.y)) best = { col, n: here.length, y }
   }
   return best.col
+}
+// 포탑이 한 번에 max만큼 돈다(가까운 쪽으로)
+export function turnTo(now: number, want: number, max: number): number {
+  const gap = Math.atan2(Math.sin(want - now), Math.cos(want - now))
+  return Math.abs(gap) <= max ? want : now + Math.sign(gap) * max
+}
+// 헬기가 지나갈 길의 가운데(열 두 개 사이). 적이 가장 많은 두 열, 같으면 더 앞선 적이 있는 쪽. 모인 적이 적고 조준·우두머리도 없으면 null(아껴 둔다)
+export function strafeLane(foes: readonly (Foe & { type: EnemyType; aiming: boolean })[]): number | null {
+  const { half, crowd, aims } = ELITE.heli
+  const live = foes.filter((f) => f.hp > 0 && !f.gone && f.y >= 0)
+  const lanes = Array.from({ length: LAYOUT.cols - 1 }, (_, i) => {
+    const near = live.filter((f) => Math.abs(f.col - i - 0.5) <= half)
+    return { x: i + 0.5, n: near.length, y: Math.max(0, ...near.map((f) => f.y)), worth: near.length >= crowd || near.filter((f) => f.aiming).length >= aims || near.some((f) => isHeavy(f.type)) }
+  })
+  return lanes.filter((l) => l.worth).sort((p, q) => q.n - p.n || q.y - p.y)[0]?.x ?? null
+}
+// 탄줄기가 y를 지나는 순간 맞는 적. 한 번 지나갈 때 한 번만 맞는다(done)
+export function strafed<T extends Foe>(foes: readonly T[], x: number, y: number, done: ReadonlySet<T>): T[] {
+  const { half, step } = ELITE.heli
+  return foes.filter((f) => !done.has(f) && f.hp > 0 && !f.gone && Math.abs(f.col - x) <= half && Math.abs(f.y - y) <= step + COMBAT.tieEps)
 }
 // 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
 export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {
@@ -1190,6 +1213,8 @@ export function gunMult(card: CardKey, type: EnemyType, sameCol = false): number
   if (isAir(type)) return AIR.guns.includes(card) ? AIR.mult : 1
   return type === 'tank' && sameCol && TANK.guns.includes(card) ? TANK.front : 1
 }
+// 위에서 떨어지는 정예의 포탄은 전차의 정면 장갑을 지나친다
+export const topMult = (type: EnemyType): number => type === 'tank' ? ELITE.top : 1
 export const isHeavy = (type: EnemyType): boolean => type === 'post' || (HEAVY as readonly EnemyType[]).includes(type)
 // "전차 2대 · 장갑차 1대". 없으면 빈 글
 export function heavyText(types: readonly EnemyType[]): string { // 이름과 수는 줄이 바뀌어도 붙어 다닌다(\u00a0)

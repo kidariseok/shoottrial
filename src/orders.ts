@@ -6,7 +6,7 @@ export type OrderUnit = { card: CardKey; rank: number; spec?: Specialty; backRow
 export type OrderState = { units: readonly OrderUnit[]; mods: Mods; wave: number; support: number; sandbags: number; branches: readonly Branch[] }
 
 // 아래 세 목록은 전투(units.ts tickAllies, 정예는 elites.ts)가 배율을 곱하는 병과다. tests/orders.test.ts가 전투 코드와 견준다
-export const SMALL_ARMS: readonly CardKey[] = ['rifle', 'mg', 'miner', 'chem', 'commando', 'shingung'] // 철갑탄
+export const SMALL_ARMS: readonly CardKey[] = ['rifle', 'mg', 'miner', 'chem', 'commando', 'shingung', 'ugv', 'heli'] // 철갑탄
 export const CRIT_CARDS: readonly CardKey[] = [...SMALL_ARMS, 'sniper'] // 급소 사격
 export const AIMED: readonly CardKey[] = [...CRIT_CARDS, 'antitank'] // 맨 뒷줄 보너스. 포탄·바람은 빠진다
 export const NO_INTERVAL: readonly CardKey[] = ['medic', 'signal'] // 공격 간격이 없어 빨라지지 않는다

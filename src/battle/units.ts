@@ -1,12 +1,13 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, isElite, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey, type SoldierKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, ELITE, isElite, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey, type SoldierKey } from '../data'
 import { playAt } from '../audio'
-import { gunMult, isAir, activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
+import { gunMult, topMult, isAir, activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
 import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy, type Rocket } from './enemies'
 import { tickElite, type EliteCtx } from './elites'
+import { clank } from './vehicles'
 import { deflect } from './foes'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, missile, scorch } from './fx-v2'
@@ -77,7 +78,7 @@ function combatOf(unit: Unit): Combat {
 export function collectAllies(board: Board): Ally[] {
   const allies = board.deployed().map((d) => {
     const combat = combatOf(d.unit)
-    return { unit: d.unit, combat, col: d.col, row: d.row, alive: combat.alive, y: allyY(d.row), taunt: d.unit.card === 'blower', tauntReach: blowerTaunt(d.unit.spec), view: d.view }
+    return { unit: d.unit, combat, col: d.col, row: d.row, alive: combat.alive, y: allyY(d.row), taunt: d.unit.card === 'blower' || d.unit.card === 'ugv', tauntReach: d.unit.card === 'ugv' ? ELITE.ugv.taunt : blowerTaunt(d.unit.spec), view: d.view }
   })
   const scene = allies[0]?.view.scene
   if (scene) alliesByScene.set(scene, allies)
@@ -188,6 +189,7 @@ export function damageAlly(scene: Scene, ally: Ally, base: number, quiet = false
     if (dmg > 0) playAt(BATTLE_AUDIO.hit, ally.col)
     if (!hitSprite(ally.view)) hitFlash(scene, ally.view.x, ally.view.y, LAYOUT.cell - UI.card.inset * 2, LAYOUT.cell - UI.card.inset * 2)
     dmgText(scene, ally.view.x, ally.view.y, dmg)
+    clank(ally.view, ally.unit.card, c.hp > 0)
   }
   if (c.hp <= 0) {
     playAt(BATTLE_AUDIO.down, ally.col)
@@ -202,7 +204,7 @@ export function damageAlly(scene: Scene, ally: Ally, base: number, quiet = false
     })
     if (!downMotion(ally.view, true)) ally.view.setAlpha(UI.fx.fallenAlpha)
     c.downs += 1
-    c.downLeft = downSec(c.downs, medics.some((m) => m.alive && withinReach(m.col - ally.col, m.row - ally.row, CARDS.medic.range)), modsOf(scene), branchesOf(alliesByScene.get(scene) ?? []))
+    c.downLeft = downSec(c.downs, ally.unit.card !== 'ugv' && medics.some((m) => m.alive && withinReach(m.col - ally.col, m.row - ally.row, CARDS.medic.range)), modsOf(scene), branchesOf(alliesByScene.get(scene) ?? []))
     drawDown(ally)
   }
   drawBar(ally)
@@ -228,7 +230,7 @@ export function startWave(allies: Ally[], mods: Mods = orderMods([])): void {
   for (const cook of allies) {
     if (cook.unit.card !== 'cook' || !cook.combat.alive) continue
     for (const a of allies) {
-      if (a === cook || !withinReach(a.col - cook.col, a.row - cook.row, CARDS.cook.range)) continue
+      if (a === cook || a.unit.card === 'ugv' || !withinReach(a.col - cook.col, a.row - cook.row, CARDS.cook.range)) continue
       // ponytail: 인접 취사병 중복은 효과 한 번(add가 아니라 set)
       a.combat.maxHp = statsOf(a.unit).hp * (1 + mods.maxHp) * (1 + ABILITY.cookBuff)
       a.combat.hp = a.combat.maxHp
@@ -303,9 +305,10 @@ export function tickAllies(ctx: { charge?: Enemy | null; scene: Scene; board: Bo
   // 집중 사격 표적이 사거리 안이면 먼저 고른다
   const seek = (a: Ally, range: number): Enemy | null => focusTarget(a, enemies, range, focus)
   // 직사 한 발: 작전 카드·집중 사격·치명타를 곱하고, 잔해에 막히고, 제압을 쌓는다
-  const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => {
-    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * gunMult(a.unit.card, e.type, a.col === e.col)
-    if (e.type === 'tank' && gunMult(a.unit.card, e.type, a.col === e.col) < 1) deflect(scene, e, ctx.clock)
+  const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean; above?: boolean }) => {
+    const plate = o.above ? topMult(e.type) : gunMult(a.unit.card, e.type, a.col === e.col)
+    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * plate
+    if (e.type === 'tank' && plate < 1) deflect(scene, e, ctx.clock)
     if (e === focus) dmg *= COMMAND.focusMult
     if (e.supp.left > 0) dmg *= 1 + mods.suppressedDmg
     const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit
@@ -444,7 +447,7 @@ export function tickAllies(ctx: { charge?: Enemy | null; scene: Scene; board: Bo
     switch (a.unit.card) {
       case 'medic': {
         if (c.reviveUsed >= medicUses(rank) || pending.channels.some((channel) => channel.source === a.unit)) break
-        const target = allies.filter((b) => b.unit !== a.unit && !b.combat.alive && withinReach(b.col - a.col, b.row - a.row, CARDS.medic.range) && !pending.channels.some((channel) => channel.target === b.unit))
+        const target = allies.filter((b) => b.unit !== a.unit && b.unit.card !== 'ugv' && !b.combat.alive && withinReach(b.col - a.col, b.row - a.row, CARDS.medic.range) && !pending.channels.some((channel) => channel.target === b.unit))
           .sort((p, q) => p.row - q.row || p.col - q.col)[0]
         if (!target) break
         const protection = medicProtection(rank)
@@ -455,7 +458,18 @@ export function tickAllies(ctx: { charge?: Enemy | null; scene: Scene; board: Bo
       case 'signal':
         break
       case 'engineer':
-        if (!bag) break
+        if (!bag) {
+          const car = allies.find((b) => b.unit.card === 'ugv' && b.combat.alive && b.combat.hp < b.combat.maxHp && withinReach(b.col - a.col, b.row - a.row, engineerReach(rank))) // 고칠 모래주머니가 없으면 무인전투차를 고친다
+          if (!car) break
+          car.combat.hp = Math.min(car.combat.maxHp, car.combat.hp + engineerRepair(rank, spec))
+          drawBar(car)
+          act()
+          playAt(BATTLE_AUDIO.attack.engineer, car.col)
+          burst(scene, 'spark', car.view.x, car.view.y)
+          healText(scene, car.view.x, car.view.y, engineerRepair(rank, spec))
+          c.cd = iv
+          break
+        }
         act()
         burst(scene, 'dust', bag.view.x, bag.view.y)
         c.cd = iv
@@ -573,7 +587,7 @@ export function tickAllies(ctx: { charge?: Enemy | null; scene: Scene; board: Bo
         let acted = false
         // HP 비율 순으로 기본 1명, 상병 2명, 취사병 시너지면 전원을 치료한다.
         const hurt = allies
-          .filter((b) => b !== a && b.combat.alive && b.combat.hp < b.combat.maxHp && withinReach(b.col - a.col, b.row - a.row, reach))
+          .filter((b) => b !== a && b.unit.card !== 'ugv' && b.combat.alive && b.combat.hp < b.combat.maxHp && withinReach(b.col - a.col, b.row - a.row, reach))
           .map((b) => ({ b, hp: b.combat.hp, maxHp: b.combat.maxHp, taunt: b.taunt, alive: b.combat.alive }))
         for (const { target: { b }, amount } of cookHealing(hurt, rank, counts.cook, spec)) {
           b.combat.hp = Math.min(b.combat.maxHp, b.combat.hp + amount)

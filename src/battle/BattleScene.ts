@@ -3,7 +3,7 @@ import { forecastStrip, type Forecast, guideBottom, hudBottom, scoutStrip } from
 import { SCOUT, TRAINING, COACH, COMMAND, COVER, ELITE, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, isElite, type EliteKey, CHARACTERS, ECONOMY, ADVANCE, POST, SURGE, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { chargeAt, marchTo, postAhead, rubbleOf, surgePlan, heavyText, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { topMult, chargeAt, marchTo, postAhead, rubbleOf, surgePlan, heavyText, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { awardMedals, eliteOf, frontOf, levelOf, proveElite, recordHeld } from '../career'
 import { CAREER, FRONTS, LEVELS } from '../data-career'
 import { medalsEarned } from '../medals'
@@ -20,6 +20,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, leaveSandbags, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
+import { bakeVehicles, gunMouth, heliPass, kickGun } from './vehicles'
 import { lowFpsStreak } from './budget'
 import { burst, colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
@@ -321,6 +322,7 @@ export class BattleScene extends Scene {
     }
     this.logOnly = false
     setupArt(this)
+    bakeVehicles(this)
     this.training = data?.training ?? debug.training ?? false
     this.resetRun()
     if (this.training && data?.training === undefined) this.step = trainingAt(debug.step)
@@ -1039,6 +1041,7 @@ export class BattleScene extends Scene {
     this.supply -= CARDS[card].cost
     this.elite = null
     this.board.place('bench', free, { card, rank: ELITE.rank })
+    this.data.set('ground', this.stage.ground) // 헬기 바람이 일으키는 것: 먼지·눈·물보라
     this.log({ e: 'elite', card, wave: this.wave })
     this.syncShop()
     this.meeting = true
@@ -1055,7 +1058,9 @@ export class BattleScene extends Scene {
     ui.eliteEntrance(null)
     this.meeting = false
     if (!this.paused) this.tweens.resumeAll()
+    if (card === 'heli') heliPass(this, LAYOUT.width / 2, this.board.toScreen(0, 0).y, this.board.worldY(LAYOUT.lineY), false) // 합류하는 순간 헬기가 머리 위를 지나간다
     playSfx(BATTLE_AUDIO.elite.stamp)
+    if (card === 'heli' || card === 'k9' || card === 'ugv') playSfx(card === 'heli' ? BATTLE_AUDIO.elite.rotor : BATTLE_AUDIO.elite.engine)
     const view = this.children.list.find((o) => (o.getData?.('slot') as { unit?: Unit } | undefined)?.unit?.card === card) as GameObjects.Container | undefined
     if (view) promoteFx(this, view.x, view.y, ELITE.rank)
     this.introduce(card)
@@ -1163,6 +1168,7 @@ export class BattleScene extends Scene {
   private gunFire({ view, col }: Ally) {
     playAt(BATTLE_AUDIO.elite.k9, col)
     playAct(view, artKey('ally', bodyCard('k9'), 'attack'), ELITE_FX.k9.recoil)
+    kickGun(view)
     gunDust(this, view.x, view.y)
   }
 
@@ -1206,7 +1212,7 @@ export class BattleScene extends Scene {
       while (s.sent < SUPPORT.at.length && due(s.sent) <= SUPPORT.flight) {
         const p = this.board.toScreen(s.col, (s.aid ? SURGE.at : SUPPORT.at)[s.sent]!)
         if (s.gun) this.gunFire(s.gun)
-        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && { x: s.gun.view.x, y: s.gun.view.y - ELITE_FX.k9.muzzleDy })
+        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && gunMouth(s.gun.view, 'k9'))
         s.sent += 1
       }
       while (s.landed < s.sent && due(s.landed) <= 0) this.landShell(s)
@@ -1225,7 +1231,7 @@ export class BattleScene extends Scene {
     stopSfx(s) // 2배속이면 낙하음이 첫 포탄보다 길다
     playAt(s.gun ? BATTLE_AUDIO.explosion : BATTLE_AUDIO.supportBlast, s.col)
     for (const e of supportHits(s.col, y, s.gun ? this.enemies.filter((o) => !isAir(o.type)) : this.enemies)) {
-      hurtEnemy(this, e, supportHit(s.damage, e.type), s.gun?.unit)
+      hurtEnemy(this, e, supportHit(s.damage, e.type) * (s.gun ? topMult(e.type) : 1), s.gun?.unit)
       if (e.hp <= 0) s.kills += 1
     }
     explosion(this, p.x, p.y)

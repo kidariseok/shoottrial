@@ -1,9 +1,9 @@
 // T-144 병과 레벨과 정예 병과의 순수 계산
 import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
-import { CARD_KEYS, CARDS, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
+import { CARD_KEYS, CARDS, COMBAT, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, unitInfoRows, waveHp } from '../src/rules'
+import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, strafed, strafeLane, suppressAmount, topMult, turnTo, unitInfoRows, waveHp } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -27,7 +27,7 @@ describe('병과 레벨', () => {
   })
 })
 
-const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9']
+const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9', 'ugv', 'heli']
 describe('정예 병과의 틀', () => {
   it('보통 병과 목록(상점·해금·시너지)에 섞이지 않는다', () => {
     expect(CARD_KEYS).toHaveLength(12)
@@ -79,6 +79,7 @@ describe('신궁 사수의 표적', () => {
     expect(nextRocket([{ left: 0.3 }, { left: 0.1 }, { left: 0.2 }])).toBe(1)
     expect(nextRocket([{ left: 0 }, { left: 0.05, coverDmg: 200 }])).toBe(-1)
     expect(nextRocket([])).toBe(-1)
+    expect(nextRocket([{ left: 0.1, shown: { peak: 200 } }, { left: 0.3, shown: {} }])).toBe(1) // 박격포·초소의 포탄은 못 떨어뜨린다
   })
   it('드론은 방어선에 가까운 것부터 노리고, 땅의 적은 날아다니는 적으로 치지 않는다', () => {
     const at = (type: 'drone' | 'infantry', y: number, hp = 10) => ({ col: 1, y, hp, gone: false, type })
@@ -98,5 +99,46 @@ describe('K9 자주포반의 표적', () => {
     expect(busiestCol([foe(0, 1), foe(3, 4)])).toBe(3)
     expect(busiestCol([foe(1, 1, 0)])).toBe(-1)
     expect(busiestCol([])).toBe(-1)
+  })
+})
+
+describe('위에서 떨어지는 포탄', () => {
+  it('전차의 정면 장갑을 지나치고, 다른 적에게는 그대로다', () => {
+    expect(topMult('tank')).toBe(ELITE.top)
+    expect(topMult('tank')).toBeGreaterThan(gunMult('heli', 'tank', true))
+    for (const type of ['infantry', 'boss', 'drone'] as const) expect(topMult(type)).toBe(1)
+  })
+})
+
+describe('무인전투차', () => {
+  it('제설병보다 단단하고 제설병만큼 눈길을 끈다', () => {
+    expect(CARDS.ugv.hp).toBeGreaterThan(CARDS.blower.hp)
+    expect(ELITE.ugv.taunt).toBeGreaterThanOrEqual(COMBAT.meleeReach)
+  })
+  it('포탑은 가까운 쪽으로 돌고 지나치지 않는다', () => {
+    expect(turnTo(0, 1, 0.4)).toBeCloseTo(0.4)
+    expect(turnTo(0.9, 1, 0.4)).toBe(1)
+    expect(turnTo(3, -3, 0.1)).toBeCloseTo(3.1)
+  })
+})
+
+describe('항공 관제관의 헬기', () => {
+  const foe = (col: number, y: number, o: { type?: 'infantry' | 'tank'; aiming?: boolean; hp?: number } = {}) => ({ col, y, hp: 10, gone: false, type: 'infantry' as 'infantry' | 'tank', aiming: false, ...o })
+  it('적이 가장 많은 두 열 사이로 지나가고, 적이 드물면 아껴 둔다', () => {
+    expect(strafeLane([foe(0, 1), foe(3, 1), foe(4, 2), foe(4, 3), foe(3, 3)])).toBe(3.5)
+    expect(strafeLane([foe(0, 1), foe(4, 2)])).toBeNull()
+    expect(strafeLane([])).toBeNull()
+  })
+  it('여럿이 조준하거나 우두머리가 있으면 적이 적어도 부른다', () => {
+    expect(strafeLane([foe(0, 1, { aiming: true }), foe(1, 2, { aiming: true })])).toBe(0.5)
+    expect(strafeLane([foe(0, 1, { aiming: true })])).toBeNull()
+    expect(strafeLane([foe(2, 1, { type: 'tank' })])).not.toBeNull()
+  })
+  it('한 번 지나갈 때 길 위의 적이 빠짐없이 한 번씩만 맞는다', () => {
+    const foes = [0.1, 1.3, 2.75, 4, 6.9].map((y) => foe(2, y)), off = foe(4, 3), done = new Set<(typeof foes)[number]>()
+    const hits: unknown[] = []
+    for (let y = 7; y >= 0; y -= ELITE.heli.step) for (const f of strafed([...foes, off], 1.5, y, done)) { done.add(f); hits.push(f) }
+    expect(hits).toHaveLength(foes.length)
+    expect(done.has(off)).toBe(false)
   })
 })

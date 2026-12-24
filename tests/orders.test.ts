@@ -25,7 +25,7 @@ describe('작전 카드가 듣는 병사', () => {
   })
 
   it('정예도 소총을 쏘면 철갑탄·급소 사격을 받고, 자주포는 포탄이라 빠진다', () => {
-    for (const list of [SMALL_ARMS, CRIT_CARDS, AIMED]) expect(list.filter(isElite).sort()).toEqual(['commando', 'shingung'])
+    for (const list of [SMALL_ARMS, CRIT_CARDS, AIMED]) expect(list.filter(isElite).sort()).toEqual(['commando', 'heli', 'shingung', 'ugv'])
     expect(orderNow('promote', state([unit('commando', { rank: 4 })]))).toBe('지금은 적용되는 병사가 없습니다')
   })
 

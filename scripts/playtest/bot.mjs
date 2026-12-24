@@ -5,7 +5,7 @@
 // "front": "hill"(그 전선에서 싸운다. 없으면 위병소 "gate"). 저장된 전선은 쓰지 않는다
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
 // "level": 3(모든 병과의 레벨. 없으면 1)
-// "elite": "commando"(데려갈 정예. 보급이 모이는 첫 준비 단계에 부른다. 없으면 정예 없이)
+// "elite": "commando"(데려갈 정예. 둘째 웨이브부터 보급이 되는 첫 준비 단계에 부른다. 없으면 정예 없이)
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(STAGES의 웨이브와 엄폐물은 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -45,7 +45,7 @@ async function run(o) {
       s.board.stack(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
-  const rowsFor = (c) => c === 'commando' ? [1, 0, 2] : c === 'shingung' ? [1, 2, 0] : c === 'k9' ? [2, 1, 0] : o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
+  const rowsFor = (c) => c === 'commando' ? [1, 0, 2] : c === 'shingung' ? [1, 2, 0] : c === 'k9' ? [2, 1, 0] : c === 'ugv' ? [0, 1, 2] : o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
   const place = () => { for (const b of units().filter((u) => u.zone === 'bench')) { let done = false
     for (const r of rowsFor(b.unit.card)) { for (const c of (o.mode === 'smart' ? colOrder : [0, 1, 2, 3, 4])) { const i = r * C + c
       if (units().some((u) => u.zone === 'deploy' && u.i === i)) continue
@@ -59,7 +59,7 @@ async function run(o) {
     if (cap && count(c) >= cap && !up) return -99 // 정원이 찬 보직은 바로 진급할 때만 더 산다(상병까지)
     return base + (up ? 2 : stack ? 1 : 0) - count(c) * 0.3 }
   const buyAll = () => { let any = false; for (let g = 0; g < 40; g++) { let best = -1
-    s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= s.supply && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
+    s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= spare() && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
     if (best < 0) return any
     const before = s.supply; s.buy(best); pick(); if (s.supply === before) return any; any = true; merges(); place() } return any }
   const smart = o.mode === 'smart'
@@ -73,7 +73,7 @@ async function run(o) {
   const covers = () => { // 숙련 봇은 아군이 선 열의 맨 앞칸에 모래주머니를 둔다
     if (!smart || o.noCover) return
     const front = {}; for (const d of s.board.deployed()) front[d.col] = Math.min(front[d.col] ?? 9, d.row)
-    for (const c of colOrder) { if (front[c] === undefined || s.supply < 2) continue
+    for (const c of colOrder) { if (front[c] === undefined || spare() < 2) continue
       const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > 0)
       if (!have) s.build(c, front[c]) } }
   const sidestep = () => { // 숙련 봇은 정찰 보고에서 전차가 오는 열을 보고 총 쏘는 병사를 옆 열로 옮긴다(정면은 총알이 튕긴다)
@@ -98,8 +98,11 @@ async function run(o) {
     for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
     if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
     if (aims.length >= 2 && s.rockets.length + aims.filter((e) => e.type === 'rpg').length >= 2) s.takeCover() }
-  const callElite = () => { // 정예는 살 수 있게 되는 첫 준비 단계에 부른다. 등장 장면은 시간을 흘려 끝낸다
-    if (!o.elite || !s.elite || s.supply < CARDS[o.elite].cost) return
+  let called // 정예를 부른 웨이브
+  const spare = () => s.supply - (o.elite && !called && s.wave > 1 ? Math.max(0, CARDS[o.elite].cost - D.ECONOMY.baseIncome - D.ECONOMY.earlyBonus) : 0) // 첫 웨이브에는 다 쓰고, 둘째부터는 다음 준비 단계에 정예를 부를 몫을 남긴다
+  const callElite = () => { // 사람처럼 첫 웨이브는 병사로 막고, 그 뒤 살 수 있게 되는 첫 준비 단계에 부른다. 등장 장면은 시간을 흘려 끝낸다
+    if (!o.elite || !s.elite || s.wave < 2 || s.supply < CARDS[o.elite].cost) return
+    called = s.wave
     s.callElite(); for (let k = 0; k < 50 && s.entering > 0; k++) s.update(0, 100)
     if (!units().some((u) => u.unit.card === o.elite)) throw new Error('정예가 나오지 않음'); place() }
   const prep = () => {
@@ -107,7 +110,7 @@ async function run(o) {
     if (o.ads && s.store.supplyAdsLeft > 0) s.adSupply()
     callElite()
     if (s.wave > 1) covers() // 카드를 사기 전에 무너진 엄폐부터 다시 세운다
-    for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
+    for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && spare() >= 3 && k < 12) { s.reroll(); continue } break } }
     sidestep()
     covers()
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
@@ -150,7 +153,7 @@ async function run(o) {
   if (cur) waves.push(cur)
   const buys = {}, cmds = {}; for (const e of s.runEvents) { if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1; if (e.e === 'command') cmds[e.kind] = (cmds[e.kind] ?? 0) + 1 }
   const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
-  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, left: left(), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, left: left(), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed, called }
 }
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
