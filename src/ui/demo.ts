@@ -126,7 +126,7 @@ const V2_STEPS: Record<string, () => void> = {
   },
   'coach-go': () => {
     v2Prep({ wave: 1, orders: [], synergies: [] })
-    coach({ id: 'go', text: '배치가 끝나면 전투 투입!', anchor: 'go' })
+    coach({ id: 'go', text: '배치가 끝나면 교전 시작!', anchor: 'go' })
   },
   'coach-field': () => {
     v2Fight({ wave: 3, orders: [], synergies: [] }) // 조준 예고를 하는 적은 3웨이브에 처음 나온다

@@ -75,19 +75,35 @@ export const CARDS: Record<
 // GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
 export type Specialty = 'A' | 'B'
 export const SPECIALTIES = {
-  rifle: { A: { name: '사수', description: '사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '사거리 −1칸, 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
-  sniper: { A: { name: '정밀', description: '첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
-  blower: { A: { name: '방벽', description: 'HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
-  cook: { A: { name: '영양', description: '회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
-  miner: { A: { name: '다량 매설', description: '지뢰 토큰 +1', tokens: 1 }, B: { name: '부비트랩', description: '폭발 범위 안 적 1초 기절', stun: 1 } },
-  chem: { A: { name: '제독', description: '제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '직접 공격에 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
-  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
-  mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
-  antitank: { A: { name: '철갑', description: '장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
-  signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격 +1회 추가', charges: 1 } },
-  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
-  engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
+  rifle: { A: { name: '사수', description: '멀리 쏘지만 느리다. 사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '가까이서 빠르고 세다. 사거리 −1칸, 공격 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
+  sniper: { A: { name: '정밀', description: '맨 처음 맞은 적이 크게 다친다. 첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '한 줄로 선 적을 더 잘 꿰뚫는다. 사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
+  blower: { A: { name: '방벽', description: '더 오래 버티고 공격을 대신 받는다. HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '더 멀리, 더 자주 바람을 쏜다. 밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
+  cook: { A: { name: '영양', description: '한 번에 더 많이 치료한다. 회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브를 막을 때마다 보급을 더 받는다. 보급 +1', supply: 1 } },
+  miner: { A: { name: '다량 매설', description: '지뢰를 하나 더 묻는다. 지뢰 +1', tokens: 1 }, B: { name: '부비트랩', description: '지뢰를 밟은 적이 멈춘다. 폭발 범위 안 적 1초 기절', stun: 1 } },
+  chem: { A: { name: '제독', description: '독가스를 더 넓게, 더 빨리 지운다. 제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '총에 맞은 적이 계속 피해를 입는다. 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
+  medic: { A: { name: '응급처치', description: '더 빨리, 온전하게 일으킨다. 소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '곁에 있는 아군이 덜 다친다. 인접 아군 받는 피해 −10%', damageMult: 0.9 } },
+  mortar: { A: { name: '고폭', description: '포탄이 더 넓게 터진다. 폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '포탄에 맞은 적이 피해를 더 받는다. 착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
+  antitank: { A: { name: '철갑', description: '단단한 적을 더 세게 때린다. 장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '더 자주 쏜다. 공격 간격 ×0.7', interval: 0.7 } },
+  signal: { A: { name: '지휘', description: '곁에 있는 아군이 더 빨리 쏜다. 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격을 더 부른다. +1회(판에 한 번)', charges: 1 } },
+  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에서 적을 더 잘 멈춘다. 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '빨리 쏘지만 가까이만 닿는다. 공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
+  engineer: { A: { name: '보강', description: '모래주머니를 더 많이 고친다. 수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 더 빨리 다시 세운다. 걸리는 시간 절반', rebuild: 0.5 } },
 } as const
+// 병사 소개 카드(V2-DESIGN §6.7). row는 칸 그림에서 설 배치 줄(0이 맨 앞). 사거리·능력 숫자는 rules가 계산하므로 여기 적지 않는다
+// helper: 적을 직접 쏘지 않는 병과. "잘 잡는 적" 대신 "이럴 때 좋다"로 보여 준다
+export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: string; row: number; helper?: true }> = {
+  rifle: { does: '가까운 적을 쉬지 않고 쏩니다.', good: '보병, 군견', spot: '모래주머니 바로 뒤', row: 0 },
+  sniper: { does: '멀리 있는 적을 한 발에 꿰뚫습니다.', good: '지휘관, 한 줄로 선 적', spot: '맨 뒷줄', row: 2 },
+  blower: { does: '다가온 적을 밀어내고 대신 맞아 줍니다.', good: '군견, 돌격병', spot: '맨 앞줄', row: 0 },
+  cook: { does: '곁에 있는 다친 아군을 치료합니다.', good: '앞줄이 자꾸 다칠 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
+  miner: { does: '전투 전에 지뢰를 묻고 총도 쏩니다.', good: '뭉쳐서 오는 적', spot: '가운뎃줄', row: 1 },
+  chem: { does: '독가스를 지우고 총도 쏩니다.', good: '보병. 독가스가 올 때 꼭 필요', spot: '아군 한가운데', row: 1 },
+  medic: { does: '쓰러진 아군을 바로 일으킵니다.', good: '병사가 자주 쓰러질 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
+  mortar: { does: '멀리 있는 적 무리에 포탄을 떨어뜨립니다. 두 칸보다 가까운 적은 못 쏩니다.', good: '뭉쳐 있는 적', spot: '맨 뒷줄', row: 2 },
+  antitank: { does: '단단한 적을 먼저 노려 크게 때립니다.', good: '장갑차, 방패병, 강화 군견', spot: '모래주머니 바로 뒤', row: 0 },
+  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다. 처음 세우면 K9 포격도 한 번 늘어납니다(판에 한 번만).', good: '센 병사가 모여 있을 때', spot: '사격하는 병사들 사이', row: 1, helper: true },
+  mg: { does: '계속 쏴서 적을 멈춰 세웁니다.', good: '방패병, 몰려오는 보병', spot: '모래주머니 바로 뒤', row: 0 },
+  engineer: { does: '있는 모래주머니를 고치고 다시 세웁니다. 새로 짓지는 않습니다.', good: '폭파조가 올 때', spot: '앞줄 가운데', row: 0, helper: true },
+}
 export const CHARACTERS = {
   rifle: { name: '{이름}', intro: '방금 자대에 온 신병', quotes: ['총은 몸이 기억한다.', '이제 눈 감고도 쏩니다.', '말년엔 총알도 아낍니다.'] },
   sniper: { name: '이상병', intro: '말수 적은 K14 사수', quotes: ['숨 한 번, 방아쇠 한 번.', '한 줄이면 충분합니다.', '조준경 너머로 다 보입니다.'] },
@@ -171,6 +187,8 @@ export const ROOKIE: { card: CardKey; name: string; col: number; row: number } =
 
 // board.ts가 쓰는 화면 상수. 숫자 색은 Graphics·카메라 배경용, 글자 색은 CSS 문자열이다
 export const UI = {
+  entryLift: 128, // 짧은 화면에서 진입로 맨 위(y 0)를 내려 그리는 논리 px. 화면이 그만큼 길면 0이 된다
+  shopScroll: 250, // 준비 단계에 상점이 대기석을 가리지 않게 카메라를 올리는 한도(논리 px)
   colors: {
     bg: 0x141c26,
     entry: 0x2a3644,
@@ -185,7 +203,9 @@ export const UI = {
     hlHover: 0xffffff, // 손가락 아래 칸 윤곽
     hitFlash: 0xffffff, // 피격 번쩍임(붉은색 금지)
     laneFlash: 0xbfe6ff, // 최후 저지선 열 섬광(밝은 청백색)
-    lineUsed: 0x5a5a4a, // 쓴 최후 저지선 표시(방어선 띠 위, 노란 띠보다 어두운 회황색)
+    lineUsed: 0x1b2026, // 꺼진 저지선(방어선 띠 위의 어두운 칸)
+    lineCross: 0x8d8f86, // 꺼진 저지선의 ×
+    lineBreach: 0xfff3c4, // 방금 뚫린 열과, 저지선을 대신 내준 열까지 잇는 표시
     tracer: 0xffe066, // 아군 탄 궤적
     snipe: 0xffffff, // 저격 흰 선
     wind: 0xbfe6ff, // 송풍 파동(청백색)
@@ -221,11 +241,14 @@ export const UI = {
     fallSink: 12, // 쓰러지며 가라앉는 높이
     laneFlashMs: 200,
     laneFlashAlpha: 0.7,
+    allyBlastAlpha: 0.6, // 우리 칸에 떨어진 폭발 그림(크기·흔들림·빛은 그대로)
     fallenAlpha: 0.35, // 쓰러진 아군 카드 알파
+    labelDepth: 60, // 아군 이름·체력·계급. 폭발·불·가스·조준 원(최대 51)보다 위, 큰 글자(FX2.depth.text 61)보다 아래
     enemyDepth: 10, // 카드(0)보다 위, fx(fxDepth)보다 아래
     spawnFadeMs: 300, // 적이 나타날 때 알파 0 -> 1
-    lineUsedPx: 22, // 소진 표시 글자 크기
-    lineUsedInset: 8, // 소진 표시 사각형 좌우 여백(한쪽)
+    lineUsedInset: 4, // 꺼진 칸의 좌우 여백(한쪽)
+    lineCross: { r: 11, w: 5 }, // 꺼진 칸 가운데 ×의 반지름과 굵기
+    lineBreach: { ms: 900, alpha: 0.95, linkMs: 1300, linkH: 10, dot: 13 }, // 뚫린 칸이 한 번 빛나고, 대신 쓴 칸까지 선이 이어졌다 사라진다
     msPerSec: 1000, // 초 -> 밀리초(연출 시차 변환)
     muzzleDy: 56, // 총구 위치: 카드 중심에서 위로
     tracerW: 4, // 탄 궤적 굵기
@@ -240,7 +263,6 @@ export const UI = {
     reviveScale: 1.4, // 부활 번쩍임이 커지는 배율
     reviveAlpha: 0.9,
     reviveMs: 400,
-    supportPickAlpha: 0.25, // 열 고르기 강조 알파
     supportLineW: 10, // K9 포격 예고선 굵기
     supportLineAlpha: 0.85,
   },
@@ -250,6 +272,7 @@ export const UI = {
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
     line: '위병소 방어선',
+    pickLeft: '남은 시간', // K9·수류탄 자리를 고르는 동안
     fontPx: 26,
     fontFamily: 'sans-serif',
     color: '#ffffff',
@@ -257,7 +280,6 @@ export const UI = {
     healColor: '#66ff99', // 회복 숫자(초록)
     labelColor: '#cfd8dc',
     lineLabelColor: '#2b2b2b', // 노란 방어선 띠 위 라벨(밝은 라벨색은 안 읽힌다)
-    lineUsed: '저지선 소진',
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
     bannerIntro: '적 침투 — 병력을 배치하라',
@@ -265,14 +287,16 @@ export const UI = {
     coach: {
       buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
       place: { anchor: 'field', text: '대기석의 병사를 끌어 전선에 놓으세요. 모래주머니 뒤가 안전합니다' },
-      go: { anchor: 'go', text: '배치가 끝나면 전투 투입!' },
+      go: { anchor: 'go', text: '배치가 끝나면 교전 시작!' },
       build: { anchor: 'field', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다' },
       counter: { anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다' },
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
     },
     bannerFlag: '대규모 적 접근!',
+    bannerFinal: '최종 방어전 · 장갑차', // 뒤에 대수가 붙는다
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
+    bannerBossDown: '장갑차 격파',
     bannerRevive: '긴급 부활 — 저지선 3개 복구',
     // ?scene=log 기록 화면(GDD §11). 열마다 쓰는 짧은 말은 별도 키로 둔다
     logTitle: '판 기록',
@@ -298,7 +322,7 @@ export const UI = {
     logTimes: '회',
   },
   // 카드 도형 치수. LAYOUT.cell 기준 좌표이며 카드 중심이 원점이다. rank는 계급 작대기 묶음
-  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
+  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, nameStroke: '#141c26', nameStrokeW: 5, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
   // 카드 위 체력바. 카드 중심 기준 좌표, lowRatio 이하면 low 색
   bar: { w: 80, h: 10, y: -56, bg: 0x141c26, ok: 0x66ff99, low: 0xffe066, lowRatio: 0.4 },
   // 카메라 흔들림(ms, 세기)
@@ -310,7 +334,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
+  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, warnLineW: 5, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
@@ -332,6 +356,10 @@ export const FX = {
   textPoolMax: 30, // 숨겨 둔 글자 전체 상한(글자마다 텍스처라 무한정 쌓지 않는다)
   autoLowFps: 40, // 이 프레임 속도 아래가 autoLowSec 이어지면 연출을 절반으로 낮춘다(세션 동안 유지)
   autoLowSec: 2,
+  winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
+  noticeEverySec: 1, // 남은 적·모두 부상 배너를 다시 띄우는 간격(배너는 1.5초 뒤 꺼진다)
+  noticeLeftMax: 5, // 남은 적이 이 수 이하일 때만 알린다(많을 때는 계속 떠 있어 눈에 걸리기만 했다)
+  noticeHoldSec: 1.5, // 장갑차 격파 배너를 덮지 않는 시간
   autoLowGraceSec: 3, // 판 시작 직후 로딩 끊김은 세지 않는다
   lowScale: 0.5, // ?fx=low 일 때 개수 배율
   lowValue: 'low',
@@ -452,22 +480,35 @@ export const ENEMIES: Record<
   commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
-// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 잡는 법 한 줄(tip). sec 뒤나 누르면 사라진다
-export const ENEMY_GUIDE = {
-  sec: 12,
+// 정찰 보고: 준비하는 동안 줄마다 무엇이 몇 명 오는지 보여 준다. danger는 위험한 순서(앞이 더 위험)
+export const SCOUT = {
+  danger: ['boss', 'rpg', 'mgteam', 'marksman', 'commander', 'sapper', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
+  none: '없음',
+  // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
+  strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
+}
+
+// 조준·거치하는 적에게 누구나 할 수 있는 대응. 결과 화면(goals.waveAdvice)도 같은 말을 쓴다
+export const AIM_TIP = '조준하면 바로 누르세요. 공격이 끊깁니다.'
+
+// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 대응(tips). sec 뒤나 누르면 사라진다
+// tips는 앞에서부터 보고 card가 이번 판 편성에 있는 첫 줄을 보여 준다(rules.guideTip). 마지막은 card 없이 명령만으로 할 수 있는 것이다
+export type GuideTip = { card?: CardKey; text: string }
+export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; tips: readonly GuideTip[] }> } = {
+  sec: 8, // 한 종류마다. 여럿이면 차례로 보여 준다
   text: {
-    infantry: { act: '걸어오며 총을 쏜다.', tip: '모래주머니 뒤에 소총수를 세운다.' },
-    dog: { act: '빠르게 달려와 문다.', tip: '제설병이 밀어내는 사이에 쏜다.' },
-    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tip: '기관총사수로 묶거나 지뢰를 깐다.' },
-    sapper: { act: '모래주머니에 폭약을 붙인다.', tip: '달려올 때 눌러서 집중 사격한다.' },
-    mgteam: { act: '자리를 잡고 아군을 제압한다.', tip: '거치하는 동안 눌러서 끊는다.' },
-    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tip: '대전차병과 K9 포격이 잘 듣는다.' },
-    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병과 지뢰에 약하다.' },
-    commander: { act: '가까운 적을 빠르게 한다.', tip: '저격수가 먼저 노린다.' },
-    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병과 지뢰에 약하다.' },
-  } satisfies Record<EnemyType, { act: string; tip: string }>,
+    infantry: { act: '걸어오며 총을 쏜다.', tips: [{ card: 'rifle', text: '모래주머니 뒤에 소총수를 세우세요.' }, { text: '뭉쳐서 오면 수류탄을 던지세요.' }] },
+    dog: { act: '빠르게 달려와 문다.', tips: [{ card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'rifle', text: '소총수를 앞줄에 세우세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tips: [{ text: AIM_TIP }] },
+    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tips: [{ card: 'mg', text: '기관총사수로 묶으세요.' }, { card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '몰려오면 수류탄을 던지세요.' }] },
+    sapper: { act: '모래주머니에 폭약을 붙인다.', tips: [{ text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    mgteam: { act: '자리를 잡고 아군을 제압한다.', tips: [{ text: AIM_TIP }] },
+    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tips: [{ card: 'antitank', text: '대전차병을 세우고 K9 포격을 쏘세요.' }, { text: '장갑차가 있는 열에 K9 포격을 쏘세요.' }] },
+    shield: { act: '방패로 총알 피해를 줄인다.', tips: [{ card: 'antitank', text: '대전차병이 방패째 뚫습니다.' }, { card: 'mg', text: '기관총사수로 멈춰 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '방패병이 선 열에 K9 포격을 쏘세요.' }] },
+    commander: { act: '가까운 적을 빠르게 한다.', tips: [{ card: 'sniper', text: '저격수가 먼저 노립니다.' }, { text: '먼저 눌러서 집중 사격하세요.' }] },
+    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tips: [{ text: AIM_TIP }] },
+    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+  },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -756,16 +797,53 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
 // 첫 판 안내: 조준 끊기를 처음 배우는 동안 시간을 늦춘다. slowSec은 한 판에 늦출 수 있는 실제 초의 합
 export const COACH = { slow: 0.3, slowSec: 12, crowd: 2, doneWave: 3 } // doneWave: 이 웨이브를 넘겼거나 한 번 끊어 봤으면 다음 판부터 안내하지 않는다
 
+// V2-DESIGN §6.7 훈련 한 판. 위에서부터 하나씩 한다. no는 설계 표의 단계 번호(?step=N), 넘어가는 조건은 rules.trainingDone
+// text: 말풍선, aim: 위치를 고르는 동안의 말풍선, after: 볼 것을 본 뒤의 말풍선(읽고 누르면 넘어간다)
+// button: 켜 둘 명령 버튼, aims: 이만큼 함께 조준해야 말풍선이 뜬다(그동안 시간을 늦춘다), foes: 나오는 적 [종류, 열, y]
+type TrainingStep = { no: number; id: string; anchor: 'field' | 'top' | 'shop' | 'go' | 'command'; text: string; aim?: string; after?: string; button?: 'cover' | 'grenade' | 'support'; aims?: number; foes?: readonly (readonly [EnemyType, number, number])[] }
+export const TRAINING = {
+  supply: 3, // 소총수 두 장에 한 장 여유
+  offers: ['sniper', 'rifle', 'blower', 'rifle', 'cook'] as readonly CardKey[], // 소총수만 살 수 있다
+  gap: 1.6, // 해낸 뒤 결과를 보고 다음 단계로 가는 초
+  holdSec: 0.3, // 시킨 일을 하기 전까지 아군은 쏘지 않는다(적이 먼저 쓰러지지 않게)
+  guard: { floor: 0.5, mult: 0.2 }, // 부상 단계 전에는 HP가 이 비율 아래로 내려가지 않고 피해도 줄어든다
+  leftHp: 20, // 단계를 마치면 남은 적은 이 HP로 멈춰 서서 아군이 마무리한다
+  downSec: 4, // 부상 단계에서 스스로 돌아오기까지. 실제 전투(DOWN.baseSec)보다 짧게 보여 준다
+  place: [1, 0] as readonly [number, number], // 놓으라고 짚어 주는 칸 [열, 배치 행]
+  mark: { color: 0xffe066, lineW: 5, hz: 1.2 }, // 짚어 주는 칸의 테두리. 실제 시간으로 깜빡여 배속과 상관없다
+  steps: [
+    { no: 1, id: 'buy', anchor: 'shop', text: '소총수 카드를 눌러 데려오세요' },
+    { no: 2, id: 'place', anchor: 'field', text: '병사를 끌어 모래주머니 뒤에 놓으세요' },
+    { no: 3, id: 'again', anchor: 'shop', text: '소총수를 한 장 더 데려오세요' },
+    { no: 3, id: 'merge', anchor: 'field', text: '' }, // 장수는 rules.trainingText가 RANKS에서 만든다
+    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 교전 시작!' },
+    { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
+    { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
+    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', after: '지휘력은 시간이 지나거나 적을 쓰러뜨리면 찹니다', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
+    { no: 8, id: 'support', anchor: 'command', text: 'K9 포격을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
+    { no: 9, id: 'line', anchor: 'top', text: '적이 방어선에 닿으면 저지선이 터집니다', after: '저지선 한 칸을 썼습니다. 다섯 칸을 다 쓰면 집니다', foes: [['assault', 3, 4.4]] },
+    { no: 10, id: 'down', anchor: 'top', text: '쓰러진 병사는 잠시 뒤 스스로 돌아옵니다', after: '같은 웨이브에 또 쓰러지면 더 오래 걸립니다', foes: [['marksman', 3, 1.8]] },
+  ] as const satisfies readonly TrainingStep[],
+  end: { title: '훈련 끝', text: '이제 위병소를 지켜라.', button: '생활관으로' },
+}
+
 export const V2_FX = {
-  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
+  aim: { color: 0xff5a3c, fill: 0.06, line: 1, lineW: 5, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
+  // 위치 고르기. lane: K9 열 칸, field·range: 수류탄을 던질 수 있는 테두리와 떨어질 범위, timer: 남은 시간 막대(상단 막대 바로 아래)
+  aimPick: {
+    lane: { inset: 5, fill: 0.07, line: 0.95, lineW: 5 },
+    field: { line: 0.55, lineW: 3 },
+    range: { fill: 0.16, line: 1, lineW: 5, start: { col: 2, y: 2 } },
+    timer: { h: 12, dy: 6, bg: 0x141c26, bgAlpha: 0.85, fontPx: 26, textDy: 28 },
+  },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },
   rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
-  down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
+  down: { text: '복귀', unit: '초', color: '#ffe9a8', background: '#141c26', padding: { x: 6, y: 3 }, fontPx: 24, dy: -4 },
   suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
-  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 26 }, // 기관총조에 사격이 늦춰진 아군
+  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 14 }, // 기관총조에 사격이 늦춰진 아군
   command: { color: 0xb79cff, fill: 0.07, line: 0.6, lineW: 3, markW: 18, markH: 12, dy: 10, text: '지휘 공백!', textColor: '#d9c8ff' }, // 지휘관의 범위와 빨라진 적
 }

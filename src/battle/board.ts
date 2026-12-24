@@ -2,12 +2,13 @@ import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
-import { addSprite, applyRankArt, hasArt, setupMotion, promoteMotion } from './art'
+import { createSky, type Sky } from './sky'
+import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
-import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, type FlowPhase, type Spot } from '../rules'
+import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, squashY, unsquashY, type FlowPhase, type Spot } from '../rules'
 
 // rules.Unit 확장. 인물 이름은 이동·합성 때 그대로 물려받는다
-export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number }
+export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number; kills?: number } // kills: 이번 판에 쓰러뜨린 적. 겹치면 합친다
 export type MineToken = { anti: boolean; stun: boolean }
 export type Zone = 'deploy' | 'bench' | 'sell'
 export type BoardUnit = Spot & { unit: Unit }
@@ -31,8 +32,11 @@ export type Board = {
   lock(on: boolean): void
   // 논리 좌표(열, 칸 단위 y: 적 진입 구역 맨 위 = 0) -> 월드 좌표(화면 내림 포함)
   toScreen(col: number, y: number): { x: number; y: number }
+  // 월드 좌표 -> 논리 좌표(toScreen의 반대). 누른 자리를 읽을 때 쓴다
+  toCell(x: number, y: number): { col: number; y: number }
   // LAYOUT 기준 y -> 월드 y(화면 내림 포함)
   worldY(baseY: number): number
+  sky: Sky // 웨이브마다 바뀌는 하늘빛
   // 배치 구역에 놓인 카드(대기석 제외)
   deployed(): { unit: Unit; col: number; row: number; view: GameObjects.Container }[]
   setPhase(phase: FlowPhase): void
@@ -45,6 +49,8 @@ export type Board = {
   mines(): { col: number; row: number; anti: boolean; stun: boolean }[]
   // 묻힌 지뢰 제거(연출은 호출한 쪽)
   detonate(col: number, row: number): void
+  // 방어선 띠의 글자를 켜고 끈다(꺼진 저지선 표시와 겹치지 않게)
+  showLineLabel(on: boolean): void
 }
 
 // 배치 칸 번호
@@ -63,13 +69,16 @@ export function drawRank(gfx: GameObjects.Graphics, rank: number): void {
 
 const labelStyle = (color: string) => ({ fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color })
 
-export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void }): Board {
+export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
   const { dy } = opts
+  // keep(훈련): 병사를 팔거나 배치 구역에서 빼지 못한다. 배울 병사가 없어지면 훈련이 막힌다
+  const allowed = (from: Zone, to: Zone, outcome: ReturnType<typeof dropOutcome>) => !(opts.keep && (to === 'sell' || (to === 'bench' && from === 'deploy'))) && dropAllowed(phase, from, to, outcome)
   const { cell, cols, marginX } = LAYOUT
   // 판 전체를 dy만큼 내린다. HUD 띠(0~hudH)는 이 컨테이너 밖이라 움직이지 않는다
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
   const bg = hasArt('bg_gate')
   if (bg) scene.add.image(0, 0, 'bg_gate').setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  const sky = createSky(scene)
   const layer = scene.add.container(0, dy)
   const gfx = scene.add.graphics().setAlpha(bg ? ART.gridAlpha : 1)
   layer.add(gfx)
@@ -81,7 +90,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     gfx.lineStyle(UI.stroke, UI.colors.bg).strokeRect(x, y, w, h)
   }
   const label = (text: string, cx: number, cy: number, color: string = UI.text.labelColor) => {
-    layer.add(scene.add.text(cx, cy, text, labelStyle(color)).setOrigin(0.5))
+    const t = scene.add.text(cx, cy, text, labelStyle(color)).setOrigin(0.5)
+    layer.add(t)
+    return t
   }
 
   // 적 진입: 위 끝을 HUD 바로 아래까지 늘려, 화면이 길면 남는 위쪽이 진입로 배경이 된다
@@ -98,7 +109,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.deployY + r * cell, cell, cell, UI.colors.deployCell, true)
   // 방어선
   gfx.fillStyle(UI.colors.line).fillRect(0, LAYOUT.lineY, LAYOUT.width, LAYOUT.lineH)
-  label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
+  const lineLabel = label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
   // 대기석 띠 + 칸 + 판매 칸
   gfx.fillStyle(UI.colors.bench).fillRect(0, LAYOUT.benchY, LAYOUT.width, LAYOUT.benchH)
   const benchTop = LAYOUT.benchY + (LAYOUT.benchH - LAYOUT.benchCell) / 2
@@ -124,7 +135,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   const slotOf = (zone: Zone, i: number) => slots.find((s) => s.zone === zone && s.i === i)
 
   // 화면 dy는 이 두 함수와 위 슬롯 좌표에서만 더한다
-  const toScreen = (col: number, y: number) => ({ x: marginX + (col + 0.5) * cell, y: LAYOUT.entryY + y * cell + dy })
+  const lift = Math.max(0, UI.entryLift - dy) / cell
+  const toScreen = (col: number, y: number) => ({ x: marginX + (col + 0.5) * cell, y: LAYOUT.entryY + squashY(y, lift, LAYOUT.entryRows) * cell + dy })
+  const toCell = (x: number, y: number) => ({ col: (x - marginX) / cell - 0.5, y: unsquashY((y - LAYOUT.entryY - dy) / cell, lift, LAYOUT.entryRows) })
   const worldY = (baseY: number) => baseY + dy
   const deployed = () =>
     slots
@@ -133,7 +146,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
 
   // 카드 도형: 중심 기준 자식 + 크기에 맞춘 배율
   const makeView = (unit: Unit, s: Slot) => {
-    const { inset, initialPx, namePx, nameY, rankX, rankY } = UI.card
+    const { inset, initialPx, namePx, nameY, nameStroke, nameStrokeW, rankX, rankY } = UI.card
     const view = scene.add.container(s.x, s.y)
     const idle = artKey('ally', unit.card, 'idle')
     // 그림이 있으면 사각형 몸통·머리글자 대신 스프라이트(대기 애니메이션 반복), 계급 작대기는 코드가 그린다
@@ -143,10 +156,13 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       const text = scene.add.text(0, 0, CARDS[unit.card].initial, { fontFamily: UI.text.fontFamily, fontSize: `${initialPx}px`, color: UI.text.color }).setOrigin(0.5)
       view.add([body, text])
     }
+    // 이름표(이름·계급·체력·상태)는 효과보다 위 층에 따로 둔다. 자리는 art.tickMotion이 카드에 맞춘다
+    const plate = scene.add.container(s.x, s.y)
+    view.setData('plate', plate).once('destroy', () => plate.destroy())
     const rank = scene.add.graphics().setPosition(rankX, rankY)
     drawRank(rank, unit.rank)
-    view.add(rank)
-    if (unit.name) view.add(scene.add.text(0, nameY, unit.name, { fontFamily: UI.text.fontFamily, fontSize: `${namePx}px`, color: UI.text.color }).setOrigin(0.5))
+    plate.add(rank)
+    if (unit.name) plate.add(scene.add.text(0, nameY, unit.name, { fontFamily: UI.text.fontFamily, fontSize: `${namePx}px`, color: UI.text.color, stroke: nameStroke, strokeThickness: nameStrokeW }).setOrigin(0.5))
     view.setSize(cell, cell)
     view.setScale(SPRITE_SCALE * (s.size / cell))
     view.setData('rank', rank)
@@ -155,6 +171,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     view.setData('base', idle).setData('motionReady', true)
     setupMotion(view, idle, motionPhase(debug.seed, serial))
     applyRankArt(view, unit.card, unit.rank, unit.name)
+    syncPlate(view)
     return view
   }
 
@@ -215,7 +232,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     if (!next) return done?.()
     const spec = mergeSpecialty(add, unit)
     const name = unit.name ?? add.name
-    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec }, done)
+    const kills = (unit.kills ?? 0) + (add.kills ?? 0)
+    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec, kills }, done)
+    unit.kills = kills
     unit.copies = next.copies
     unit.spec ??= spec
     popupAt(target, stackText(next.copies))
@@ -271,7 +290,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     for (const s of slots) {
       if (s === from) continue
       const outcome = dropOutcome(from.unit as Unit, s.unit)
-      if (!dropAllowed(phase, from.zone, s.zone, outcome)) continue
+      if (!allowed(from.zone, s.zone, outcome)) continue
       const color = s.unit && outcome === 'merge' ? UI.colors.hlMerge : UI.colors.hlOk
       if (s === hover) hl.lineStyle(UI.fx.hlHoverWidth, UI.colors.hlHover, UI.fx.hlAlpha)
       else hl.lineStyle(UI.fx.hlWidth, color, UI.fx.hlAlpha)
@@ -357,7 +376,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     hover = now
     drawHl(from, hover)
     stopFlash()
-    if (hover?.unit && dropOutcome(from.unit as Unit, hover.unit) === 'merge' && dropAllowed(phase, from.zone, hover.zone, 'merge')) {
+    if (hover?.unit && dropOutcome(from.unit as Unit, hover.unit) === 'merge' && allowed(from.zone, hover.zone, 'merge')) {
       const a = from.unit as Unit
       const next = merge(a, hover.unit)
       if (next) hint.setText(next.rank > hover.unit.rank ? `${RANKS.names[next.rank - 1]} 진급!` : stackText(next.copies)).setPosition(hover.x, hover.y - UI.fx.stackHintDy).setVisible(true)
@@ -380,11 +399,11 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       const deploy = slots.filter((s) => s.zone === 'deploy')
       const i = nearestEmpty(deploy.map((s) => ({ x: s.x, y: s.y, free: s === from || !s.unit })), view.x, view.y)
       const dest = i === null ? from : (deploy[i] as Slot)
-      return dest === from || !dropAllowed(phase, from.zone, 'deploy', 'move') ? snap(view, from.x, from.y) : moveTo(from, dest)
+      return dest === from || !allowed(from.zone, 'deploy', 'move') ? snap(view, from.x, from.y) : moveTo(from, dest)
     }
-    if (target.zone === 'sell') return dropAllowed(phase, from.zone, 'sell', 'move') ? sellFrom(from) : snap(view, from.x, from.y)
+    if (target.zone === 'sell') return allowed(from.zone, 'sell', 'move') ? sellFrom(from) : snap(view, from.x, from.y)
     const outcome = dropOutcome(from.unit as Unit, target.unit)
-    if (!dropAllowed(phase, from.zone, target.zone, outcome)) return snap(view, from.x, from.y)
+    if (!allowed(from.zone, target.zone, outcome)) return snap(view, from.x, from.y)
     if (outcome === 'move') return moveTo(from, target)
     if (outcome === 'merge') return mergeInto(from, target)
     // 자리 바꿈(병장끼리·계급 불일치 포함): 상대를 먼저 보관한 뒤 서로 옮긴다
@@ -533,6 +552,8 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     move,
     dealDeck,
     toScreen,
+    sky,
+    toCell,
     worldY,
     deployed,
     setPhase: (p) => (phase = p),
@@ -544,6 +565,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
         const slot = active.getData('slot') as Slot
         scene.tweens.killTweensOf(active)
         active.setPosition(slot.x, slot.y).setDepth(0)
+        syncPlate(active) // 멈춘 동안에는 매 프레임 맞추지 않는다
       }
       active = null
       hover = null
@@ -558,5 +580,6 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     bury,
     mines: () => buried.map(({ col, row, anti, stun }) => ({ col, row, anti, stun })),
     detonate,
+    showLineLabel: (on) => lineLabel.setVisible(on),
   }
 }

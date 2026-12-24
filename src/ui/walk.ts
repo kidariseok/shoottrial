@@ -4,8 +4,9 @@ import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'pha
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
+import { goalLabel, nextGoal } from '../goals'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, openPanel, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, type PanelKind } from './lobby'
 import {
   getRankName,
   loadAlarmFx,
@@ -79,7 +80,7 @@ const L = {
     { id: 'codex-left-low', x: 0.15, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '광고 보고 병과 해금', kind: 'panel', panel: 'px' },
-    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 전투 투입', kind: 'deploy' },
+    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 출전 준비', kind: 'deploy' },
     {
       id: 'lee',
       x: 206 / W,
@@ -123,6 +124,7 @@ const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
 const HUD_H = 84
+const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
   private offY = 0
@@ -220,6 +222,7 @@ export class WalkScene extends Scene {
     this.game.events.on('blur', release)
     this.events.once('shutdown', () => this.game.events.off('blur', release))
     if (this.alarmOn) playSfx('sfx_siren')
+    lobbyReady()
   }
 
   update(time: number, delta: number): void {
@@ -316,11 +319,12 @@ export class WalkScene extends Scene {
       this.add.rectangle(0, this.offY, W, MAP_H, 0x2a2f26).setOrigin(0, 0).setDepth(-10)
       for (const c of this.colliders) this.add.rectangle(c.x, c.y, c.w, c.h, 0x4b5320).setOrigin(0, 0).setDepth(-9).setStrokeStyle(3, 0x6f7a36)
     }
+    const signMax = H - this.safeBottom - GOAL.up - GOAL.h / 2 - 26 // 짧은 화면에서는 팻말을 목표 상자 위로 올린다
     for (const z of this.zones) {
       if (z.spot.kind === 'npc') continue
       const marker = z.spot.marker
       const x = marker ? marker.x * W : z.x
-      const y = marker ? marker.y * MAP_H + this.offY : z.y
+      const y = Math.min(signMax, marker ? marker.y * MAP_H + this.offY : z.y)
       this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
     }
   }
@@ -444,17 +448,14 @@ export class WalkScene extends Scene {
     bg.setInteractive({ useHandCursor: true }).on('pointerup', () => this.activate())
   }
 
-  // 오른쪽 아래: "열기" 원 버튼(구역 앞에서만) + "전투 투입" 큰 버튼(어디서나, Safe Area 준수)
+  // 오른쪽 아래: "열기" 원 버튼(구역 앞에서만) + "출전 준비" 큰 버튼(어디서나, Safe Area 준수)
   private makeButtons(): void {
     const H = this.scale.height
     const bottomBase = H - this.safeBottom
+    this.makeGoal(bottomBase)
     if (H > this.offY + MAP_H + 20) {
       this.add
-        .text(32, bottomBase - 56, '화면을 드래그해 생활관 이동', {
-          fontFamily: FONT,
-          fontSize: '19px',
-          color: '#a8a28f',
-        })
+        .text(32, bottomBase - 122, '화면을 드래그해 생활관 이동', { fontFamily: FONT, fontSize: '18px', color: '#a8a28f' })
         .setOrigin(0, 0.5)
         .setDepth(905)
     }
@@ -467,9 +468,26 @@ export class WalkScene extends Scene {
 
     const go = this.add.container(W - 110, bottomBase - 56).setDepth(960)
     go.add(this.add.rectangle(0, 0, 190, 84, 0x4a5a22).setStrokeStyle(4, 0xc9a24a))
-    go.add(this.add.text(0, -12, '전투 투입', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
+    go.add(this.add.text(0, -12, '출전 준비', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
     go.add(this.add.text(0, 22, '위병소 방어선으로', { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
     go.setSize(190, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && deploy())
+  }
+
+  // 왼쪽 아래: 다음 목표 하나와 진행 막대. "출전 준비" 버튼과 같은 높이다
+  private makeGoal(bottomBase: number): void {
+    const goal = nextGoal(getLobbySave(), squadUnlocked())
+    const x = 16, w = 480, h = GOAL.h, pad = 14
+    const top = bottomBase - GOAL.up - h / 2
+    const text = (tx: number, ty: number, s: string, size: number, color: string): GameObjects.Text =>
+      this.add.text(tx, ty, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setDepth(906)
+    this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
+    text(x + pad, top + 8, goalLabel(goal), 17, '#e8c35a')
+    text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
+    text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    const gap = 4
+    const cell = (w - pad * 2 - gap * (goal.of - 1)) / goal.of
+    for (let i = 0; i < goal.of; i++)
+      this.add.rectangle(x + pad + i * (cell + gap), top + h - 16, cell, 7, i < goal.now ? 0xe8c35a : 0x2b333b).setOrigin(0, 0).setDepth(906)
   }
 
   private drawStick(): void {

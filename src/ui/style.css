@@ -32,7 +32,7 @@
   --canvas-left-gap: 0px;
   --canvas-right-gap: 0px;
   /* 상점 높이: 1단 버튼 44px + 카드. 대기석을 넘지 않게 화면 비율로 묶는다 (T-131) */
-  --shop-max-height: max(112px, min(calc(var(--game-scale) * 263px), calc(var(--game-scale) * 340px - var(--sa-bottom) - 4px)));
+  --shop-max-height: max(168px, min(calc(var(--game-scale) * 263px), calc(var(--game-scale) * 340px - var(--sa-bottom) - 4px)));
   --panel-radius: 6px;
   --panel-border: 2px solid var(--outline-dark);
   --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
@@ -1600,7 +1600,6 @@ body { height: 100dvh; }
 }
 
 .squad-go {
-  grid-column: 1 / -1;
   min-height: 52px;
   font-size: 16px;
 }
@@ -1635,3 +1634,67 @@ body { height: 100dvh; }
 .specialty-option strong { color: var(--accent-brass); }
 .specialty-option span { font-size: 12px; line-height: 1.6; font-weight: 400; }
 .ui-card-sheet { max-height: 100%; overflow-y: auto; }
+
+/* T-140 결과 화면: 기록 갱신과 다음 목표 */
+.result-record { text-align: center; font-size: 14px; font-weight: 800; color: var(--gold-bright); }
+.goal-text { font-size: 15px; font-weight: 800; color: var(--text-cream); }
+.goal-bar { display: flex; gap: 3px; margin: 6px 0 4px; }
+.goal-bar span { flex: 1; height: 6px; border-radius: 2px; background: #2b333b; }
+.goal-bar span.on { background: var(--gold-bright); }
+
+/* T-140 출전 편성 도움 */
+.squad-advice { grid-column: 1 / -1; font-size: 12px; line-height: 18px; color: var(--text-cream); }
+.squad-advice p { margin: 0; }
+.squad-gap.warn { color: var(--gold-bright); font-weight: 700; }
+.squad-rec { min-height: 52px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.modal-header { word-break: keep-all; }
+
+/* T-140 작전 카드: 지금 편성에 얼마나 듣는지 */
+.order-now { grid-column: 1 / -1; font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--gold-bright); }
+
+/* T-140 고른 작전 카드 다시 보기. 칩은 작아도 누르는 곳은 아래로 넓혀 44px를 넘긴다 */
+button.hud-orders { position: relative; min-width: 48px; height: 20px; padding: 0; border: 0; background: none; font: inherit; justify-content: flex-end; pointer-events: auto; cursor: pointer; }
+button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26px; }
+.order-tip { position: absolute; top: calc(100% + 4px); right: 6px; max-width: min(300px, calc(100% - 12px)); padding: 6px 8px; border: 1px solid var(--gold); border-radius: 6px; background: rgba(11, 14, 18, 0.92); pointer-events: none; }
+.order-tip-line { font-size: 12px; line-height: 1.4; color: var(--text-cream); word-break: keep-all; }
+.order-tip-line strong { margin-right: 6px; color: var(--tier); }
+.order-tip.fight { position: fixed; top: auto; left: calc(var(--sa-left) + 6px); right: calc(var(--sa-right) + 6px); bottom: calc(var(--sa-bottom) + var(--command-height) + 6px); max-width: none; }
+/* 짧은 화면은 정보 줄을 접으므로 표시 줄 바로 아래에 단추 하나만 둔다 */
+@media (max-height: 700px) {
+  .ui-hud:not(.has-boss) .hud-row-info:not(.hidden) { display: contents; }
+  .ui-hud:not(.has-boss) .ui-synergy-rail { display: none; }
+  .ui-hud:not(.has-boss) button.hud-orders { position: absolute; top: calc(100% + 4px); right: 6px; min-width: 48px; height: 44px; justify-content: center; align-items: center; border: 1px solid var(--gold); border-radius: 6px; background: rgba(11, 14, 18, 0.8); color: var(--gold-bright); font-size: 13px; font-weight: 800; }
+  /* 준비 중에는 정찰 보고 띠(battle-v2.css --scout-h)의 5번째 칸을 가리지 않게 그 아래에 둔다 */
+  #ui:not(.phase-fight) .ui-hud:not(.has-boss) button.hud-orders { top: calc(100% + var(--scout-h) + 4px); }
+  #ui:has(.ui-enemy-guide:not(.hidden)) .ui-hud button.hud-orders { visibility: hidden; } /* 적 안내가 떠 있는 몇 초는 같은 자리라 감춘다 */
+  .ui-hud:not(.has-boss) button.hud-orders::before { content: '작전'; }
+  .ui-hud:not(.has-boss) button.hud-orders::after, .ui-hud:not(.has-boss) .hud-orders .order-chip { display: none; }
+  .ui-hud:not(.has-boss) .order-tip:not(.fight) { right: 60px; }
+}
+.ui-hud button.hud-orders.hidden { display: none; }
+
+/* 결과 창에 줄이 모두 뜨는 판도 작은 화면에서 단추가 잘리지 않는다 */
+.result-card { max-height: 100%; overflow-y: auto; }
+
+/* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
+.briefing-tap-hint { margin-top: auto; min-width: 150px; }
+
+/* T-140 게시판 최근 전적 */
+.recent-runs { display: flex; flex-direction: column; gap: 6px; }
+.recent-run { display: grid; grid-template-columns: 34px 1fr 58px 64px; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--text-cream); white-space: nowrap; }
+.recent-run .goal-bar { margin: 0; }
+.recent-run.win .recent-result { color: var(--gold-bright); }
+.recent-run:not(.win) .goal-bar span.on { background: var(--text-dim); }
+.recent-wave, .recent-time { text-align: right; font-variant-numeric: tabular-nums; }
+.recent-empty, .result-record, .result-best { word-break: keep-all; }
+/* T-140 가장 많이 잡은 병사 */
+.with-ace { position: relative; min-height: 44px; padding-left: 52px; }
+.result-ace { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; object-fit: contain; }
+.result-why { word-break: keep-all; }
+.result-advice { margin-top: 6px; }
+
+/* T-140 편성 화면: 함께 이기지 않은 병과와 추천 편성의 상태 */
+.squad-goal { grid-column: 1 / -1; margin: 0; font-size: 12px; line-height: 18px; word-break: keep-all; color: var(--gold-bright); }
+.squad-card .squad-new { color: var(--gold-bright); font-weight: 800; }
+.squad-rec { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.squad-rec small { font-size: 12px; color: var(--gold-bright); }

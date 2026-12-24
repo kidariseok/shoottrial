@@ -1,6 +1,7 @@
 import { Game, Scale, Scene, AUTO, type Types } from 'phaser'
 import { initAudio } from './audio'
 import { BattleScene } from './battle/BattleScene'
+import { LAYOUT, UI } from './data'
 import { debug, initDebugOverlays } from './debug'
 import {
   calculateLogicalHeight,
@@ -13,7 +14,7 @@ import { exitApp, init as initPlatform, isNative, onBack, safeRect } from './pla
 import { load as loadSave } from './save'
 import { startSoundboard } from './soundboard'
 import { startUiDemo } from './ui/demo'
-import { bindDeploy, bindWalk, showLobby, showBriefing, startEntryFlow } from './ui/lobby'
+import { adoptSave, bindDeploy, bindWalk, showLobby, showBriefing, startEntryFlow } from './ui/lobby'
 import { handleBack } from './ui/screens'
 import { WalkScene } from './ui/walk'
 import { startWeb } from './web'
@@ -134,6 +135,7 @@ export function syncBattleCameraForShop(open = battleShopOpen, immediate = false
     logicalHeight: battle.scale.height,
     shopTopCss,
     shopOpen: true,
+    maxScrollY: battle.scale.height - LAYOUT.baseHeight + UI.shopScroll + (bottomPx * battle.scale.height) / canvasRect.height, // 긴 화면의 빈 위쪽과 상점이 떠 있는 아래 여백만큼 더 올린다
   })
   setBattleCameraScrollY(targetY, immediate)
 }
@@ -238,6 +240,7 @@ async function boot(): Promise<void> {
   await initPlatform()
   syncGameScale()
   const saved = await loadSave()
+  adoptSave(saved)
   initAudio(saved.settings)
 
   const rotatedScenes = new Set<string>()
@@ -265,13 +268,13 @@ async function boot(): Promise<void> {
     })
   })
 
-  bindDeploy(() => {
+  bindDeploy((training) => {
     if (!game) return
     battleShopOpen = false
     battleScrollInitialized = false
     game.scene.stop('idle')
     game.scene.stop('walk')
-    game.scene.start('battle')
+    game.scene.start('battle', { training }) // 넘긴 값은 씬에 남으므로 진짜 판도 false를 꼭 넘긴다
   })
 
   // 생활관(걷는 화면)으로: 전투가 돌고 있으면 멈추고 걷는 씬을 시작한다(결과 화면 "생활관"도 이 길로 온다)

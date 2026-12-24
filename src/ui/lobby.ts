@@ -2,17 +2,19 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
-import { defaultSave, load, save, type Save } from '../save'
+import { loadRuns } from '../battle/persist'
+import { clock, notWonWith, RESULT_NAMES } from '../goals'
+import { WAVES } from '../stages'
+import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
-import { squadPool } from '../squad'
-import { cardInfo, cardInfoDetail } from './screens'
+import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
   formatBriefingText,
   getCardInitial,
   getCardName,
   getCardRoleMeta,
-  getCodexRows,
   loadAlarmFx,
   mergeUnlockedCards,
   sanitizeRookieName,
@@ -55,7 +57,7 @@ export const BRIEFING_CUTS = [
 ] as const
 
 let currentSave: Save = defaultSave()
-let onDeployCallback: (() => void) | null = null
+let onDeployCallback: ((training: boolean) => void) | null = null
 let overlayEl: HTMLElement | null = null
 let availableAssets: Set<string> | null = null
 let briefingRequest = 0
@@ -103,7 +105,7 @@ function playBriefingSfxIfPresent(sfxKey: string, assets: Set<string>): void {
   }
 }
 
-export function bindDeploy(onDeploy: () => void): void {
+export function bindDeploy(onDeploy: (training: boolean) => void): void {
   onDeployCallback = onDeploy
 }
 
@@ -170,7 +172,7 @@ export function showFirstRun(): void {
       firstRun: false,
     }
     void save(currentSave).then(() => {
-      void showBriefing(0)
+      void showBriefing(0, true)
     })
   })
 
@@ -178,12 +180,15 @@ export function showFirstRun(): void {
   wrap.appendChild(card)
 }
 
-export async function showBriefing(cutIndex = 0): Promise<void> {
+// first: 이름을 막 적은 사람. 끝까지 보든 건너뛰든 훈련으로 이어진다
+export async function showBriefing(cutIndex = 0, first = false): Promise<void> {
   const wrap = ensureOverlay()
   if (!wrap) return
+  const training = first && debug.coach !== false
+  const leave = async (): Promise<void> => (training ? startTraining() : showLobby())
 
   if (cutIndex < 0 || cutIndex >= BRIEFING_CUTS.length) {
-    await showLobby()
+    await leave()
     return
   }
 
@@ -227,7 +232,7 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
     if (advanced) return
     advanced = true
     briefingRequest++
-    void showLobby()
+    void leave()
   })
 
   topBar.append(stepTag, skipBtn)
@@ -249,7 +254,7 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
   hintEl.textContent =
     cutIndex + 1 < BRIEFING_CUTS.length
       ? '다음 장면 →'
-      : '생활관으로 이동 →'
+      : training ? '훈련 시작 →' : '생활관으로 이동 →'
 
   contentCard.append(titleEl, textEl, hintEl)
   stage.append(topBar, contentCard)
@@ -259,9 +264,9 @@ export async function showBriefing(cutIndex = 0): Promise<void> {
     if (advanced) return
     advanced = true
     if (cutIndex + 1 < BRIEFING_CUTS.length) {
-      void showBriefing(cutIndex + 1)
+      void showBriefing(cutIndex + 1, first)
     } else {
-      void showLobby()
+      void leave()
     }
   }
   hintEl.addEventListener('click', (event) => { event.stopPropagation(); advance() })
@@ -283,16 +288,22 @@ export function bindWalk(onWalk: () => void): void {
 }
 
 export const getLobbySave = (): Save => currentSave
+// 주소로 화면을 바로 열어도(?scene=battle) 결과 화면이 저장된 기록을 본다
+export const adoptSave = (s: Save): void => { currentSave = s }
+// 판이 끝나면 전투가 저장한 값(최고 기록·해금) 위에 고칠 것만 얹는다. 이어서 다시 투입해도 지난 기록이 맞는다
+export async function afterBattle(change: (s: Save) => Save): Promise<void> {
+  currentSave = await patchSave(change)
+}
 export const isPanelOpen = (): boolean => panelOpen
 
-// 전투 투입: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
+// 출전 준비: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
 export function deploy(): void {
   const unlocked = squadUnlocked()
   if (unlocked.length > SQUAD.size) openSquad(unlocked)
   else void launch(squadPool(unlocked, currentSave.squad))
 }
 
-const squadUnlocked = (): CardKey[] => {
+export const squadUnlocked = (): CardKey[] => {
   const keys = mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw())
   return ALL_CARDS.filter((c) => debug.unlock === 'all' || keys.includes(c))
 }
@@ -309,11 +320,17 @@ async function launch(squad: CardKey[]): Promise<void> {
     await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
   }
   launching = false
+  goBattle(false)
+}
+
+function goBattle(training: boolean): void {
   playBgm(null)
   closePanel()
   hideLobbyOverlay()
-  onDeployCallback?.()
+  onDeployCallback?.(training)
 }
+
+export const startTraining = (): void => goBattle(true)
 
 export async function showLobby(): Promise<void> {
   currentSave = await load()
@@ -322,10 +339,34 @@ export async function showLobby(): Promise<void> {
   closePanel()
   hideLobbyOverlay()
   onWalkCallback?.()
+  const card = debug.uiStep?.startsWith('card:') ? debug.uiStep.slice(5) : ''
+  if (card in CARDS) {
+    debug.uiStep = undefined
+    showSoldier(card as CardKey)
+  }
   if (debug.uiStep === 'squad') {
     debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
     deploy()
   }
+}
+
+// 생활관 그림을 다 받은 뒤 WalkScene이 부른다. 받는 중에 훈련으로 넘어가면 같은 그림을 두 번 받는다
+export function lobbyReady(): void {
+  if (!panelOpen && offersTraining(currentSave) && debug.coach !== false) offerTraining()
+}
+
+// 이미 플레이한 저장에 한 번만 권한다. 띄우는 순간 적어 두어 어떻게 닫아도 다시 묻지 않는다
+function offerTraining(): void {
+  currentSave = { ...currentSave, training: 'offered' }
+  void save(currentSave).catch(() => {})
+  const box = el('div', 'lobby-panel-stack training-offer')
+  const go = el('button', 'mil-btn action-go training-offer-go', '훈련하기') as HTMLButtonElement
+  const later = el('button', 'mil-btn training-offer-later', '나중에') as HTMLButtonElement
+  go.type = later.type = 'button'
+  go.addEventListener('click', startTraining)
+  later.addEventListener('click', () => closePanel())
+  box.append(el('p', 'training-offer-text', '전투 방법을 직접 해 보며 익히는 짧은 훈련입니다.'), el('p', 'lobby-panel-note', '나중에 게시판에서 다시 할 수 있습니다. 지금 기록은 그대로입니다.'), go, later)
+  showPanel('훈련 한 판', box)
 }
 
 export function closePanel(): boolean {
@@ -356,6 +397,9 @@ function cardIcon(card: CardKey): HTMLElement {
   return icon
 }
 
+// 도감과 출전 편성이 여는 병사 소개
+const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
+
 function codexBody(): HTMLElement {
   const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
   const grid = el('div', 'lobby-codex-grid')
@@ -366,19 +410,33 @@ function codexBody(): HTMLElement {
     item.disabled = !on
     const icon = on ? cardIcon(cardKey) : el('div', 'lobby-codex-icon', '🔒')
     if (on) {
-      item.addEventListener('click', () => cardInfoDetail(cardKey, 1, {
-        name: cardKey === 'rifle' ? currentSave.name : undefined,
-        rows: getCodexRows(cardKey),
-      }))
+      item.addEventListener('click', () => showSoldier(cardKey))
     }
     item.append(
       icon,
       el('div', 'lobby-codex-name', getCardName(cardKey)),
-      el('div', 'lobby-codex-sub', on ? '인물 · 능력 보기' : '웨이브 5 도달로 해금')
+      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : '웨이브 5 도달로 해금')
     )
     grid.appendChild(item)
   }
   return grid
+}
+
+// 최근 다섯 판, 새 판이 위. 훈련은 판 기록에 남지 않는다
+const RECENT = 5
+function recentRuns(): HTMLElement {
+  const runs = loadRuns().slice(-RECENT).reverse()
+  if (runs.length === 0) return el('p', 'lobby-panel-note recent-empty', '아직 기록이 없습니다. 이 창을 닫고 오른쪽 아래 "출전 준비"를 누르면 첫 판이 시작됩니다.')
+  const box = el('div', 'recent-runs')
+  box.append(el('div', 'lobby-record-label', '최근 전적 (맨 위가 마지막 판)'))
+  for (const r of runs) {
+    const row = el('div', `recent-run ${r.result}`)
+    const bar = el('div', 'goal-bar')
+    for (let w = 1; w <= WAVES.length; w++) bar.append(el('span', w <= r.wave ? 'on' : ''))
+    row.append(el('strong', 'recent-result', RESULT_NAMES[r.result]), bar, el('span', 'recent-wave', `${r.wave}웨이브`), el('span', 'recent-time', clock(r.sec)))
+    box.append(row)
+  }
+  return box
 }
 
 function boardBody(): HTMLElement {
@@ -392,7 +450,10 @@ function boardBody(): HTMLElement {
     closePanel()
     void showBriefing(0)
   })
-  box.append(row, notice, rebrief)
+  const retrain = el('button', 'mil-btn lobby-rebrief-btn lobby-retrain-btn', '훈련 다시 하기') as HTMLButtonElement
+  retrain.type = 'button'
+  retrain.addEventListener('click', startTraining)
+  box.append(row, recentRuns(), notice, rebrief, retrain)
   return box
 }
 
@@ -540,6 +601,23 @@ function openSquad(unlocked: CardKey[]): void {
   const count = el('strong', 'squad-count')
   const note = el('p', 'squad-note')
   note.setAttribute('role', 'status')
+  const gap = el('p', 'squad-gap')
+  const branches = el('p', 'squad-branches')
+  const advice = el('div', 'squad-advice')
+  advice.append(gap, branches)
+  const items = new Map<CardKey, HTMLElement>()
+  const notWon = notWonWith(currentSave)
+  if (notWon.length > 0) grid.append(el('p', 'squad-goal', `아직 함께 이기지 않은 병과 ${notWon.length}종: ${notWon.map(getCardName).join(' · ')}`))
+  // 누르면 화면의 선택만 바뀐다. 저장은 "이대로 출전"에서 한다
+  const rec = el('button', 'mil-btn squad-rec', '추천 편성') as HTMLButtonElement
+  rec.type = 'button'
+  rec.addEventListener('click', () => {
+    picked.clear()
+    for (const c of squadPool(unlocked, RECOMMENDED)) picked.add(c)
+    for (const [c, item] of items) item.setAttribute('aria-pressed', String(picked.has(c)))
+    if (currentSave.settings.haptic) void hapticSelection()
+    paint()
+  })
   const go = el('button', 'mil-btn action-go squad-go', '이대로 출전') as HTMLButtonElement
   go.type = 'button'
   go.addEventListener('click', () => void launch(squadPool(unlocked, [...picked])))
@@ -550,6 +628,14 @@ function openSquad(unlocked: CardKey[]): void {
     note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
     note.classList.toggle('warn', warning !== undefined)
     go.disabled = left > 0
+    const same = isRecommended(unlocked, [...picked])
+    rec.replaceChildren(el('span', '', '추천 편성'), ...(same ? [el('small', '', '지금 편성')] : []))
+    rec.setAttribute('aria-pressed', String(same))
+    const lack = squadGap([...picked])
+    gap.textContent = lack ?? '장갑차 상대·치료·앞줄 병과가 모두 있습니다.'
+    gap.classList.toggle('warn', lack !== null)
+    const on = squadBranches([...picked])
+    branches.textContent = on.length > 0 ? `함께 세우면 켜지는 연계: ${on.join(' · ')}` : '함께 세워 켤 수 있는 연계가 없습니다.'
   }
 
   for (const card of unlocked) {
@@ -558,12 +644,14 @@ function openSquad(unlocked: CardKey[]): void {
     const item = el('button', 'lobby-codex-card unlocked squad-card') as HTMLButtonElement
     item.type = 'button'
     item.setAttribute('aria-pressed', String(picked.has(card)))
+    items.set(card, item)
     item.append(
       cardIcon(card),
       el('div', 'lobby-codex-name', getCardName(card)),
       el('div', 'lobby-codex-sub', `보급 ${CARDS[card].cost} · ${role.role}`),
       el('div', 'lobby-codex-sub', fixed ? '고정 · 시작 신병' : role.summary)
     )
+    if (notWon.includes(card)) item.append(el('div', 'lobby-codex-sub squad-new', '☆ 첫 승리 전'))
     item.addEventListener('click', () => {
       if (fixed) return paint('소총수는 시작 신병과 합쳐야 해서 늘 함께 갑니다.')
       if (!picked.has(card) && picked.size >= SQUAD.size) return paint(`${SQUAD.size}종이 찼습니다. 뺄 병과를 먼저 누르세요.`)
@@ -572,11 +660,18 @@ function openSquad(unlocked: CardKey[]): void {
       if (currentSave.settings.haptic) void hapticSelection()
       paint()
     })
-    grid.appendChild(item)
+    // 버튼 안에 버튼을 둘 수 없어 칸으로 감싸고 "i"를 위에 얹는다
+    const info = el('button', 'squad-info-btn', 'i') as HTMLButtonElement
+    info.type = 'button'
+    info.setAttribute('aria-label', `${getCardName(card)} 소개`)
+    info.addEventListener('click', () => showSoldier(card))
+    const cell = el('div', 'squad-cell')
+    cell.append(item, info)
+    grid.appendChild(cell)
   }
 
   paint()
-  foot.append(count, note, go)
+  foot.append(count, note, advice, rec, go)
   showPanel('출전 편성', grid, foot)
   grid.parentElement?.classList.add('squad-panel')
 }

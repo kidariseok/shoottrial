@@ -1,11 +1,12 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import { COACH,
+import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   ABILITY,
   ART,
   BATTLE,
   BRANCHES,
   BRANCH_FX,
   BRANCH_MIN,
+  FX,
   type Branch,
   CARDS,
   CARD_KEYS,
@@ -131,6 +132,14 @@ export function dropOutcome(dragged: Unit, target: Unit | null): Outcome {
 }
 
 export type SpawnEvent = { t: number; col: number; type: EnemyType }
+
+// 정찰 보고: 줄마다 그 줄로 나오는 적의 수와 그중 가장 위험한 종류(SCOUT.danger). 없으면 null. 군견이 나중에 옮기는 줄은 세지 않는다
+export function scoutLanes(plan: readonly SpawnEvent[]): { type: EnemyType | null; n: number }[] {
+  return Array.from({ length: LAYOUT.cols }, (_, col) => {
+    const here = plan.filter((e) => e.col === col).map((e) => e.type)
+    return { type: SCOUT.danger.find((k) => here.includes(k)) ?? null, n: here.length }
+  })
+}
 
 // 웨이브 출현 계획. wave는 1부터. rand 호출 순서(섞기 -> 항목별 열)가 곧 시드 재현성이다
 export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): SpawnEvent[] {
@@ -555,6 +564,16 @@ export function colAt(x: number): number {
   return c >= 0 && c < LAYOUT.cols ? c : -1
 }
 
+// 짧은 화면에서는 위쪽 정보 막대가 진입로를 가린다. 진입로(rows칸)만 아래로 눌러 그린다: y 0에서 lift칸, rows부터는 0. 규칙의 y는 그대로다
+export const squashY = (y: number, lift: number, rows: number): number => y + lift * Math.max(0, 1 - Math.max(0, y) / rows)
+// squashY의 반대: 누른 자리를 규칙의 y로 되돌린다
+export const unsquashY = (y: number, lift: number, rows: number): number => y >= rows ? y : y <= lift ? y - lift : ((y - lift) * rows) / (rows - lift)
+
+// 누른 자리에서 집중 사격할 적의 번호. reach칸 안에 조준 중인 적이 있으면 그중 가까운 적, 없으면 가장 가까운 적. 거리가 같으면 앞 번호
+export function pickFocus(at: Pos, foes: readonly (Pos & { aiming: boolean })[], reach: number): number | null {
+  return foes.map((f, i) => ({ i, aiming: f.aiming, d: dist(at, f) })).filter((f) => f.d <= reach).sort((a, b) => Number(b.aiming) - Number(a.aiming) || a.d - b.d)[0]?.i ?? null
+}
+
 // ---- 저지선(docs/V2-DESIGN.md §6.6) ----
 
 // 적이 col 열의 방어선에 닿았을 때 쓰는 저지선의 열. 자기 열이 이미 쓰였으면 가장 가까운 열(거리가 같으면 왼쪽)이 대신한다. 남은 것이 없으면 null
@@ -580,6 +599,7 @@ export type RunResult = 'win' | 'lose' | 'quit'
 export type LogEvent =
   | { e: 'run_start'; run: number }
   | { e: 'wave_clear'; wave: number; lines?: number; base_hp?: number; supply: number } // lines: 남은 저지선. base_hp는 저지선 규칙 전의 기록에만 있다
+  | { e: 'line_lost'; wave: number; col: number; type?: EnemyType } // type: 뚫은 적. 저지선 하나를 잃음. col은 적이 뚫은 열(0부터). T-139 전의 기록에는 없다
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }
@@ -671,6 +691,10 @@ export function newEnemies(wave: number, seen: readonly string[] = []): EnemyTyp
   return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
 }
 
+// 처음 만나는 적에게 이번 판 편성으로 할 수 있는 첫 번째 대응
+export const guideTip = (enemy: EnemyType, squad: readonly CardKey[]): string =>
+  ENEMY_GUIDE.text[enemy].tips.find((t) => !t.card || squad.includes(t.card))?.text ?? ''
+
 // 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
 export type CoachId = keyof typeof UI.text.coach
 export function coachId(s: { phase: FlowPhase; wave: number; bench: number; deployed: number; aims: number; countered: boolean }): CoachId | null {
@@ -683,6 +707,39 @@ export function coachId(s: { phase: FlowPhase; wave: number; bench: number; depl
   if (s.phase !== 'fight' || s.aims === 0) return null
   if (!s.countered) return 'counter'
   return s.aims >= COACH.crowd ? 'cover' : null
+}
+
+// ---- 훈련 한 판(V2-DESIGN §6.7). 단계는 data.TRAINING.steps의 순서 그대로다 ----
+export type TrainingId = (typeof TRAINING.steps)[number]['id']
+// bought: 산 장수, bench: 대기석 인원, rank: 가장 높은 계급, did: 이 단계에서 시킨 일을 했다(전투 단계)
+export type TrainingState = { phase: FlowPhase; bought: number; bench: number; rank: number; did: boolean }
+
+export function trainingDone(id: TrainingId, s: TrainingState): boolean {
+  switch (id) {
+    case 'buy': return s.bought >= 1
+    case 'place': return s.bench === 0
+    case 'again': return s.bought >= 2
+    case 'merge': return s.bench === 0 && s.rank >= 2 // 특기를 고르는 동안에는 전투가 멈춰 있어 여기까지 오지 않는다
+    case 'go': return s.phase === 'fight'
+    default: return s.did
+  }
+}
+
+// 지금 할 단계. 이미 끝난 단계는 건너뛴다. did는 지금 단계의 것이라 다음 단계로 이어지지 않는다. 다 했으면 steps.length
+export function nextTraining(i: number, s: TrainingState): number {
+  const step = TRAINING.steps[i]
+  if (!step || !trainingDone(step.id, s)) return Math.min(i, TRAINING.steps.length)
+  return nextTraining(i + 1, { ...s, did: false })
+}
+
+// 설계 표의 단계 번호가 시작하는 자리(?step=N). 없는 번호면 처음부터
+export const trainingAt = (no: number | undefined): number => Math.max(0, TRAINING.steps.findIndex((s) => s.no === no))
+
+export function trainingText(i: number, aiming: boolean, seen: boolean): string {
+  const step = TRAINING.steps[i]
+  if (!step) return ''
+  if (step.id === 'merge') return `같은 병사 위에 겹치세요. ${RANKS.copies.map((n, k) => `${n}장\u00a0${RANKS.names[k]}`).slice(1).join(', ')}`
+  return (seen && 'after' in step ? step.after : aiming && 'aim' in step ? step.aim : step.text)
 }
 
 // 반복 재생하는 애니메이션 키(대기·걷기·달리기·가스). 나머지는 1회
@@ -735,6 +792,44 @@ export function dotTick(remaining: number, dt: number, dps: number, vuln = 0): {
 
 // 정산 호출자는 배치 유닛만 넘기고 클리어 때 한 번 가산한다(쓰러진 유닛 포함).
 export const cookWaveBonus = cookSupplyBonus
+// 상병·병장이 되면 달라지는 점. 소개 카드와 수치 표가 같은 문구를 쓴다. 숫자는 모두 data.ts에서 온다
+export function rankPerks(card: CardKey): { corporal: string; sergeant: string } {
+  const pct = (n: number) => `${Math.round(Math.abs(n) * 100)}%`
+  const { medic, mortar, antitank, signal } = NEW_CARDS
+  const perks: Record<CardKey, [string, string]> = {
+    rifle: [`한 번에 ${ABILITY.burstCount}발 사격`, `공격 간격 −${pct(1 - ABILITY.sergeantRifleInterval)}`],
+    sniper: ['여럿을 꿰뚫어도 피해가 줄지 않음', `처음 맞은 적 ${ABILITY.sniperStun}초 기절`],
+    blower: [`밀어낸 적 ${ABILITY.burnSec}초 화상 · 초당 ${ABILITY.burnDps}`, `기본 밀기 ${ABILITY.knockSergeant}칸`],
+    cook: [`${SPECIALTY_RULES.cookTargets}명 동시 회복`, `회복 범위 ${ABILITY.cookReachSergeant}칸`],
+    miner: [`장갑 지뢰 피해 ×${MINES.bossMult}`, `지뢰 토큰 +${MINES.sergeantBonus}`],
+    chem: [`제독 기본 범위 ${GAS.reach[1]}칸`, `인접 아군 직접 공격 +${pct(GAS.sgtBuff - 1)}`],
+    medic: [`소생 후 ${medic.protectionSec}초 받는 피해 −${pct(1 - medic.protectionMult)}`, `웨이브당 소생 ${medic.sergeantUses}회`],
+    mortar: [`${mortar.secondShotDelay}초 뒤 같은 위치에 두 번째 발사`, `폭발 반지름 +${mortar.sergeantRadius}칸 · 낙하 지연 ${mortar.sergeantDelay}초`],
+    antitank: [`명중 대상 ${antitank.stunSec}초 기절`, '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다'],
+    signal: [`버프 범위 ${signal.corporalReach}칸`, `K9 포격 피해 ×${signal.sergeantSupport}`],
+    mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
+    engineer: [`수리량 ×${ENGINEER.corporalRepair}`, `작업 범위 +${ENGINEER.sergeantReach}칸`],
+  }
+  const [corporal, sergeant] = perks[card]
+  return { corporal, sergeant }
+}
+
+// 병사 소개의 칸 그림: 가운데 열 row행에 선 이등병이 닿는 칸. 줄은 진입로 맨 위부터 배치 구역 맨 아래까지다
+export function reachCells(card: CardKey, row: number): { cells: boolean[][]; at: { col: number; row: number }; label: string } {
+  const at = { col: Math.floor(LAYOUT.cols / 2), row: GRID.deployTop + row }
+  const aura = { cook: cookReach(1, 1), medic: CARDS.medic.range, signal: signalReach(1), engineer: engineerReach(1) }[card as string]
+  const min = card === 'mortar' ? NEW_CARDS.mortar.minRange : 0
+  const max = attackRange(card)
+  const cells = Array.from({ length: GRID.deployTop + LAYOUT.deployRows }, (_, r) => Array.from({ length: LAYOUT.cols }, (_, c) => {
+    if (c === at.col && r === at.row) return false
+    if (aura !== undefined) return r >= GRID.deployTop && withinReach(c - at.col, r - at.row, aura) // 아군을 돕는 병과는 배치 구역 안에서만 쓸모가 있다
+    const d = Math.hypot(c - at.col, r - at.row)
+    return d <= max + COMBAT.tieEps && d >= min - COMBAT.tieEps
+  }))
+  const whole = max >= Math.hypot(LAYOUT.cols - 1, cells.length - 1)
+  return { cells, at, label: aura !== undefined ? `둘레 ${aura}칸` : min ? `${min}~${max}칸` : whole ? '판 전체' : `${max}칸` }
+}
+
 export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[]): [string, string][] {
   const { card, rank, spec } = unit
   const value = stats(card, rank, spec)
@@ -765,8 +860,9 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   if (card === 'mg') rows.push(['한 발 제압', `${num(suppressAmount(card, { spec, branches }))}${spec === 'A' ? ` · 모래주머니 뒤 ${num(suppressAmount(card, { spec, behind: true, branches }))}` : ''}`], ['방패병 제압', `절반(×${num(MG.shieldShare)}) · 다른 총은 못 묶음`])
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
-  if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: `웨이브당 소생 ${NEW_CARDS.medic.sergeantUses}회`, mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
+  const perks = rankPerks(card)
+  if (rank >= ABILITY.corporal) rows.push(['상병 능력', perks.corporal])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', perks.sergeant])
   return rows
 }
 
@@ -1007,3 +1103,22 @@ export function activeBranches(deployed: readonly CardKey[]): Branch[] {
   return BRANCH_KEYS.filter((b) => BRANCHES[b].cards.filter((c) => deployed.includes(c)).length >= BRANCH_MIN)
 }
 export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)
+
+// 가장 많이 쓰러뜨린 병사. 같으면 먼저 쓰러뜨리기 시작한 쪽
+export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: number }>): { name: string; card: CardKey; kills: number } | undefined {
+  const best = [...units].reduce<{ name?: string; card: CardKey; kills?: number } | null>((a, u) => ((u.kills ?? 0) > (a?.kills ?? 0) ? u : a), null)
+  return best ? { name: best.name ?? CARDS[best.card].name, card: best.card, kills: best.kills ?? 0 } : undefined
+}
+
+// 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
+export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; supply: number }): string =>
+  `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
+
+// 전투 중 끝 알림. downs: 배치한 병사와 복귀까지 남은 초(서 있으면 0), left: 다 나온 뒤 남은 적 수(아직 나오는 중이면 0)
+export function waveNotice(s: { downs: readonly { name: string; left: number }[]; left: number }): string {
+  if (s.downs.length > 0 && s.downs.every((d) => d.left > 0)) {
+    const first = s.downs.reduce((a, d) => (d.left < a.left ? d : a))
+    return `모두 부상 · ${Math.ceil(first.left)}초 뒤 ${first.name} 복귀`
+  }
+  return s.left > 0 && s.left <= FX.noticeLeftMax ? `남은 적 ${s.left}명` : ''
+}
