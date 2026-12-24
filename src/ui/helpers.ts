@@ -1,5 +1,6 @@
 import { CARDS, CARD_KEYS, CHARACTERS, RANKS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
-import { unitInfoRows, type LogEvent } from '../rules'
+import { levelMult } from '../career'
+import { stats, unitInfoRows, type LogEvent } from '../rules'
 import { josa } from '../goals'
 import type { Hud, Phase } from './screens'
 
@@ -397,12 +398,21 @@ export function resultTip(last: Hud | null): string | null {
   return last.focusCooldown === undefined ? null : '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊기고 지휘력을 돌려받습니다.'
 }
 
-export function getShopCardInfoRows(card: CardKey): [string, string][] {
+// 병과 레벨이 붙은 수치는 여기서만 읽는다(교육 칸·소개 카드의 표). 전투의 수치 함수가 레벨을 받게 되면 이 함수 안만 바꾼다
+export function levelStats(card: CardKey, level: number): { atk: number; hp: number } {
+  const { atk, hp } = stats(card, 1)
+  return { atk: atk * levelMult(level), hp: hp * levelMult(level) }
+}
+export const statText = (n: number): string => Number(n.toFixed(2)).toString()
+
+export function getShopCardInfoRows(card: CardKey, level = 1): [string, string][] {
   const base = CARDS[card]
   const spec = SPECIALTIES[card]
+  const at = levelStats(card, level)
+  const leveled: Record<string, number> = { '최대 HP': at.hp, '직접 공격': at.atk }
   return [
     ['보급 비용', `${base.cost} 보급`],
-    ...getCodexRows(card),
+    ...getCodexRows(card).map(([k, v]): [string, string] => [k, k in leveled ? statText(leveled[k]!) : v]),
     ['특기 A', `${spec.A.name} — ${spec.A.description}`],
     ['특기 B', `${spec.B.name} — ${spec.B.description}`],
   ]

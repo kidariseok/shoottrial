@@ -32,7 +32,7 @@ export function fits({ when: w }: Talk, { save, runs, now }: Ctx): boolean {
     && (w.promoted === undefined || frontsDone(save) === w.promoted)
     && (!w.card || save.unlocked.includes(w.card))
     && (!w.medal || hasMedal(save, w.medal))
-    && (!w.elite || elitesOf(save).length > 0)
+    && (!w.elite || (w.elite === true ? elitesOf(save).length > 0 : elitesOf(save).includes(w.elite)))
     && within(daysLeft(save), w.days)
     && within(frontsDone(save), w.done)
     && (w.front === undefined || frontOf(save) === w.front)

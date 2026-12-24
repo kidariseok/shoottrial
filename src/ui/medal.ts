@@ -1,5 +1,6 @@
 // 훈장 그림(결과 화면·관물대·전역증이 함께 쓴다). 모두 가상 훈장이다: 실제 훈장·국기·부대 마크를 본뜨지 않는다
 // 그림 파일 없이 SVG로 그린다. 나중에 그림으로 바꾸면 medalIcon 안만 고친다. 전투 중에는 쓰지 않는다(결과 창·관물대의 DOM에만)
+import { fetchAvailableAssets } from '../assets'
 import { MEDALS, type EliteId, type MedalId } from '../data-career'
 
 type Metal = 'bronze' | 'iron' | 'silver' | 'gold' | 'royal' | 'off'
@@ -184,5 +185,54 @@ export function eliteIcon(id: EliteId, got = true): HTMLElement {
   shape.className = `elite-shape${'sprite' in look ? ' strip' : ''}`
   shape.style.setProperty('--shape', mask)
   box.append(shape)
+  return box
+}
+
+// 서 있는 정예: 증명한 사람만 본다. 그림이 있으면 그 그림에 금빛 테를 두르고, 탈것은 같은 도형을 쇠와 금으로 칠한다
+export function eliteFigure(id: EliteId): HTMLElement {
+  const box = document.createElement('div')
+  box.className = 'elite-figure'
+  box.setAttribute('aria-hidden', 'true')
+  const look = ELITE_LOOKS[id]
+  if ('sprite' in look) {
+    box.classList.add('strip')
+    box.style.backgroundImage = `url(/assets/${look.sprite}.png)`
+    return box
+  }
+  const u = `ef${++serial}`
+  box.innerHTML = `<svg viewBox="0 0 128 128"><defs><linearGradient id="${u}" x2="0" y2="1"><stop stop-color="#c3cb8c"/><stop offset=".45" stop-color="#75824a"/><stop offset="1" stop-color="#333c22"/></linearGradient>
+<linearGradient id="${u}s" x2="1" y2=".3"><stop stop-color="#fff" stop-opacity="0"/><stop offset=".45" stop-color="#fff6cf" stop-opacity=".5"/><stop offset=".6" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>
+<path d="${look.path}" transform="translate(0 3)" fill="#14170c" fill-rule="evenodd"/><path d="${look.path}" fill="url(#${u})" stroke="#ffe08a" stroke-width="1.6" stroke-linejoin="round" fill-rule="evenodd"/><path d="${look.path}" fill="url(#${u}s)" fill-rule="evenodd"/></svg>`
+  return box
+}
+
+// Phaser 화면용: 금빛(got) 또는 빈 실루엣을 캔버스에 그린다. sprite는 이미 읽은 그림을 받는다
+export const eliteSprite = (id: EliteId): string | null => { const l = ELITE_LOOKS[id]; return 'sprite' in l ? l.sprite : null }
+export function drawElite(c: CanvasRenderingContext2D, id: EliteId, got: boolean, sheet: CanvasImageSource | null): void {
+  const look = ELITE_LOOKS[id]
+  if ('sprite' in look) { if (sheet) c.drawImage(sheet, 0, 0, 128, 128, 0, 0, 128, 128) } else c.fill(new Path2D(look.path), 'evenodd')
+  const g = c.createLinearGradient(0, 10, 60, 118)
+  for (const [at, color] of got ? [[0, '#fff6cf'], [0.4, '#f0c851'], [0.75, '#b27b17'], [1, '#ffe27a']] as const : [[0, '#4a4532'], [1, '#2c2a20']] as const) g.addColorStop(at, color)
+  c.globalCompositeOperation = 'source-in'
+  c.fillStyle = g
+  c.fillRect(0, 0, 128, 128)
+  c.globalCompositeOperation = 'source-over'
+}
+
+// 정예의 큰 모습(편성 자리·고르는 화면·도감·증명 장면). 초상 파일 elite_<id>가 목록(index.json)에 있으면 그것을, 없으면 지금 그림을 쓴다
+let listed: Promise<readonly string[]> | null = null
+export function elitePortrait(id: EliteId, got: boolean): HTMLElement {
+  const box = document.createElement('div')
+  box.className = `elite-portrait${got ? '' : ' locked'}`
+  box.setAttribute('aria-hidden', 'true')
+  box.append(got ? eliteFigure(id) : eliteIcon(id, false))
+  listed ??= fetchAvailableAssets().catch(() => [])
+  void listed.then((keys) => {
+    if (!keys.includes(`elite_${id}`)) return
+    const img = document.createElement('img')
+    img.alt = ''
+    img.addEventListener('load', () => box.replaceChildren(img), { once: true }) // 읽지 못하면 지금 그림이 남는다
+    img.src = `/assets/elite_${id}.png`
+  })
   return box
 }

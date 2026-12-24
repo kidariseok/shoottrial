@@ -4,17 +4,18 @@ import { BlendModes, Math as PMath, Scene, type GameObjects, type Input, type Ty
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { loadRuns } from '../battle/persist'
-import { awardMedals, careerRank, careerTitle, daysLeft, dDay, frontsDone, hasMedal, servedRatio } from '../career'
+import { awardMedals, careerRank, careerTitle, daysLeft, dDay, eliteOf, elitesOf, frontsDone, hasMedal, servedRatio } from '../career'
 import { medalsOwed } from '../medals'
 import { debug } from '../debug'
-import { FRONTS, MEDALS, MEDAL_RULE, type MedalId } from '../data-career'
+import { ELITES, FRONTS, MEDALS, MEDAL_RULE, type EliteId, type MedalId } from '../data-career'
 import { TALKERS, type Talk, type Talker } from '../data-talk'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
 import { goalLabel, nextGoal } from '../goals'
 import { openLocker } from './locker'
+import { drawElite, eliteSprite } from './medal'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, trainableNow, updateSave, type PanelKind } from './lobby'
 import {
   loadAlarmFx,
   moveStep,
@@ -82,12 +83,12 @@ const L = {
   spots: [
     { id: 'board', x: 0.44, y: 0.255, r: 95, marker: { x: 0.24, y: 0.14 }, title: '게시판', desc: '전선 지도·전적·브리핑', kind: 'panel', panel: 'board' },
     { id: 'admin', x: 0.59, y: 0.255, r: 95, marker: { x: 0.57, y: 0.19 }, title: '행정반', desc: '설정·크레딧', kind: 'panel', panel: 'admin' },
-    { id: 'codex', x: 0.15, y: 0.390, r: 62, marker: { x: 0.15, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
+    { id: 'codex', x: 0.15, y: 0.390, r: 62, marker: { x: 0.15, y: 0.390 }, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
     { id: 'locker', x: 0.15, y: 0.687, r: 105, title: '내 관물대', desc: '훈장과 물건을 걸고 꾸미기', kind: 'locker' }, // 신병 침상 옆
-    { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
     { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '유공으로 물건 사기', kind: 'panel', panel: 'px' },
     { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '', kind: 'deploy' },
     {
@@ -122,6 +123,7 @@ const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
 const HUD_H = 92
+const HONOR = { x: 0.5, y: 0.668 } // 정예가 서는 자리: 통로 한가운데라 켜자마자 신병 앞에 보인다
 const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
@@ -132,12 +134,14 @@ export class WalkScene extends Scene {
   private pos: Vec = { x: 0, y: 0 }
   private player!: GameObjects.Container
   private hud?: GameObjects.Container
+  private honors?: GameObjects.Container[] // 정예 휘장 줄, 서 있는 정예, 출전 단추 위의 이름
   private rookie!: Actor
   private npcs = new Map<string, Actor>()
   private stride = 's'
   private talking: string | null = null
   private talkUntil = 0
-  private colliders: Rect[] = []
+  private walls: Rect[] = [] // 가구
+  private colliders: Rect[] = [] // 가구와 서 있는 정예
   private bounds: Rect = { x: 0, y: 0, w: 0, h: 0 }
   private zones: Hot[] = []
   private current: Hot | null = null
@@ -151,6 +155,8 @@ export class WalkScene extends Scene {
   private bubbleDesc!: GameObjects.Text
   private bubbleFoot!: GameObjects.Text
   private bubbleCount!: GameObjects.Text
+  private trainDots: GameObjects.Arc[] = [] // 도감 팻말의 금색 점: 지금 유공으로 올릴 수 있는 병과가 있다
+  private wasOpen = false
   private actBtn!: GameObjects.Container
   private actLabel!: GameObjects.Text
   private goSub!: GameObjects.Text
@@ -189,7 +195,7 @@ export class WalkScene extends Scene {
     const px = (nx: number): number => nx * W
     const py = (ny: number): number => ny * MAP_H + this.offY
     const rect = (r: Rect): Rect => ({ x: px(r.x), y: py(r.y), w: r.w * W, h: r.h * MAP_H })
-    this.colliders = L.colliders.map(rect)
+    this.colliders = this.walls = L.colliders.map(rect)
     this.bounds = rect(L.bounds)
     this.zones = L.spots.map((s) => ({ id: s.id, x: px(s.x), y: py(s.y), r: s.r, spot: s }))
     // 동료는 침상 가장자리에 둔다. 침상만 충돌하며 통로에 NPC 충돌을 추가하지 않는다.
@@ -197,19 +203,22 @@ export class WalkScene extends Scene {
     this.current = null
     this.said = []
     this.approach = 'none'
+    this.honors = undefined
     this.hud = undefined // 씬을 다시 열면 예전 것은 이미 지워졌다
     this.lines = {}
     this.stickOrigin = null
     this.stickDir = { x: 0, y: 0 }
     this.alarmOn = loadAlarmFx()
     this.lamps = []
+    this.trainDots = []
+    this.wasOpen = false
 
     this.drawMap()
     for (const z of this.zones) if (z.spot.kind === 'npc') this.makeNpc(z)
     this.makePlayer()
-    this.makeHud()
     this.makeBubble()
     this.makeButtons()
+    this.refresh()
     this.stickGfx = this.add.graphics().setDepth(940)
     if (this.alarmOn) this.makeAlarm()
     if (new URLSearchParams(location.search).get('zones') === '1') this.drawZoneDebug()
@@ -248,7 +257,8 @@ export class WalkScene extends Scene {
   update(time: number, delta: number): void {
     if (this.approach === 'there' && !isPanelOpen()) this.leaveLocker()
     const open = this.blocked()
-    if (!open) this.goSub.setText(`${nowFront().name} 방면`) // 게시판 지도에서 전선을 바꿨을 수 있다. 같은 글이면 Phaser가 다시 그리지 않는다
+    if (this.wasOpen && !open) this.refresh()
+    this.wasOpen = open
     const dir = open ? { x: 0, y: 0 } : this.readDir()
     if (this.talking && (open || dir.x !== 0 || dir.y !== 0 || time >= this.talkUntil)) this.talking = null
     const before = this.pos
@@ -277,6 +287,15 @@ export class WalkScene extends Scene {
     this.drawStick()
     this.updateNearest()
     if (this.alarmOn) this.updateAlarm(time, open)
+  }
+
+  // 창을 닫을 때마다 부른다: 전선·호칭·레벨·정예를 바꿨을 수 있다
+  private refresh(): void {
+    this.makeHud()
+    this.makeHonors()
+    this.goSub.setText(`${nowFront().name} 방면`)
+    const can = trainableNow().length > 0
+    for (const dot of this.trainDots) dot.setVisible(can)
   }
 
   private turnActor(actor: Actor, time: number, moving = false): void {
@@ -347,7 +366,8 @@ export class WalkScene extends Scene {
       const marker = z.spot.marker
       const x = marker ? marker.x * W : z.x
       const y = Math.min(signMax, Math.max(this.hudBottom + 76, marker ? marker.y * MAP_H + this.offY : z.y)) // 방송 띠에 가리지 않는다
-      this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
+      const sign = this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
+      if (z.spot.panel === 'codex') this.trainDots.push(this.add.circle(x + sign.width / 2, y - sign.height / 2 + 2, 8, 0xffd766).setStrokeStyle(3, 0x12191e).setDepth(21))
     }
   }
 
@@ -501,6 +521,64 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     this.hud = this.add.container(0, 0, [...parts, gear]).setDepth(900)
   }
 
+  // 정예 그림: ally_<id>_idle이 있으면 그것, 없으면 지금 쓰는 병사 그림, 탈것은 금빛 모형
+  private elitePic(id: EliteId, got: boolean): GameObjects.Image {
+    const key = `elite_crest_${id}_${got ? 1 : 0}`
+    if (!this.textures.exists(key)) {
+      const sheet = eliteSprite(id)
+      const tex = this.textures.createCanvas(key, 128, 128)!
+      drawElite(tex.context, id, got, sheet && hasArt(sheet) ? (this.textures.get(sheet).getSourceImage() as HTMLImageElement) : null)
+      tex.refresh()
+    }
+    return this.add.image(0, 0, key)
+  }
+
+  // 증명한 정예: 벽의 휘장 다섯 자리, 통로에 선 정예, 출전 단추 위의 금색 이름
+  private makeHonors(): void {
+    for (const c of this.honors ?? []) c.destroy()
+    const save = getLobbySave()
+    const has = elitesOf(save)
+    const going = eliteOf(save)
+    const text = (y: number, s: string, size: number, color: string): GameObjects.Text =>
+      this.add.text(0, y, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setOrigin(0.5)
+
+    const cell = 58
+    const w = cell * ELITES.length + 8
+    const wall = this.add.container(W / 2, this.hudBottom + 92).setDepth(19).setName('elites')
+    wall.add(this.add.rectangle(0, 0, w, 66, 0x12161b, 0.94).setStrokeStyle(has.length ? 3 : 2, has.length ? 0xe8c35a : 0x4a4532))
+    ELITES.forEach((e, i) => {
+      const x = (i - (ELITES.length - 1) / 2) * cell
+      const got = has.includes(e.id)
+      if (got) wall.add(this.add.rectangle(x, 0, cell - 6, 56, 0x5a4312).setStrokeStyle(2, 0xffe08a))
+      wall.add(this.elitePic(e.id, got).setPosition(x, 0).setScale(0.4))
+    })
+    this.honors = [wall]
+
+    const stands = going ?? has.at(-1)
+    this.colliders = this.walls
+    if (stands) {
+      const x = HONOR.x * W
+      const y = HONOR.y * MAP_H + this.offY
+      this.colliders = [...this.walls, { x: x - 40, y: y - 20, w: 80, h: 24 }]
+      const box = this.add.container(x, y).setDepth(y).setName('elite')
+      for (const [ew, eh, a] of [[210, 66, 0.1], [160, 48, 0.16], [110, 32, 0.24]] as const) box.add(this.add.ellipse(0, 0, ew, eh, 0xffd45e, a).setBlendMode(BlendModes.ADD))
+      const real = [`ally_${stands}_idle`, eliteSprite(stands)].find((k) => k && hasArt(k))
+      const pic = real ? this.add.image(0, 0, real, 0).setOrigin(0.5, 116 / 128) : this.elitePic(stands, true).setOrigin(0.5, 0.82)
+      pic.setScale(146 / pic.height)
+      const name = text(-pic.displayHeight - 4, ELITES.find((e) => e.id === stands)!.name, 23, '#ffe08a').setStroke('#1a1206', 6)
+      box.add([pic, name])
+      this.honors.push(box)
+    }
+
+    if (going) {
+      const tag = this.add.container(W - 110, this.scale.height - this.safeBottom - 118).setDepth(959).setName('going')
+      const label = text(0, `★ ${ELITES.find((e) => e.id === going)!.name} 동행`, 20, '#2a1c02')
+      if (label.width > 178) label.setScale(178 / label.width)
+      tag.add([this.add.rectangle(0, 0, 194, 32, 0xf0c851).setStrokeStyle(2, 0xfff1b8), label])
+      this.honors.push(tag)
+    }
+  }
+
   private makeBubble(): void {
     const text = (size: number, color: string, bold = false): GameObjects.Text =>
       this.add.text(0, 0, '', { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : '', color, lineSpacing: 6 })
@@ -523,7 +601,7 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const pad = 22
     this.bubbleTitle.setText(talker?.name ?? s.title)
     this.bubbleRole.setText(talker?.role ?? '')
-    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.kind === 'deploy' ? `${nowFront().name} 방면 · 출전 준비` : s.desc)
+    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.kind === 'deploy' ? `${nowFront().name} 방면 · 출전 준비` : s.panel === 'codex' && trainableNow().length ? '병과 도감 · 지금 교육할 수 있음' : s.desc)
     this.bubbleFoot.setText(talker ? '눌러서 더 듣기' : '눌러서 열기')
     const heard = storyCount(getLobbySave(), 'park')
     this.bubbleCount.setText(s.id !== 'park' ? '' : heard < MEDAL_RULE.stories ? `들은 이야기 ${heard} / ${MEDAL_RULE.stories}` : `들은 이야기 ${heard}`)
@@ -578,7 +656,8 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
     text(x + pad, top + 8, goalLabel(goal), 17, '#e8c35a')
     text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
-    text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    const say = text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    if (say.width > w - pad * 2) say.setScale((w - pad * 2) / say.width) // 긴 정예 조건도 한 줄에
     const gap = 4
     const cell = (w - pad * 2 - gap * (goal.of - 1)) / goal.of
     for (let i = 0; i < goal.of; i++)
@@ -663,7 +742,6 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
 
   private leaveLocker(): void {
     this.approach = 'none'
-    this.makeHud() // 관물대에서 호칭을 바꿨을 수 있다
     const cam = this.cameras.main
     cam.pan(W / 2, this.scale.height / 2, 320, 'Sine.easeInOut')
     cam.zoomTo(1, 320, 'Sine.easeInOut')
