@@ -292,7 +292,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit
     if (crit) dmg *= CRIT_MULT
     if (o.block) dmg = absorb(covers, coverFor(rubble(covers), a, e, COVER.rubbleReach), dmg)
-    hurtEnemy(scene, e, dmg)
+    hurtEnemy(scene, e, dmg, a.unit)
     if (crit) critText(scene, e.view.x, e.view.y, dmg)
     const { card, rank, spec } = a.unit
     const o2 = { spec, behind: behindSandbag(sandbags(covers), a), mods, branches }
@@ -343,7 +343,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (shell.left > COMBAT.tieEps) return true
     playAt(BATTLE_AUDIO.explosion, shell.col)
     for (const e of mortarHits(shell, enemies, shell.radius)) {
-      hurtEnemy(scene, e, shell.atk * (1 + mods.blast))
+      hurtEnemy(scene, e, shell.atk * (1 + mods.blast), shell.source)
       if (shell.vuln > 0) e.vuln = Math.max(e.vuln, shell.vuln)
     }
     blastCovers(covers, shell, shell.radius, shell.atk)
@@ -520,7 +520,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
               flame(scene, e.view.x, e.view.y)
             }
           }
-          hurtEnemy(scene, e, atk) // 취약은 이 피해 뒤에 건다(첫 타는 부풀리지 않는다)
+          hurtEnemy(scene, e, atk, a.unit) // 취약은 이 피해 뒤에 건다(첫 타는 부풀리지 않는다)
           e.vuln = Math.max(e.vuln, blowerVuln(spec))
         }
         act()

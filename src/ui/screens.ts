@@ -970,7 +970,7 @@ export function banner(text: string, kind: 'flag' | 'defcon' | 'info'): void {
 }
 
 export function result(
-  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean },
+  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean; ace?: { name: string; card: CardKey; kills: number } },
   onAgain: () => void,
   onLobby: () => void
 ): void {

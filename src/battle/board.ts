@@ -7,7 +7,7 @@ import { promoteFx } from './fx'
 import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, squashY, unsquashY, type FlowPhase, type Spot } from '../rules'
 
 // rules.Unit 확장. 인물 이름은 이동·합성 때 그대로 물려받는다
-export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number }
+export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number; kills?: number } // kills: 이번 판에 쓰러뜨린 적. 겹치면 합친다
 export type MineToken = { anti: boolean; stun: boolean }
 export type Zone = 'deploy' | 'bench' | 'sell'
 export type BoardUnit = Spot & { unit: Unit }
@@ -229,7 +229,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     if (!next) return done?.()
     const spec = mergeSpecialty(add, unit)
     const name = unit.name ?? add.name
-    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec }, done)
+    const kills = (unit.kills ?? 0) + (add.kills ?? 0)
+    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec, kills }, done)
+    unit.kills = kills
     unit.copies = next.copies
     unit.spec ??= spec
     popupAt(target, stackText(next.copies))

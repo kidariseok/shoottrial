@@ -3,7 +3,7 @@ import { hudBottom, scoutStrip } from './scout'
 import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { aceOf, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -96,6 +96,7 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  private killers = new Set<Unit>() // 적을 쓰러뜨린 병사(판 것도 남긴다)
   private killTimes: number[] = [] // 연속 처치 연출용
   public selecting = false
   public buying = false
@@ -154,6 +155,7 @@ export class BattleScene extends Scene {
     this.trainMarks = null
     this.markClock = 0
     this.kills = 0
+    this.killers = new Set()
     this.result = null
     this.enemies = []
     this.plan = []
@@ -1045,6 +1047,10 @@ export class BattleScene extends Scene {
       }
       if (e.hp <= 0) {
         this.kills += 1
+        if (e.killer) {
+          e.killer.kills = (e.killer.kills ?? 0) + 1
+          this.killers.add(e.killer)
+        }
         this.command = gainCommand(this.command, 0, 1, this.mods)
         this.killTimes = [...this.killTimes.filter((s) => this.clock - s <= FX.streakSec), this.clock]
         if (this.killTimes.length >= FX.streakMin) streak(this, this.killTimes.length)
@@ -1161,7 +1167,7 @@ export class BattleScene extends Scene {
     this.syncHud()
     ui.bindBattle(null)
     ui.result(
-      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp },
+      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf(this.killers) },
       () => this.scene.restart(),
       () => {
         this.scene.stop()

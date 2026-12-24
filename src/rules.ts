@@ -1102,3 +1102,9 @@ export function activeBranches(deployed: readonly CardKey[]): Branch[] {
   return BRANCH_KEYS.filter((b) => BRANCHES[b].cards.filter((c) => deployed.includes(c)).length >= BRANCH_MIN)
 }
 export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)
+
+// 가장 많이 쓰러뜨린 병사. 같으면 먼저 쓰러뜨리기 시작한 쪽
+export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: number }>): { name: string; card: CardKey; kills: number } | undefined {
+  const best = [...units].reduce<{ name?: string; card: CardKey; kills?: number } | null>((a, u) => ((u.kills ?? 0) > (a?.kills ?? 0) ? u : a), null)
+  return best ? { name: best.name ?? CARDS[best.card].name, card: best.card, kills: best.kills ?? 0 } : undefined
+}
