@@ -45,7 +45,7 @@ export type Enemy = {
 
 // 날아가는 로켓. 떨어질 자리는 고정이고, 게임 dt로 잰 left가 0이 되면 터진다
 // coverDmg가 있으면 폭파조의 폭약이다: 반지름 안 피해가 고르고, 엄폐물 피해는 배율 없이 이 값이다
-export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number }
+export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number; from?: { x: number; y: number }; stop?: () => void } // from·stop: 날아가는 그림(신궁이 공중에서 떨어뜨린다)
 
 type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind }
 
@@ -339,9 +339,8 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
           // 로켓은 예고한 자리로 날아간다. 피해는 tickRockets가 준다
           const at = e.aim ?? foe
           const p = ctx.board.toScreen(at.col, at.y)
-          ctx.rockets.push({ col: at.col, y: at.y, left: ROCKET.flight, dmg, radius: ENEMIES[e.type].splash })
           muzzle(ctx.scene, x, y)
-          rocket(ctx.scene, x, y, p.x, p.y, ROCKET.flight)
+          ctx.rockets.push({ col: at.col, y: at.y, left: ROCKET.flight, dmg, radius: ENEMIES[e.type].splash, from: { x, y }, stop: rocket(ctx.scene, x, y, p.x, p.y, ROCKET.flight) })
         } else if (e.type === 'dog' || e.type === 'dogPlus') damageAlly(ctx.scene, foe, dmg) // 물어뜯기는 엄폐를 무시한다
         else {
           damageAlly(ctx.scene, foe, absorb(ctx.covers, coverFor(sandbags(ctx.covers), e, foe, COVER.allyReach), dmg))

@@ -47,7 +47,7 @@ describe('작전 카드가 듣는 병사', () => {
 
   it('사람 수로 셀 수 없는 카드는 지금 값과 바뀐 값을 적는다', () => {
     const s = state([unit('miner')])
-    expect(orderNow('liaison', s)).toBe('남은 K9 포격 1회 → 3회')
+    expect(orderNow('liaison', s)).toBe('남은 포병대 지원 1회 → 3회')
     expect(orderNow('grenades', s)).toBe(`수류탄 지휘력 ${grenadeCost(orderMods([]))} → ${grenadeCost(orderMods(['grenades']))}`)
     expect(orderNow('convoy', s)).toBe('웨이브 기본 보급 5 → 7')
     expect(orderNow('hq', s)).toBe('지휘력 10초에 25 → 40')

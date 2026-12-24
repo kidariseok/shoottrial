@@ -823,7 +823,7 @@ export function rankPerks(card: CardKey): { corporal: string; sergeant: string }
     medic: [`소생 후 ${medic.protectionSec}초 받는 피해 −${pct(1 - medic.protectionMult)}`, `웨이브당 소생 ${medic.sergeantUses}회`],
     mortar: [`${mortar.secondShotDelay}초 뒤 같은 위치에 두 번째 발사`, `폭발 반지름 +${mortar.sergeantRadius}칸 · 낙하 지연 ${mortar.sergeantDelay}초`],
     antitank: [`명중 대상 ${antitank.stunSec}초 기절`, '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다'],
-    signal: [`버프 범위 ${signal.corporalReach}칸`, `K9 포격 피해 ×${signal.sergeantSupport}`],
+    signal: [`버프 범위 ${signal.corporalReach}칸`, `포병대 지원 피해 ×${signal.sergeantSupport}`],
     mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
     // 정예는 진급하지 않는다. 앞 칸은 스스로 하는 일, 뒤 칸은 웨이브마다의 성장
     commando: [`${ELITE.commando.flash}초마다 섬광탄 · ${ELITE.commando.radius}칸 안의 조준을 끊고 ${ELITE.commando.stun}초 정지`, eliteGrowth],
@@ -878,7 +878,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
     if (spec === 'B') rows.push(['위생 보호', '인접 아군 받는 피해 −10%'])
   } else if (card === 'signal') {
     rows.push(['지휘 범위', `${signalReach(rank)}칸`], ['아군 공격 간격', `×${num(spec === 'A' ? SPECIALTIES.signal.A.intervalMult : NEW_CARDS.signal.intervalMult)}`], ['지원 보너스', spec === 'B' ? '+2회 · 판당 출처별 1회' : '+1회 · 판당 출처별 1회'])
-    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', 'K9 포격 +1회 · 판당 출처별 1회'])
+    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', '포병대 지원 +1회 · 판당 출처별 1회'])
   } else if (card === 'mortar') {
     rows.push(['사거리', `${NEW_CARDS.mortar.minRange}~${CARDS.mortar.range}칸`], ['폭발 반지름', `${num(mortarRadius(rank, spec))}칸`], ['낙하 지연', `${mortarDelay(rank)}초`])
   } else if (card === 'antitank') {
@@ -1109,6 +1109,25 @@ export function flashSpot(from: Pos, foes: readonly (Foe & { aiming: boolean })[
     const near = live.filter((f) => dist(at, f) <= radius)
     return { col: at.col, y: at.y, aims: near.filter((f) => f.aiming).length, n: near.length }
   }).filter((s) => s.aims > 0 || s.n >= crowd).sort((p, q) => q.aims - p.aims || q.n - p.n)[0] ?? null
+}
+// 신궁이 먼저 떨어뜨릴 로켓의 번호(가장 먼저 닿을 것). 폭파조의 폭약(coverDmg)은 날아오는 것이 아니다. 없으면 -1
+export function nextRocket(rockets: readonly { left: number; coverDmg?: number }[]): number {
+  let best = -1
+  rockets.forEach((r, i) => { if (r.left > 0 && r.coverDmg === undefined && (best < 0 || r.left < rockets[best]!.left)) best = i })
+  return best
+}
+// 날아다니는 적 가운데 방어선에 가장 가까운 적
+export const nextFlyer = <T extends Foe & { type: EnemyType }>(foes: readonly T[]): T | null =>
+  foes.filter((f) => ENEMIES[f.type].air && f.hp > 0 && !f.gone).sort((p, q) => q.y - p.y)[0] ?? null
+// K9 자주포반이 쏠 열: 적이 가장 많은 열, 같으면 가장 앞선 적이 있는 열. 적이 없으면 -1
+export function busiestCol(foes: readonly Foe[]): number {
+  let best = { col: -1, n: 0, y: 0 }
+  for (let col = 0; col < LAYOUT.cols; col++) {
+    const here = foes.filter((f) => f.col === col && f.hp > 0 && !f.gone && f.y >= 0)
+    const y = Math.max(0, ...here.map((f) => f.y))
+    if (here.length > best.n || (here.length > 0 && here.length === best.n && y > best.y)) best = { col, n: here.length, y }
+  }
+  return best.col
 }
 // 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
 export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {

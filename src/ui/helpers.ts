@@ -276,7 +276,7 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     role: '버프',
     tone: 'support',
     summary: '공속 버프',
-    tip: '인접 아군 공격 간격 단축 + K9 포격 강화. 고화력 병과 옆 배치 추천.',
+    tip: '인접 아군 공격 간격 단축 + 포병대 지원 강화. 고화력 병과 옆 배치 추천.',
   },
   mg: {
     role: '제압',
@@ -351,7 +351,7 @@ export function commandView(id: CommandId, h: Hud): CommandView {
     case 'support': {
       const aiming = h.aiming === 'support'
       return {
-        label: 'K9 포격',
+        label: '포병대 지원',
         sub: aiming ? '열 고르는 중' : `남은 횟수 ${Math.max(0, h.support ?? 0)}`,
         ready: aiming || canFireSupport(h.phase, h.support),
         aiming,
@@ -391,7 +391,7 @@ export function resultHighlight(win: boolean, last: Hud | null, events: readonly
     return left === last.lines.length ? '저지선을 하나도 잃지 않고 사수' : `저지선 ${left}개를 남기고 사수`
   }
   const hit = Math.max(0, ...events.map((e) => (e.e === 'fire_support' ? e.kills : 0)))
-  if (hit >= FEAT.supportKills) return `K9 포격 한 번으로 적 ${hit}명 격퇴`
+  if (hit >= FEAT.supportKills) return `포병대 지원 한 번으로 적 ${hit}명 격퇴`
   const firstLoss = Math.min(Infinity, ...events.map((e) => (e.e === 'line_lost' ? e.wave : Infinity)))
   const held = events.flatMap((e) => (e.e === 'wave_clear' && e.wave < firstLoss ? [e.wave] : []))
   if (held.length >= FEAT.heldWaves) return `${Math.max(...held)}웨이브까지 저지선을 모두 지킴`
@@ -409,7 +409,7 @@ export const aceText = (a: Ace): string => `${a.name}(${getCardName(a.card)})${j
 // 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)
 export function resultTip(last: Hud | null): string | null {
   if (!last) return null
-  if ((last.support ?? 0) > 0) return `K9 포격이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
+  if ((last.support ?? 0) > 0) return `포병대 지원이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
   if (last.command !== undefined && last.coverCost !== undefined && last.command >= last.coverCost)
     return `지휘력이 ${last.command} 남아 있었습니다. 빨간 조준이 여럿 뜨면 전원 엄폐를 쓰세요. 모래주머니도 보수됩니다.`
   return last.focusCooldown === undefined ? null : '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊기고 지휘력을 돌려받습니다.'

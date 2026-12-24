@@ -3,7 +3,7 @@ import { UI } from '../data'
 import { createRng } from '../debug'
 import { gunTip } from './art'
 import { arcHeight, ELITE_FX, FX2, scorchAlpha } from '../data-fx'
-import { amount, burst, dmgNumbersOn, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
+import { amount, burst, dmgNumbersOn, explosion, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
 
 // v2 연출(docs/V2-DESIGN.md §7). 전투 코드는 이 함수들만 부른다
 // 규칙: 피해 판정은 부르는 쪽이 이미 끝냈거나 게임 dt로 따로 잰다. 여기서 콜백으로 판정하지 않는다
@@ -45,23 +45,34 @@ function trail(scene: Scene, px: number): (x: number, y: number) => void {
 }
 
 // 진행도 0~1을 sec초 동안 고르게 흘린다. 끝나면 그림을 돌려준다(씬이 닫히면 Phaser가 지운다)
-function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: number) => void, land?: () => void): void {
+function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: number) => void, land?: () => void): () => void {
   step(0)
-  scene.tweens.addCounter({
+  let over = false
+  const clear = () => {
+    over = true
+    for (const p of parts) if (p) free(scene, p)
+  }
+  const tween = scene.tweens.addCounter({
     from: 0,
     to: 1,
     duration: Math.max(1, ms(sec)),
     onUpdate: (tween) => step(tween.getValue() ?? 0),
     onComplete: () => {
-      for (const p of parts) if (p) free(scene, p)
+      if (over) return
+      clear()
       land?.()
     },
   })
+  return () => { // 도중에 없앤다
+    if (over) return
+    clear()
+    tween.remove()
+  }
 }
 const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
-// 로켓이 sec초 동안 날아간다. 꼬리 불빛, 이어지는 연기, 땅 위 그림자. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
-export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
+// 로켓이 sec초 동안 날아간다. 돌려준 함수를 부르면 공중에서 사라진다(신궁의 격추). 꼬리 불빛, 이어지는 연기, 땅 위 그림자. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
+export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): () => void {
   const c = FX2.rocket
   const angle = Math.atan2(y1 - y0, x1 - x0)
   const [tx, ty] = [Math.cos(angle) * c.tail, Math.sin(angle) * c.tail]
@@ -70,7 +81,7 @@ export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: num
   const body = sprite(scene, 'big', 'rocket', x0, y0)?.setRotation(angle).setScale(c.scale) ?? null
   const smoke = trail(scene, c.trailPx)
   burst(scene, 'dustRing', x0, y0, c.blastDust)
-  fly(scene, sec, [shadow, glow, body], (t) => {
+  return fly(scene, sec, [shadow, glow, body], (t) => {
     const x = x0 + (x1 - x0) * t
     const y = y0 + (y1 - y0) * t
     body?.setPosition(x, y)
@@ -119,11 +130,11 @@ export function missile(scene: Scene, x0: number, y0: number, x1: number, y1: nu
 
 // K9 포격 한 발: 화면 아래(아군 뒤쪽)에서 쏜 포탄이 sec초 뒤 (x, y)에 떨어진다. 닿는 순간의 폭발은 부르는 쪽이 낸다
 // 발사 섬광 → 화면 위로 솟음 → 떨어질 자리의 그림자가 커짐 → 곧게 떨어짐 → 땅이 울리는 먼지 고리
-export function howitzer(scene: Scene, x: number, y: number, sec: number): void {
+export function howitzer(scene: Scene, x: number, y: number, sec: number, from?: { x: number; y: number }): void { // from: 판 위의 자주포가 쏠 때 포구 자리
   const c = FX2.howitzer
   const cam = scene.cameras.main
-  const gunX = x + (Math.random() * 2 - 1) * c.jitter
-  const gunY = cam.scrollY + scene.scale.height - c.bottomPad
+  const gunX = from?.x ?? x + (Math.random() * 2 - 1) * c.jitter
+  const gunY = from?.y ?? cam.scrollY + scene.scale.height - c.bottomPad
   const top = cam.scrollY - c.over
   // 발사 빛은 1초에 한 번만 낸다. 3발이 이어져도 떨어질 때의 폭발 빛이 남는다(넓은 번쩍임은 모두 합쳐 1초 3번)
   if (rich() && flashOk(scene, 'howitzer', 1) && flashOk(scene)) {
@@ -443,4 +454,30 @@ function coverOrder(scene: Scene, x: number, y: number): void {
     scene.tweens.add({ targets: o, alpha: 1, y, delay, duration: c.inMs, ease: 'Quad.easeOut' })
     scene.tweens.add({ targets: o, alpha: 0, delay: delay + c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
   }
+}
+
+// 신궁의 유도탄: 연기 꼬리를 남기며 sec초 만에 닿는다. 닿으면 공중에서 터진다
+export function intercept(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
+  const c = ELITE_FX.sam
+  const angle = Math.atan2(y1 - y0, x1 - x0)
+  const glow = rich() ? (sprite(scene, 'big', 'glow', x0, y0)?.setTint(c.glowColor).setBlendMode(BlendModes.ADD).setDisplaySize(c.glowPx, c.glowPx) ?? null) : null
+  const body = sprite(scene, 'big', 'rocket', x0, y0)?.setRotation(angle).setScale(c.scale).setTint(c.tint) ?? null
+  const smoke = trail(scene, c.trailPx)
+  fly(scene, sec, [glow, body], (t) => {
+    const [x, y] = [mix(x0, x1, t), mix(y0, y1, t)]
+    body?.setPosition(x, y)
+    glow?.setPosition(x, y)
+    smoke(x, y)
+  }, () => {
+    explosion(scene, x1, y1, c.blast)
+    pulse(scene, 'big', 'ring', x1, y1, c.ring)
+    burst(scene, 'spark', x1, y1, c.sparks)
+    floatText(scene, x1, y1 + c.textDy, c.text, c.textColor, UI.fx.fxDepth, UI.fx.popupRise, UI.fx.popupMs)
+  })
+}
+
+// 자주포 포구의 흙먼지. 발사 불빛은 howitzer가 낸다
+export function gunDust(scene: Scene, x: number, y: number): void {
+  burst(scene, 'dustRing', x, y, ELITE_FX.k9.dust)
+  burst(scene, 'cloud', x, y, ELITE_FX.k9.cloud)
 }

@@ -99,11 +99,11 @@ describe('결과 화면 한 줄', () => {
     expect(resultHighlight(false, FIGHT, [lost(1), clear(1)])).toContain('소총수 4명')
     expect(resultHighlight(false, FIGHT, [lost(1), { e: 'merge', card: 'mg', rank: 3 }, { e: 'merge', card: 'sniper', rank: 4 }])).toBe('저격수 한 명을 병장까지 키움')
     expect(resultHighlight(false, FIGHT, [clear(1), clear(2), lost(3), clear(3)])).toBe('2웨이브까지 저지선을 모두 지킴')
-    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), shot(2), shot(6)])).toBe('K9 포격 한 번으로 적 6명 격퇴')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), shot(2), shot(6)])).toBe('포병대 지원 한 번으로 적 6명 격퇴')
   })
 
   it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 저지를 알려 준다', () => {
-    expect(resultTip(FIGHT)).toContain('K9 포격이 2회')
+    expect(resultTip(FIGHT)).toContain('포병대 지원이 2회')
     expect(resultTip({ ...FIGHT, support: 0 })).toContain('전원 엄폐')
     expect(resultTip({ ...FIGHT, support: 0, command: 10 })).toContain('조준하는 적을 누르세요')
     expect(resultTip({ ...FIGHT, support: 0, command: undefined, focusCooldown: undefined })).toBeNull() // 저지가 없는 전투

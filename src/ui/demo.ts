@@ -279,7 +279,7 @@ function ensureDemoControls(): void {
   const supportToggleBtn = document.createElement('button')
   supportToggleBtn.type = 'button'
   supportToggleBtn.className = 'mil-btn demo-support-toggle-btn'
-  supportToggleBtn.textContent = 'K9 포격 켜짐/꺼짐'
+  supportToggleBtn.textContent = '포병대 지원 켜짐/꺼짐'
   supportToggleBtn.addEventListener('click', () => {
     stopDemoCycle()
     const isCurrentlyOn =

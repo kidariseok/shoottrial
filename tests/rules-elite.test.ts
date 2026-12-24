@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
 import { CARD_KEYS, CARDS, ELITE, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { flashSpot, rankPerks, stats, suppressAmount, unitInfoRows } from '../src/rules'
+import { busiestCol, flashSpot, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, unitInfoRows } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -71,5 +71,26 @@ describe('특임대원의 섬광탄', () => {
   it('멀리 있거나 쓰러진 적은 세지 않는다', () => {
     expect(flashSpot(me, [foe(2, 7 - ELITE.commando.reach - 1, true)])).toBeNull()
     expect(flashSpot(me, [foe(2, 4, true, 0)])).toBeNull()
+  })
+})
+
+describe('신궁 사수의 표적', () => {
+  it('가장 먼저 닿을 로켓을 고르고, 폭파조의 폭약과 이미 닿은 것은 노리지 않는다', () => {
+    expect(nextRocket([{ left: 0.3 }, { left: 0.1 }, { left: 0.2 }])).toBe(1)
+    expect(nextRocket([{ left: 0 }, { left: 0.05, coverDmg: 200 }])).toBe(-1)
+    expect(nextRocket([])).toBe(-1)
+  })
+  it('땅의 적은 날아다니는 적으로 치지 않는다', () => {
+    expect(nextFlyer([{ col: 1, y: 3, hp: 10, gone: false, type: 'infantry' }])).toBeNull()
+  })
+})
+
+describe('K9 자주포반의 표적', () => {
+  const foe = (col: number, y: number, hp = 10) => ({ col, y, hp, gone: false })
+  it('적이 가장 많은 열, 같으면 더 앞선 적이 있는 열', () => {
+    expect(busiestCol([foe(0, 1), foe(3, 2), foe(3, 1)])).toBe(3)
+    expect(busiestCol([foe(0, 1), foe(3, 4)])).toBe(3)
+    expect(busiestCol([foe(1, 1, 0)])).toBe(-1)
+    expect(busiestCol([])).toBe(-1)
   })
 })

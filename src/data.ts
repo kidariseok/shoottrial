@@ -95,6 +95,8 @@ export const ELITE = {
   commando: { burst: 3, flash: 12, radius: 1.6, stun: 1.5, crowd: 3, reach: 6, flight: 0.35 },
   // sam: 유도탄 간격(초), flight: 날아가 맞기까지(초), airMult: 날아다니는 적에게 주는 피해 배율(소총 한 발 기준)
   shingung: { sam: 4, flight: 0.14, airMult: 6 },
+  // delay: 첫 포탄이 떨어지기까지(초). 떨어지는 자리·간격·장갑 배율은 플레이어의 포격(SUPPORT)과 같고 한 발 피해만 CARDS.k9.atk다
+  k9: { delay: 1.0 },
 } as const
 
 // GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
@@ -109,7 +111,7 @@ export const SPECIALTIES = {
   medic: { A: { name: '응급처치', description: '더 빨리, 온전하게 일으킨다. 소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '곁에 있는 아군이 덜 다친다. 인접 아군 받는 피해 −10%', damageMult: 0.9 } },
   mortar: { A: { name: '고폭', description: '포탄이 더 넓게 터진다. 폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '포탄에 맞은 적이 피해를 더 받는다. 착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
   antitank: { A: { name: '철갑', description: '단단한 적을 더 세게 때린다. 장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '더 자주 쏜다. 공격 간격 ×0.7', interval: 0.7 } },
-  signal: { A: { name: '지휘', description: '곁에 있는 아군이 더 빨리 쏜다. 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격을 더 부른다. +1회(판에 한 번)', charges: 1 } },
+  signal: { A: { name: '지휘', description: '곁에 있는 아군이 더 빨리 쏜다. 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: '포병대 지원을 더 부른다. +1회(판에 한 번)', charges: 1 } },
   mg: { A: { name: '거치 사격', description: '모래주머니 뒤에서 적을 더 잘 멈춘다. 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '빨리 쏘지만 가까이만 닿는다. 공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
   engineer: { A: { name: '보강', description: '모래주머니를 더 많이 고친다. 수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 더 빨리 다시 세운다. 걸리는 시간 절반', rebuild: 0.5 } },
 } as const
@@ -128,7 +130,7 @@ export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: 
   medic: { does: '쓰러진 아군을 바로 일으킵니다.', good: '병사가 자주 쓰러질 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
   mortar: { does: '멀리 있는 적 무리에 포탄을 떨어뜨립니다. 두 칸보다 가까운 적은 못 쏩니다.', good: '뭉쳐 있는 적', spot: '맨 뒷줄', row: 2 },
   antitank: { does: '단단한 적을 먼저 노려 크게 때립니다.', good: '장갑차, 방패병, 강화 군견', spot: '모래주머니 바로 뒤', row: 0 },
-  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다. 처음 세우면 K9 포격도 한 번 늘어납니다(판에 한 번만).', good: '센 병사가 모여 있을 때', spot: '사격하는 병사들 사이', row: 1, helper: true },
+  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다. 처음 세우면 포병대 지원도 한 번 늘어납니다(판에 한 번만).', good: '센 병사가 모여 있을 때', spot: '사격하는 병사들 사이', row: 1, helper: true },
   mg: { does: '계속 쏴서 적을 멈춰 세웁니다.', good: '방패병, 몰려오는 보병', spot: '모래주머니 바로 뒤', row: 0 },
   engineer: { does: '있는 모래주머니를 고치고 다시 세웁니다. 새로 짓지는 않습니다.', good: '폭파조가 올 때', spot: '앞줄 가운데', row: 0, helper: true },
 }
@@ -348,7 +350,7 @@ export const UI = {
     logLow: ' (낮음)',
     logSep: ' · ',
     logPct: '%',
-    logSupport: 'K9 포격 평균',
+    logSupport: '포병대 지원 평균',
     logTimes: '회',
   },
   // 카드 도형 치수. LAYOUT.cell 기준 좌표이며 카드 중심이 원점이다. rank는 계급 작대기 묶음
@@ -494,6 +496,7 @@ export const ENEMIES: Record<
     splash: number
     color: number
     size: number
+    air?: boolean // 날아다니는 적. 신궁 사수가 먼저 노린다
   }
 > = {
   infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
@@ -521,7 +524,7 @@ export const SCOUT = {
 // 눈보라 예보(V2-DESIGN §6.9 전선 2). 정찰 보고 바로 아래 붙는다. 배율은 stages.ts의 BLIZZARD
 export const FORECAST = {
   text: {
-    next: { head: '다음 웨이브 눈보라', tip: 'K9 포격을 아껴 두세요' },
+    next: { head: '다음 웨이브 눈보라', tip: '포병대 지원을 아껴 두세요' },
     now: { head: '눈보라가 온다', tip: '모두 걸음과 사격이 느려져요. 수류탄·K9은 그대로!' },
     storm: { head: '눈보라', tip: '' },
   },
@@ -543,8 +546,8 @@ export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; 
     assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tips: [{ card: 'mg', text: '기관총사수로 묶으세요.' }, { card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '몰려오면 수류탄을 던지세요.' }] },
     sapper: { act: '모래주머니에 폭약을 붙인다.', tips: [{ text: '달려올 때 눌러서 집중 사격하세요.' }] },
     mgteam: { act: '자리를 잡고 아군을 제압한다.', tips: [{ text: AIM_TIP }] },
-    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tips: [{ card: 'antitank', text: '대전차병을 세우고 K9 포격을 쏘세요.' }, { text: '장갑차가 있는 열에 K9 포격을 쏘세요.' }] },
-    shield: { act: '방패로 총알 피해를 줄인다.', tips: [{ card: 'antitank', text: '대전차병이 방패째 뚫습니다.' }, { card: 'mg', text: '기관총사수로 멈춰 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '방패병이 선 열에 K9 포격을 쏘세요.' }] },
+    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tips: [{ card: 'antitank', text: '대전차병을 세우고 포병대 지원을 쏘세요.' }, { text: '장갑차가 있는 열에 포병대 지원을 쏘세요.' }] },
+    shield: { act: '방패로 총알 피해를 줄인다.', tips: [{ card: 'antitank', text: '대전차병이 방패째 뚫습니다.' }, { card: 'mg', text: '기관총사수로 멈춰 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '방패병이 선 열에 포병대 지원을 쏘세요.' }] },
     commander: { act: '가까운 적을 빠르게 한다.', tips: [{ card: 'sniper', text: '저격수가 먼저 노립니다.' }, { text: '먼저 눌러서 집중 사격하세요.' }] },
     marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tips: [{ text: AIM_TIP }] },
     dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
@@ -821,8 +824,8 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
   fortify: { name: '요새화', desc: '엄폐물 HP +70%, 웨이브가 끝나면 완전히 수리된다', style: '요새', tier: 1, mods: { coverHp: 0.7, coverRepair: 0.5 } },
   trench: { name: '교통호', desc: '엄폐물 뒤의 아군이 20% 빨리 공격한다', style: '요새', tier: 2, mods: { coverHaste: 0.2 } },
   wire: { name: '철조망', desc: '지뢰 구역을 지나는 적이 35% 느려진다', style: '요새', tier: 1, mods: { wire: 0.35 } },
-  liaison: { name: '포병 연락관', desc: 'K9 포격 +2회', style: '포병', tier: 2, mods: { support: 2 } },
-  he: { name: '고폭탄', desc: '박격포·수류탄·지뢰·K9 포격 피해 +40%', style: '포병', tier: 2, mods: { blast: 0.4 } },
+  liaison: { name: '포병 연락관', desc: '포병대 지원 +2회', style: '포병', tier: 2, mods: { support: 2 } },
+  he: { name: '고폭탄', desc: '박격포·수류탄·지뢰·포병대 지원 피해 +40%', style: '포병', tier: 2, mods: { blast: 0.4 } },
   grenades: { name: '수류탄 상자', desc: '수류탄에 드는 지휘력 -40%', style: '포병', tier: 1, mods: { grenadeCost: 0.4 } },
   minefield: { name: '지뢰 지대', desc: '준비 단계마다 지뢰 2개를 더 받는다', style: '함정', tier: 1, mods: { mines: 2 } },
   plates: { name: '방탄 플레이트', desc: '모든 아군의 최대 HP +20%', style: '지속', tier: 2, mods: { maxHp: 0.2 } },
@@ -859,7 +862,7 @@ export const TRAINING = {
     { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
     { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
     { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', after: '지휘력은 시간이 지나거나 적을 쓰러뜨리면 찹니다', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
-    { no: 8, id: 'support', anchor: 'command', text: 'K9 포격을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
+    { no: 8, id: 'support', anchor: 'command', text: '포병대 지원을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
     { no: 9, id: 'line', anchor: 'top', text: '적이 방어선에 닿으면 저지선이 터집니다', after: '저지선 한 칸을 썼습니다. 다섯 칸을 다 쓰면 집니다', foes: [['assault', 3, 4.4]] },
     { no: 10, id: 'down', anchor: 'top', text: '쓰러진 병사는 잠시 뒤 스스로 돌아옵니다', after: '같은 웨이브에 또 쓰러지면 더 오래 걸립니다', foes: [['marksman', 3, 1.8]] },
   ] as const satisfies readonly TrainingStep[],

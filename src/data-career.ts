@@ -44,7 +44,7 @@ export const MEDALS = {
   counter: { name: '저지장', how: '한 판에서 조준을 20번 끊는다', title: '매의 눈' },
   veteran: { name: '육성장', how: '한 판에서 병장 3명을 키운다', title: '호랑이 분대장' },
   armor: { name: '대전차 유공장', how: '한 판에서 장갑차 3대를 부순다', title: '장갑차 사냥꾼' },
-  gunner: { name: '포병 협동장', how: 'K9 포격 한 번으로 5명을 막는다', title: '포병의 친구' },
+  gunner: { name: '포병 협동장', how: '포병대 지원 한 번으로 5명을 막는다', title: '포병의 친구' },
   all: { name: '전 병과 통솔장', how: '병과 12종 모두와 함께 이긴다', title: '만능 지휘' },
   mess: { name: '짬밥장', how: '박취사의 이야기를 20가지 듣는다', title: '취사반 단골' },
 } as const satisfies Record<string, { name: string; how: string; title: string; front?: FrontId }>

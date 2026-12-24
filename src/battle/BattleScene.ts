@@ -10,13 +10,13 @@ import { medalsEarned } from '../medals'
 import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
 import { stageOf, type StageDef } from '../stages'
 import * as ui from '../ui/screens'
-import { art, bodyCard, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
+import { art, bodyCard, playAct, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
-import { bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
+import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
@@ -29,7 +29,7 @@ import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, powerOf
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
 
-type Strike = { col: number; left: number; damage: number; line: GameObjects.Rectangle; sent: number; landed: number; kills: number }
+type Strike = { col: number; left: number; damage: number; line: GameObjects.Rectangle; sent: number; landed: number; kills: number; gun?: Ally } // gun: 정예 K9 자주포반이 스스로 쏜 포격
 
 export class BattleScene extends Scene {
   // 헤드리스 검증이 읽으므로 모두 public
@@ -1000,6 +1000,17 @@ export class BattleScene extends Scene {
     playAt(BATTLE_AUDIO.supportFall, col, strike)
   }
 
+  // 정예 K9 자주포반의 포격. 지원 횟수·지휘력과 상관없고, 플레이어의 포격보다 예고선이 옅다
+  private autoStrike(col: number, damage: number, gun: Ally) {
+    const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha * ELITE_FX.k9.line)
+    this.strikes.push({ col, left: ELITE.k9.delay, damage: damage * (1 + this.mods.blast), line, sent: 0, landed: 0, kills: 0, gun })
+  }
+  private gunFire({ view, col }: Ally) {
+    playAt(BATTLE_AUDIO.elite.k9, col)
+    playAct(view, artKey('ally', bodyCard('k9'), 'attack'), ELITE_FX.k9.recoil)
+    gunDust(this, view.x, view.y)
+  }
+
   private endPick() {
     this.picking = 0
     for (const b of this.pickBands) b.destroy()
@@ -1023,7 +1034,7 @@ export class BattleScene extends Scene {
   private endStrike(s: Strike) {
     s.line.destroy()
     stopSfx(s)
-    if (s.landed > 0) this.log({ e: 'fire_support', wave: this.wave, col: s.col, kills: s.kills })
+    if (s.landed > 0 && !s.gun) this.log({ e: 'fire_support', wave: this.wave, col: s.col, kills: s.kills })
   }
 
   // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포탄의 낙하를 재고, 때가 되면 차례로 터뜨린다
@@ -1038,7 +1049,8 @@ export class BattleScene extends Scene {
       const due = (k: number) => s.left + k * SUPPORT.gap // k번째 포탄이 떨어지기까지
       while (s.sent < SUPPORT.at.length && due(s.sent) <= SUPPORT.flight) {
         const p = this.board.toScreen(s.col, SUPPORT.at[s.sent]!)
-        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)))
+        if (s.gun) this.gunFire(s.gun)
+        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && { x: s.gun.view.x, y: s.gun.view.y - ELITE_FX.k9.muzzleDy })
         s.sent += 1
       }
       while (s.landed < s.sent && due(s.landed) <= 0) this.landShell(s)
@@ -1053,17 +1065,17 @@ export class BattleScene extends Scene {
     const y = SUPPORT.at[s.landed]!
     const p = this.board.toScreen(s.col, y)
     s.landed += 1
-    if (this.trainingId === 'support') this.did = true
+    if (this.trainingId === 'support' && !s.gun) this.did = true
     stopSfx(s) // 2배속이면 낙하음이 첫 포탄보다 길다
-    playAt(BATTLE_AUDIO.supportBlast, s.col)
+    playAt(s.gun ? BATTLE_AUDIO.explosion : BATTLE_AUDIO.supportBlast, s.col)
     for (const e of supportHits(s.col, y, this.enemies)) {
-      hurtEnemy(this, e, supportHit(s.damage, e.type))
+      hurtEnemy(this, e, supportHit(s.damage, e.type), s.gun?.unit)
       if (e.hp <= 0) s.kills += 1
     }
     explosion(this, p.x, p.y)
     scorch(this, p.x, p.y, SUPPORT.radius * LAYOUT.cell)
-    shake(this, 'heavy')
-    if (s.landed === 1) hitStop() // 멈칫은 포격 한 번에 한 번
+    shake(this, s.gun ? 'light' : 'heavy')
+    if (s.landed === 1 && !s.gun) hitStop() // 멈칫은 포격 한 번에 한 번
   }
 
   startSettle() {
@@ -1178,7 +1190,7 @@ export class BattleScene extends Scene {
     for (const { col, line } of breachLines(this.lineUsed, through.map((e) => e.col))) this.sweepLine(col, line, through.find((e) => e.col === col)?.type)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
-    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand, wind }, dt)
+    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand, wind, rockets: this.rockets, strike: (col, damage, gun) => this.autoStrike(col, damage, gun) }, dt)
     // 지뢰: 아군 사격 뒤, 정리 전(터진 지뢰의 사망도 같은 틱 정리가 센다)
     tickMines({ scene: this, board: this.board, enemies: this.enemies, clock: this.clock, wave: this.wave, mods: this.mods, log: (ev) => this.log(ev) })
     this.tickSupport(dt)

@@ -1,12 +1,12 @@
 import type { Scene } from 'phaser'
-import { BATTLE_AUDIO, CARDS, ELITE, UI } from '../data'
+import { BATTLE_AUDIO, CARDS, ELITE, ROCKET, UI } from '../data'
 import { ELITE_FX } from '../data-fx'
 import { playAt } from '../audio'
-import { artKey, dist, flashSpot, focusTarget } from '../rules'
+import { artKey, busiestCol, dist, flashSpot, focusTarget, nextFlyer, nextRocket } from '../rules'
 import { bodyCard, playAct } from './art'
 import type { Board, Unit } from './board'
-import { dropAim, type Enemy } from './enemies'
-import { bullet, flashbang, lob } from './fx-v2'
+import { dropAim, type Enemy, type Rocket } from './enemies'
+import { bullet, flashbang, intercept, lob } from './fx-v2'
 import { muzzle } from './fx'
 import type { Ally } from './units'
 
@@ -18,6 +18,8 @@ export type EliteCtx = {
   enemies: Enemy[]
   focus: Enemy | null
   shoot: Shoot
+  rockets: Rocket[] // 날아오는 로켓. 떨어뜨리면 그 자리에서 뺀다
+  strike: (col: number, damage: number, by: Ally) => void // 자주포의 포격을 예약한다
   later: (sec: number, go: () => void) => void // 게임 시간으로 sec초 뒤. 웨이브가 끝나면 버린다
 }
 
@@ -32,6 +34,14 @@ export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: n
   if (a.unit.card === 'commando') {
     skill(a.unit, ELITE.commando.flash, dt, () => throwFlash(ctx, a))
     rifle(ctx, a, iv, atk, ELITE.commando.burst)
+  } else if (a.unit.card === 'shingung') {
+    skill(a.unit, ELITE.shingung.sam, dt, () => launch(ctx, a, atk))
+    rifle(ctx, a, iv, atk, 1)
+  } else if (a.combat.cd <= 0) {
+    const col = busiestCol(ctx.enemies)
+    if (col < 0) return
+    ctx.strike(col, atk, a)
+    a.combat.cd = iv
   }
 }
 
@@ -42,7 +52,7 @@ function rifle(ctx: EliteCtx, a: Ally, iv: number, atk: number, shots: number): 
   const target = focusTarget(a, ctx.enemies, CARDS[card].range, ctx.focus)
   if (!target) return
   const [x, y] = [a.view.x, a.view.y - UI.fx.muzzleDy]
-  playAt(BATTLE_AUDIO.elite.commando, a.col)
+  playAt(BATTLE_AUDIO.elite[card === 'commando' ? 'commando' : 'shingung'], a.col)
   muzzle(ctx.scene, x, y, rank)
   playAct(a.view, artKey('ally', bodyCard(card), 'attack'), iv)
   for (let i = 0; i < shots && target.hp > 0; i++) {
@@ -50,6 +60,38 @@ function rifle(ctx: EliteCtx, a: Ally, iv: number, atk: number, shots: number): 
     bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ELITE_FX.burstGap, rank })
   }
   a.combat.cd = iv
+}
+
+// 유도탄: 가장 먼저 닿을 로켓을 공중에서 없앤다. 로켓이 없으면 날아다니는 적을 친다
+// 맞는 것은 쏘는 순간 정해지고(피해가 새지 않는다), 그림은 flight초 뒤 로켓이 가 있을 자리에서 터진다
+function launch(ctx: EliteCtx, a: Ally, atk: number): boolean {
+  const { flight, airMult } = ELITE.shingung
+  const [x, y] = [a.view.x, a.view.y - UI.fx.muzzleDy]
+  const i = nextRocket(ctx.rockets)
+  const flyer = i < 0 ? nextFlyer(ctx.enemies) : null
+  if (i < 0 && !flyer) return false
+  playAt(BATTLE_AUDIO.elite.launch, a.col)
+  muzzle(ctx.scene, x, y, a.unit.rank)
+  playAct(a.view, artKey('ally', bodyCard('shingung'), 'attack'), CARDS.shingung.interval)
+  if (flyer) {
+    intercept(ctx.scene, x, y, flyer.view.x, flyer.view.y, flight)
+    ctx.later(flight, () => {
+      playAt(BATTLE_AUDIO.elite.intercept, flyer.col)
+      if (flyer.hp > 0 && !flyer.gone) ctx.shoot(a, flyer, atk * airMult, {})
+    })
+    return true
+  }
+  const [r] = ctx.rockets.splice(i, 1)
+  const end = ctx.board.toScreen(r!.col, r!.y)
+  const from = r!.from ?? end
+  const sec = Math.min(flight, r!.left)
+  const t = 1 - (r!.left - sec) / ROCKET.flight
+  intercept(ctx.scene, x, y, from.x + (end.x - from.x) * t, from.y + (end.y - from.y) * t, sec)
+  ctx.later(sec, () => {
+    r!.stop?.()
+    playAt(BATTLE_AUDIO.elite.intercept, r!.col)
+  })
+  return true
 }
 
 // 섬광탄: 조준을 모두 끊고 잠깐 멈춘다(보스는 조준만). 플레이어가 끊은 것이 아니므로 저지 횟수와 지휘력에는 넣지 않는다

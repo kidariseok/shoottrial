@@ -358,6 +358,10 @@ export const ELITE_FX = {
     { y: 50, w: 118, h: 30, line: 3, color: 0xfff3c4, alpha: 1 },
   ],
   bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
+  // 공중 격추: 꼬리 연기를 남기는 유도탄과 맞은 자리의 흰 고리
+  sam: { scale: 1.1, tint: 0xeafff4, glowPx: 90, glowColor: 0xbfffe0, trailPx: 9, ring: { from: 30, to: 210, ms: 360, alpha: 0.95, color: 0xe8fff2 }, sparks: 12, blast: 0.7, text: '격추!', textDy: -70, textColor: '#d8ffe8' },
+  // 자주포가 쏠 때: 포구(몸 중심에서)와 흙먼지, 내 포격과 헷갈리지 않게 옅은 예고선
+  k9: { muzzleDy: 70, dust: 9, cloud: 4, line: 0.45, recoil: 0.6 },
   flash: {
     glow: { from: 120, to: 420, ms: 260, alpha: 0.75, color: 0xfff6d8 },
     ring: { from: 60, to: 410, ms: 420, alpha: 0.95, color: 0xfff3c4 },

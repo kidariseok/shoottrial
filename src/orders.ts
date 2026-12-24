@@ -45,7 +45,7 @@ export function orderNow(id: string, s: OrderState): string | null {
     }
     case 'fortify': return `모래주머니 ${s.sandbags}개의 HP ${num(COVER.allyHp * (1 + s.mods.coverHp))} → ${num(COVER.allyHp * (1 + after.coverHp))}`
     case 'wire': return `지뢰 구역의 적 속도 ${num((1 - s.mods.wire) * 100)}% → ${num((1 - after.wire) * 100)}%`
-    case 'liaison': return `남은 K9 포격 ${s.support}회 → ${s.support + (got.support ?? 0)}회`
+    case 'liaison': return `남은 포병대 지원 ${s.support}회 → ${s.support + (got.support ?? 0)}회`
     case 'grenades': return `수류탄 지휘력 ${grenadeCost(s.mods)} → ${grenadeCost(after)}`
     case 'minefield': return `준비 때 받는 지뢰 ${mineTokens(miners) + s.mods.mines}개 → ${mineTokens(miners) + after.mines}개`
     case 'convoy': return `웨이브 기본 보급 ${ECONOMY.baseIncome + s.mods.income} → ${ECONOMY.baseIncome + after.income}`

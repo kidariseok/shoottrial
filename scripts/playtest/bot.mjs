@@ -5,6 +5,7 @@
 // "front": "hill"(그 전선에서 싸운다. 없으면 위병소 "gate"). 저장된 전선은 쓰지 않는다
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
 // "level": 3(모든 병과의 레벨. 없으면 1)
+// "elite": "commando"(데려갈 정예. 보급이 모이는 첫 준비 단계에 부른다. 없으면 정예 없이)
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(STAGES의 웨이브와 엄폐물은 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -44,7 +45,7 @@ async function run(o) {
       s.board.stack(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
-  const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
+  const rowsFor = (c) => c === 'commando' ? [1, 0, 2] : c === 'shingung' ? [1, 2, 0] : c === 'k9' ? [2, 1, 0] : o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
   const place = () => { for (const b of units().filter((u) => u.zone === 'bench')) { let done = false
     for (const r of rowsFor(b.unit.card)) { for (const c of (o.mode === 'smart' ? colOrder : [0, 1, 2, 3, 4])) { const i = r * C + c
       if (units().some((u) => u.zone === 'deploy' && u.i === i)) continue
@@ -90,9 +91,14 @@ async function run(o) {
     for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
     if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
     if (aims.length >= 2 && s.rockets.length + aims.filter((e) => e.type === 'rpg').length >= 2) s.takeCover() }
+  const callElite = () => { // 정예는 살 수 있게 되는 첫 준비 단계에 부른다. 등장 장면은 시간을 흘려 끝낸다
+    if (!o.elite || !s.elite || s.supply < CARDS[o.elite].cost) return
+    s.callElite(); for (let k = 0; k < 50 && s.entering > 0; k++) s.update(0, 100)
+    if (!units().some((u) => u.unit.card === o.elite)) throw new Error('정예가 나오지 않음'); place() }
   const prep = () => {
     orders()
     if (o.ads && s.store.supplyAdsLeft > 0) s.adSupply()
+    callElite()
     if (s.wave > 1) covers() // 카드를 사기 전에 무너진 엄폐부터 다시 세운다
     for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
     covers()
@@ -145,12 +151,13 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES', 'ELITE']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))
   window.__W ??= JSON.stringify(S.STAGES); JSON.parse(window.__W).forEach((st, i) => { st.waves.forEach((w, k) => Object.assign(S.STAGES[i].waves[k], w)); S.STAGES[i].rubble.splice(0, 99, ...st.rubble) })
   dbg.orders = o.orders
+  dbg.elite = o.elite ?? 'none' // 저장된 정예를 쓰지 않는다
   dbg.level = o.level // 없으면 저장된 레벨(매판 저장을 비우므로 1)
   dbg.front = o.front ?? 'gate' // 이긴 판의 저장이 다음 판의 전선을 바꾸지 않게 매판 정한다
   if (o.patch) new Function('D', 'S', o.patch)(D, S)

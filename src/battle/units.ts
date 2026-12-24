@@ -5,7 +5,7 @@ import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerR
 import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
-import { hurtEnemy, suppress, type Enemy } from './enemies'
+import { hurtEnemy, suppress, type Enemy, type Rocket } from './enemies'
 import { tickElite, type EliteCtx } from './elites'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, missile, scorch } from './fx-v2'
@@ -277,7 +277,7 @@ export function synergyCounts(allies: Ally[]): Record<SoldierKey, number> {
 export const branchesOf = (allies: Ally[]) => activeBranches(allies.map((a) => a.unit.card))
 
 // 아군 한 틱. allies는 이번 틱에 한 번 모은 배열(ally.alive는 사본이라 combat.alive를 읽는다)
-export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind }, dt: number): void {
+export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind; rockets: Rocket[]; strike: EliteCtx['strike'] }, dt: number): void {
   const { scene, enemies, allies, covers, focus, mods } = ctx
   const counts = synergyCounts(allies)
   const branches = branchesOf(allies)
@@ -388,7 +388,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     f.go()
     return false
   })
-  const elite: EliteCtx = { scene, board: ctx.board, enemies, focus, shoot, later: (left, go) => { pending.fuses.push({ left, go }) } }
+  const elite: EliteCtx = { scene, board: ctx.board, enemies, focus, shoot, rockets: ctx.rockets, strike: ctx.strike, later: (left, go) => { pending.fuses.push({ left, go }) } }
   const busy = new Set<Cover>() // 이번 틱에 공병이 다시 세우고 있는 모래주머니
   for (const a of allies) {
     const c = a.combat
