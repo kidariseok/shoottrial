@@ -66,7 +66,7 @@ export const FX2 = {
   vetTitle: { x: -44, y: -32, fontPx: 19, color: '#ffe066', stroke: '#141c26', strokeW: 4 },
 
   // 병장 그림(A-136)의 총구 끝. 그림 한 칸(128px)의 중심에서 잰 px. 화염과 탄이 여기서 나온다. 없는 보직은 전투 코드가 준 자리 그대로
-  vetGun: { rifle: [24, -54], sniper: [-33, -53], mg: [20, -51], mortar: [32, -46], antitank: [42, -44], miner: [29, -48], chem: [32, -52] } as Record<string, readonly [number, number]>,
+  vetGun: { rifle: [24, -54], sniper: [-33, -53], mg: [20, -51], mortar: [32, -46], antitank: [42, -44], miner: [29, -48], chem: [32, -52], commando: [17, -57], shingung: [23, -56], heli: [33, -57] } as Record<string, readonly [number, number]>, // 정예는 늘 병장이라 여기 함께 둔다. 관제관은 신호봉 끝
   // 병장 진급 자세는 오른손 경례라 장비를 반대쪽에 든다. 이 보직은 끝날 때 몸을 돌려(폭이 줄었다 늘며) 대기 자세로 잇는다
   vetTurn: { cards: ['rifle', 'mg', 'antitank', 'chem', 'engineer'] as readonly string[], sec: 0.08, min: 0.15 },
   // 덧붙임은 재사용 묶음과 파티클을 이 비율보다 적게 쓰고 있을 때만 낸다. shots는 병장 15명이 한순간에 점사해도 적 탄의 자리가 남는 값이다
@@ -347,7 +347,6 @@ export const ELITE_FX = {
   enterSec: 1.4, // 등장 장면의 길이(실제 초). enterGuard초 뒤부터 눌러서 넘긴다
   enterGuard: 0.3,
   burstGap: 0.07, // 점사 탄 사이(초). 보이기만 한다
-  flashEvery: 3, // 무인전투차의 탄은 이만큼에 한 번만 적을 하얗게 번쩍이게 한다
   title: '정예',
   name: { color: '#ffe9a6', stroke: '#3b2a08', w: 118, h: 24, y: 44, fill: 0x2a1f08, alpha: 0.88, line: 2, edge: 0xffd766 },
   // 발밑: 넓은 금빛 웅덩이와 두 겹 고리, 몸 뒤의 빛기둥
@@ -364,9 +363,10 @@ export const ELITE_FX = {
   shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0, ugv: 0xffe9a0, heli: 0xffe6a8 },
   muzzle: { star: { from: 40, to: 104, ms: 110, alpha: 0.95 }, ring: { from: 16, to: 70, ms: 170, alpha: 0.8 } },
   // 코드로 그린 차량(battle/vehicles.ts). pivotY: 포탑 축의 그림 속 y, reach: 축에서 총구까지(px), swing: 좌우로 도는 한계(라디안), turn: 초당 도는 각, kick: 쏠 때 밀리는 px, track: 지나온 자국
+  // tip: 그림 파일 속 총구 끝(카드 중심에서). 나머지는 코드로 그린 차량의 도는 포탑 값
   vehicle: {
-    ugv: { pivotY: 122, reach: 62, swing: 2.2, turn: 7, kick: 5, kickSec: 0.09, track: { x: [-47, 47], w: 18, h: 66, gap: 9, alpha: 0.5 } },
-    k9: { pivotY: 126, reach: 132, swing: 0.32, turn: 0.8, kick: 20, kickSec: 0.55, track: { x: [-50, 50], w: 22, h: 72, gap: 7, alpha: 0.5 } },
+    ugv: { tip: [45, -87], pivotY: 122, reach: 62, swing: 2.2, turn: 7, kick: 5, kickSec: 0.09, track: { x: [-47, 47], w: 18, h: 66, gap: 9, alpha: 0.5 } },
+    k9: { tip: [3, -112], pivotY: 126, reach: 132, swing: 0.32, turn: 0.8, kick: 20, kickSec: 0.55, track: { x: [-50, 50], w: 22, h: 72, gap: 7, alpha: 0.5 } },
   },
   paint: { ink: '#14170f', base: '#66733f', light: '#87965a', edge: '#b4c07f', dark: '#3a4227', camo: '#4c562f', tire: '#23262a', tread: '#43484d', steel: '#565c63', shine: '#a9b2b8', gold: '#ffcf4a', lamp: '#fff1b0', glass: '#8d9a78', lens: '#7fe3ff' },
   clank: { hit: { n: 5, spread: 26, y: -14 }, wreck: { cinder: 9, cloud: 6 } },

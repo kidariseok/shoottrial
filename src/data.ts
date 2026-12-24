@@ -85,7 +85,7 @@ export const CARDS: Record<
   shingung: { name: '신궁 사수', initial: '신', color: 0x5a7a66, cost: 6, hp: 80, atk: 11, interval: 0.8, range: 4.5 }, // 날아오는 것이 없을 때의 소총
   k9: { name: 'K9 자주포반', initial: 'K9', color: 0x66724a, cost: 7, hp: 110, atk: 30, interval: 10, range: 12 }, // atk는 포탄 한 발. 판 전체에 닿는다
   ugv: { name: '무인전투차', initial: '무', color: 0x5f6b40, cost: 7, hp: 250, atk: 2, interval: 0.3, range: 4.5 }, // 맨 앞에서 도발하며 버틴다
-  heli: { name: '항공 관제관', initial: '항', color: 0x4a5a6a, cost: 7, hp: 80, atk: 7, interval: 0.8, range: 4.5 }, // 헬기를 기다리는 동안의 소총
+  heli: { name: '항공 관제관', initial: '항', color: 0x4a5a6a, cost: 7, hp: 80, atk: 7, interval: 0.8, range: 4.5 }, // 헬기를 기다리는 동안의 신호탄
 }
 
 // 정예 병과(V2-DESIGN §6.9). 판에 한 번 보급 cost(CARDS)로 부른다. 겹치지 않고 팔 수 없고 특기도 없다
@@ -127,10 +127,10 @@ export const SPECIALTIES = {
 // helper: 적을 직접 쏘지 않는 병과. "잘 잡는 적" 대신 "이럴 때 좋다"로 보여 준다
 export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: string; row: number; helper?: true }> = {
   commando: { does: '세 발씩 끊어 쏘고, 때가 되면 스스로 섬광탄을 던집니다.', good: '조준하는 적, 뭉쳐 있는 적', spot: '모래주머니 바로 뒤', row: 0 },
-  shingung: { does: '날아오는 로켓을 공중에서 떨어뜨립니다. 없을 때는 소총을 쏩니다.', good: 'RPG병이 많이 올 때', spot: '가운뎃줄', row: 1 },
+  shingung: { does: '날아오는 로켓과 드론을 공중에서 떨어뜨립니다. 없을 때는 소총을 쏩니다.', good: 'RPG병이나 드론이 많이 올 때', spot: '가운뎃줄', row: 1 },
   k9: { does: '적이 가장 많은 줄에 포탄 세 발을 스스로 쏩니다.', good: '한 줄로 몰려오는 적', spot: '맨 뒷줄', row: 2 },
   ugv: { does: '맨 앞에서 적의 눈길을 끌며 버티고, 기관총을 쉬지 않고 쏩니다. 상하면 공병이 고칩니다.', good: '한꺼번에 밀려오는 적', spot: '맨 앞줄', row: 0 },
-  heli: { does: '때가 되면 공격헬기를 불러 두 줄을 한꺼번에 쓸어 버립니다. 그사이에는 소총을 쏩니다.', good: '두세 줄로 몰려오는 적, 조준하는 적', spot: '맨 뒷줄', row: 2 },
+  heli: { does: '때가 되면 공격헬기를 불러 두 줄을 한꺼번에 쓸어 버립니다. 그사이에는 신호탄을 쏩니다.', good: '두세 줄로 몰려오는 적, 조준하는 적', spot: '맨 뒷줄', row: 2 },
   rifle: { does: '가까운 적을 쉬지 않고 쏩니다.', good: '보병, 군견', spot: '모래주머니 바로 뒤', row: 0 },
   sniper: { does: '멀리 있는 적을 한 발에 꿰뚫습니다.', good: '지휘관, 한 줄로 선 적', spot: '맨 뒷줄', row: 2 },
   blower: { does: '다가온 적을 밀어내고 대신 맞아 줍니다.', good: '군견, 돌격병', spot: '맨 앞줄', row: 0 },

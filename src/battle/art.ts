@@ -376,7 +376,7 @@ const gunners = new Set<GameObjects.Container>()
 export function gunTip(scene: Scene, x: number, y: number): { x: number; y: number } {
   for (const v of gunners) {
     if (!v.scene) gunners.delete(v) // 팔리거나 합쳐져 사라진 카드
-    else if (v.scene === scene && Math.abs(v.x - x) < 1 && (Math.abs(v.y - y) < 1 || Math.abs(v.y - UI.fx.muzzleDy - y) < 1) && v.getData('base') !== baseOf(v)) {
+    else if (v.scene === scene && Math.abs(v.x - x) < 1 && (Math.abs(v.y - y) < 1 || Math.abs(v.y - UI.fx.muzzleDy - y) < 1) && (v.getData('base') !== baseOf(v) || isElite(v.getData('rankCard') as string))) {
       const o = gunOffset(v.getData('rankCard') as string, ((v.getData('rankScale') as number | undefined) ?? 1) * v.scaleX, ART.footY)
       return o ? { x: v.x + o.x, y: v.y + o.y } : { x, y }
     }

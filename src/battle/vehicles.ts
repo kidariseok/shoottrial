@@ -330,8 +330,10 @@ export const kickGun = (view: GameObjects.Container): void => { view.setData('ki
 
 // 총구 끝의 화면 자리
 export function gunMouth(view: GameObjects.Container, card: CardKey): { x: number; y: number } {
-  const a = (view.getData('gun') as GameObjects.Image | undefined)?.rotation ?? 0
   if (!isVehicle(card)) return { x: view.x, y: view.y }
+  const gun = view.getData('gun') as GameObjects.Image | undefined
+  if (!gun && hasArt(`ally_${card}_idle`)) return { x: view.x + ELITE_FX.vehicle[card].tip[0], y: view.y + ELITE_FX.vehicle[card].tip[1] }
+  const a = gun?.rotation ?? 0
   const { pivotY, reach } = ELITE_FX.vehicle[card]
   return { x: view.x + Math.sin(a) * reach, y: view.y + ART.footY + pivotY - ART.foot * SIZE - Math.cos(a) * reach }
 }
