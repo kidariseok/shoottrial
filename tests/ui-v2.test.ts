@@ -1,0 +1,294 @@
+// T-131 v2 전투 화면: 명령 바·하단 판 전환·작전 카드 선택창·안내 말풍선·결과 화면
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { commandNote, commandView, resultHighlight, resultTip } from '../src/ui/helpers'
+import type { BattleCtl, Hud, OrderOffer } from '../src/ui/screens'
+
+const FIGHT: Hud = {
+  wave: 4,
+  waves: 10,
+  defcon: 2,
+  supply: 3,
+  baseHp: 20,
+  phase: 'fight',
+  prepLeft: 0,
+  speed: 1,
+  synergies: [{ card: 'rifle', count: 4, on: true }],
+  support: 2,
+  command: 60,
+  focusCooldown: 0,
+  coverCost: 35,
+  grenadeCost: 50,
+  buildCost: 2,
+  aiming: null,
+  orders: [],
+  boss: null,
+}
+
+describe('명령 버튼이 보여 줄 것', () => {
+  it('지휘력이 비용에 닿아야 켜지고, 전투 중에만 켜진다', () => {
+    expect(commandView('cover', FIGHT)).toMatchObject({ sub: '지휘력 35', ready: true })
+    expect(commandView('cover', { ...FIGHT, command: 34 }).ready).toBe(false)
+    expect(commandView('cover', { ...FIGHT, command: 35 }).ready).toBe(true)
+    expect(commandView('grenade', { ...FIGHT, command: 49 }).ready).toBe(false)
+    expect(commandView('cover', { ...FIGHT, phase: 'settle' }).ready).toBe(false)
+    expect(commandView('support', { ...FIGHT, support: 0 })).toMatchObject({ sub: '남은 횟수 0', ready: false })
+  })
+
+  it('위치를 고르는 중이면 비용이 모자라도 눌러서 취소할 수 있다', () => {
+    expect(commandView('grenade', { ...FIGHT, command: 0, aiming: 'grenade' })).toMatchObject({ label: '취소', ready: true, aiming: true })
+    expect(commandView('build', { ...FIGHT, phase: 'prep', supply: 0, aiming: 'build' })).toMatchObject({ label: '취소', ready: true, aiming: true })
+  })
+
+  it('엄폐물은 준비 단계에 보급이 있을 때만 켜진다', () => {
+    expect(commandView('build', { ...FIGHT, phase: 'prep' })).toMatchObject({ sub: '보급 2', ready: true })
+    expect(commandView('build', { ...FIGHT, phase: 'prep', supply: 1 }).ready).toBe(false)
+    expect(commandView('build', FIGHT).ready).toBe(false)
+  })
+
+  it('v2 값을 넘기지 않는 전투에서는 비용을 적지 않고 막지도 않는다', () => {
+    const old: Hud = { ...FIGHT, command: undefined, coverCost: undefined, focusCooldown: undefined }
+    expect(commandView('cover', old)).toMatchObject({ sub: '', ready: true })
+    expect(commandNote(old)).toBeNull()
+  })
+
+  it('한 줄 안내는 고르는 중 → 재사용 대기 → 집중 사격 순으로 알린다', () => {
+    expect(commandNote({ ...FIGHT, aiming: 'grenade', focusCooldown: 3 })?.tone).toBe('aim')
+    expect(commandNote({ ...FIGHT, aiming: 'support' })?.text).toContain('열')
+    expect(commandNote({ ...FIGHT, focusCooldown: 3 })).toEqual({ text: '집중 사격 3초 뒤', tone: 'wait' })
+    expect(commandNote(FIGHT)?.tone).toBe('ready')
+    expect(commandNote({ ...FIGHT, phase: 'settle' })).toBeNull()
+  })
+})
+
+describe('결과 화면 한 줄', () => {
+  it('마지막 HUD에서 확실한 것만 말한다', () => {
+    expect(resultHighlight(true, FIGHT)).toContain('피해 없이')
+    expect(resultHighlight(true, { ...FIGHT, baseHp: 7 })).toContain('HP 7')
+    expect(resultHighlight(false, FIGHT)).toContain('소총수 4명')
+    expect(resultHighlight(false, { ...FIGHT, synergies: [] })).toBeNull()
+    expect(resultHighlight(false, null)).toBeNull()
+  })
+
+  it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 말하지 않는다', () => {
+    expect(resultTip(FIGHT)).toContain('화력 지원이 2회')
+    expect(resultTip({ ...FIGHT, support: 0 })).toContain('전원 엄폐')
+    expect(resultTip({ ...FIGHT, support: 0, command: 10 })).toBeNull()
+  })
+})
+
+// ── 최소 DOM: screens.ts의 전투 화면이 쓰는 것만 흉내 낸다 ──
+class El {
+  type = ''
+  disabled = false
+  offsetWidth = 0
+  parentElement: El | null = null
+  children: El[] = []
+  attrs = new Map<string, string>()
+  onclick: (() => void) | null = null
+  props = new Map<string, string>()
+  style = { setProperty: (k: string, v: string) => void this.props.set(k, v) }
+  private names = new Set<string>()
+  private text = ''
+  private handlers: ((e: unknown) => void)[] = []
+  classList = {
+    add: (...n: string[]) => n.forEach((x) => this.names.add(x)),
+    remove: (...n: string[]) => n.forEach((x) => this.names.delete(x)),
+    contains: (n: string) => this.names.has(n),
+    toggle: (n: string, on = !this.names.has(n)) => (on ? this.names.add(n) : this.names.delete(n), on),
+  }
+  get className(): string { return [...this.names].join(' ') }
+  set className(v: string) { this.names = new Set(v.split(/\s+/).filter(Boolean)) }
+  get textContent(): string { return this.children.length ? this.children.map((c) => c.textContent).join('') : this.text }
+  set textContent(v: string) { this.children = []; this.text = v }
+  set innerHTML(v: string) { this.textContent = v }
+  append(...nodes: El[]): void { for (const n of nodes) { n.parentElement = this; this.children.push(n) } }
+  appendChild(n: El): El { this.append(n); return n }
+  replaceChildren(...nodes: El[]): void { this.children = []; this.text = ''; this.append(...nodes) }
+  contains(t: El): boolean { return t === this || this.children.some((c) => c.contains(t)) }
+  setAttribute(k: string, v: string): void { this.attrs.set(k, v) }
+  addEventListener(type: string, cb: (e: unknown) => void): void { if (type === 'click') this.handlers.push(cb) }
+  click(): void {
+    if (this.disabled) return
+    this.onclick?.()
+    this.handlers.forEach((h) => h({ target: this, stopPropagation() {} }))
+  }
+  all(cls: string): El[] { return this.children.flatMap((c) => [...(c.classList.contains(cls) ? [c] : []), ...c.all(cls)]) }
+  one(cls: string): El {
+    const found = this.all(cls)[0]
+    if (!found) throw new Error(`없음: ${cls}`)
+    return found
+  }
+}
+
+const OFFERS: OrderOffer[] = [
+  { id: 'ap', name: '철갑탄 지급', desc: '피해 +30%', style: '화력전', tier: 1 },
+  { id: 'rapid', name: '속사 훈련', desc: '12% 빨리', style: '화력전', tier: 2 },
+  { id: 'promote', name: '특별 진급', desc: '1명 진급', style: '보급', tier: 3 },
+]
+
+describe('전투 화면 동작', () => {
+  let ui: El
+  let opened: boolean[]
+  let screens: typeof import('../src/ui/screens')
+
+  const ctl = (extra: Partial<BattleCtl> = {}): BattleCtl => ({
+    pause: vi.fn(), resume: vi.fn(), setSpeed: vi.fn(), quit: vi.fn(), adReroll: vi.fn(), adSupply: vi.fn(), ...extra,
+  })
+  const v2 = () => ctl({ takeCover: vi.fn(), grenade: vi.fn(), fireSupport: vi.fn(), buildCover: vi.fn() })
+  const shop = (open: boolean) => screens.shop(open, [], 3, vi.fn(), vi.fn(), vi.fn())
+  const hidden = (cls: string) => ui.one(cls).classList.contains('hidden')
+  const commands = () => ui.all('cmd-btn')
+
+  beforeEach(async () => {
+    vi.resetModules()
+    ui = new El()
+    opened = []
+    vi.stubGlobal('document', { createElement: () => new El(), getElementById: (id: string) => (id === 'ui' ? ui : null) })
+    vi.stubGlobal('window', { dispatchEvent: (e: { detail: { open: boolean } }) => opened.push(e.detail.open) })
+    vi.doMock('../src/platform', () => ({ isNative: () => false, hasAds: () => false, hapticImpact: vi.fn(async () => {}), hapticNotification: vi.fn(async () => {}) }))
+    vi.doMock('../src/audio', () => ({ playSfx: vi.fn() }))
+    vi.doMock('../src/assets', () => ({ fetchAvailableAssets: vi.fn(async () => []) }))
+    vi.doMock('../src/ads', () => ({ watchAd: vi.fn(async () => true) }))
+    vi.doMock('../src/ui/lobby', () => ({ closePanel: () => false, showLobby: vi.fn(async () => {}), getLobbySave: () => ({ name: '김신병', settings: { haptic: false } }) }))
+    screens = await import('../src/ui/screens')
+  })
+
+  afterEach(() => {
+    for (const m of ['platform', 'audio', 'assets', 'ads', 'ui/lobby']) vi.doUnmock(`../src/${m}`)
+    vi.unstubAllGlobals()
+    vi.resetModules()
+  })
+
+  it('콜백을 넘기지 않으면 명령 버튼을 그리지 않고 하단 판도 닫힌다', () => {
+    screens.bindBattle(ctl())
+    shop(false)
+    screens.hud(FIGHT)
+    expect(commands()).toHaveLength(3)
+    expect(commands().every((b) => b.classList.contains('hidden'))).toBe(true)
+    expect(hidden('shop-btn-build')).toBe(true)
+    expect(ui.one('ui-shop').classList.contains('closed')).toBe(true)
+    expect(opened.at(-1)).toBe(false)
+  })
+
+  it('하단 판은 준비 = 상점, 전투·정산 = 명령 바로 바뀌고 전장 이동 신호를 보낸다', () => {
+    screens.bindBattle(v2())
+    screens.hud({ ...FIGHT, phase: 'prep' })
+    shop(true)
+    const dock = ui.one('ui-shop')
+    expect([dock.classList.contains('closed'), dock.classList.contains('mode-command'), opened.at(-1)]).toEqual([false, false, true])
+
+    shop(false) // 전투 씬은 상점부터 닫고 HUD를 보낸다
+    screens.hud(FIGHT)
+    expect([dock.classList.contains('closed'), dock.classList.contains('mode-command'), opened.at(-1)]).toEqual([false, true, true])
+
+    const before = opened.length
+    screens.hud({ ...FIGHT, phase: 'settle' })
+    expect(dock.classList.contains('mode-command')).toBe(true)
+    expect(opened).toHaveLength(before) // 정산 동안 전장이 출렁이지 않는다
+
+    screens.bindBattle(null)
+    expect(dock.classList.contains('closed')).toBe(true)
+    expect(opened.at(-1)).toBe(false)
+  })
+
+  it('HUD가 계속 바뀌어도 버튼은 같은 것이고, 비용이 모자라면 눌리지 않는다', () => {
+    const c = v2()
+    screens.bindBattle(c)
+    const before = commands()
+    for (let i = 0; i <= 60; i++) screens.hud({ ...FIGHT, command: i })
+    commands().forEach((b, i) => expect(b).toBe(before[i]))
+    commands().forEach((b) => b.click())
+    expect([c.takeCover, c.grenade, c.fireSupport].map((f) => vi.mocked(f!).mock.calls.length)).toEqual([1, 1, 1])
+
+    screens.hud({ ...FIGHT, command: 10, support: 0 })
+    commands().forEach((b) => b.click())
+    expect(c.takeCover).toHaveBeenCalledTimes(1)
+    expect(c.fireSupport).toHaveBeenCalledTimes(1)
+
+    screens.hud({ ...FIGHT, aiming: 'grenade' })
+    expect(commands()[1]!.classList.contains('aiming')).toBe(true)
+  })
+
+  it('보스가 살아 있을 때만 체력 막대가 나오고, 고른 작전 카드는 HUD에 남는다', () => {
+    screens.bindBattle(v2())
+    screens.hud({ ...FIGHT, boss: { name: '장갑차', ratio: 0.421 }, orders: [{ id: 'ap', name: '철갑탄 지급', tier: 1 }] })
+    expect(hidden('hud-boss')).toBe(false)
+    expect(ui.one('hud-boss').textContent).toContain('43%')
+    expect(ui.one('order-chip').textContent).toBe('철')
+    screens.hud({ ...FIGHT, orders: [{ id: 'ap', name: '철갑탄 지급', tier: 1 }] })
+    expect(hidden('hud-boss')).toBe(true)
+    expect(ui.all('order-chip')).toHaveLength(1)
+  })
+
+  it('작전 카드는 3장을 보여 주고 한 번만 고른다', () => {
+    screens.bindBattle(v2())
+    const pick = vi.fn()
+    screens.chooseOrder(OFFERS, pick)
+    expect(pick).not.toHaveBeenCalled()
+    const cards = ui.all('order-option')
+    expect(cards.map((b) => b.attrs.get('data-order-id'))).toEqual(['ap', 'rapid', 'promote'])
+    expect(cards[1]!.textContent).toContain('화력전 · 희귀')
+    cards[1]!.click()
+    cards[2]!.click() // 이미 닫힌 창의 버튼
+    expect(pick.mock.calls).toEqual([['rapid']])
+    expect(hidden('order-backdrop')).toBe(true)
+  })
+
+  it('일시정지 중에는 작전 카드를 고르지 않고, 계속하면 다시 고를 수 있다', () => {
+    screens.bindBattle(v2())
+    const pick = vi.fn()
+    screens.chooseOrder(OFFERS, pick)
+    ui.one('hud-pause-btn').click()
+    ui.all('order-option')[0]!.click()
+    expect(pick).not.toHaveBeenCalled()
+    ui.all('action-go').find((b) => b.textContent === '계속')!.click()
+    ui.all('order-option')[0]!.click()
+    expect(pick).toHaveBeenCalledWith('ap')
+  })
+
+  it.each([
+    ['null', () => screens.chooseOrder(null)],
+    ['bindBattle(null)', () => screens.bindBattle(null)],
+    ['새 전투', () => screens.bindBattle(v2())],
+    ['lobby()', () => screens.lobby()],
+  ])('%s이면 창과 안내를 닫고 콜백을 버린다', (_name, end) => {
+    screens.bindBattle(v2())
+    const pick = vi.fn()
+    screens.chooseOrder(OFFERS, pick)
+    if (_name !== 'null') screens.coach({ id: 'a', text: '안내', anchor: 'field' })
+    const stale = ui.all('order-option')
+    end()
+    stale.forEach((b) => b.click())
+    expect(pick).not.toHaveBeenCalled()
+    expect(hidden('order-backdrop')).toBe(true)
+    expect(hidden('ui-coach')).toBe(true)
+  })
+
+  it('안내 말풍선은 가리킬 것이 화면에 있을 때만 나온다', () => {
+    screens.bindBattle(v2())
+    screens.hud({ ...FIGHT, phase: 'prep' })
+    shop(true)
+    screens.coach({ id: 'go', text: '전투 투입!', anchor: 'go' })
+    expect([hidden('ui-coach'), ui.one('ui-shop').classList.contains('coach-go')]).toEqual([false, true])
+    shop(false)
+    screens.hud(FIGHT)
+    expect([hidden('ui-coach'), ui.one('ui-shop').classList.contains('coach-go')]).toEqual([true, false])
+    screens.coach({ id: 'cover', text: '전원 엄폐', anchor: 'command' })
+    expect([hidden('ui-coach'), ui.one('ui-shop').classList.contains('coach-command')]).toEqual([false, true])
+    screens.coach(null)
+    expect(hidden('ui-coach')).toBe(true)
+  })
+
+  it('결과 화면에 도달 웨이브·처치·활약이 나오고, 포기하면 활약을 말하지 않는다', () => {
+    screens.bindBattle(v2())
+    screens.hud(FIGHT)
+    screens.bindBattle(null) // 전투 씬은 결과보다 먼저 연결을 끊는다
+    screens.result({ win: false, wave: 4, kills: 37 }, vi.fn(), vi.fn())
+    expect(ui.all('result-num').map((n) => n.textContent)).toEqual(['4 / 10', '37명'])
+    expect(ui.all('result-step').map((s) => s.className.replace('result-step', '').trim())).toEqual(['done', 'done', 'done', 'lost', '', '', '', '', '', ''])
+    expect(ui.one('result-best').textContent).toContain('소총수 4명')
+    screens.result({ win: false, wave: 4, kills: 37, gaveUp: true }, vi.fn(), vi.fn())
+    expect(ui.all('result-best')).toHaveLength(0)
+    expect(ui.all('result-tip')).toHaveLength(0)
+  })
+})
