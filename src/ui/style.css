@@ -31,8 +31,8 @@
   --canvas-bottom-gap: 0px;
   --canvas-left-gap: 0px;
   --canvas-right-gap: 0px;
-  --hud-height: calc(var(--game-scale) * 96px);
-  --shop-max-height: clamp(124px, calc(var(--game-scale) * 244px), 136px);
+  /* 상점 높이: 1단 버튼 44px + 카드. 대기석을 넘지 않게 화면 비율로 묶는다 (T-131) */
+  --shop-max-height: max(112px, min(calc(var(--game-scale) * 263px), calc(var(--game-scale) * 340px - var(--sa-bottom) - 4px)));
   --panel-radius: 6px;
   --panel-border: 2px solid var(--outline-dark);
   --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.35);
@@ -40,10 +40,6 @@
   --device-gap: 10px;
   --device-card-pad: 12px;
   --device-btn-min-h: 38px;
-  --support-btn-min-w: 88px;
-  --support-btn-min-h: 48px;
-  --support-btn-offset-top: 20px;
-  --support-btn-offset-right: 8px;
   --defcon-flash-border: 6px;
   --defcon-flash-duration: 0.4s;
   --demo-bar-bottom-offset: 12px;
@@ -212,219 +208,7 @@ body { height: 100dvh; }
   display: none !important;
 }
 
-/* 1. HUD 영역 */
-.ui-hud {
-  position: absolute;
-  top: var(--sa-top);
-  left: var(--sa-left);
-  right: var(--sa-right);
-  min-height: 54px;
-  max-height: var(--hud-height);
-  padding: 6px 8px;
-  background: linear-gradient(180deg, var(--olive-header) 0%, var(--olive-panel) 100%);
-  border-bottom: 2px solid var(--outline-dark);
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5), var(--inner-bevel);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 4px;
-  z-index: 20;
-}
-
-.hud-row-top,
-.hud-row-bottom {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-}
-
-.hud-left-group,
-.hud-center-group,
-.hud-right-group {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.hud-pause-btn {
-  min-width: 32px;
-  height: 28px;
-  padding: 0 6px;
-  font-size: 12px;
-}
-
-.hud-wave-box {
-  background: var(--olive-bg-dark);
-  border: 1.5px solid var(--outline-dark);
-  border-radius: 4px;
-  padding: 2px 8px;
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.3px;
-}
-
-.hud-defcon-badge {
-  padding: 2px 7px;
-  border-radius: 4px;
-  border: 1.5px solid var(--outline-dark);
-  font-size: 11px;
-  font-weight: 800;
-  color: #fff;
-}
-
-.hud-defcon-badge.defcon-2 {
-  background: var(--alert-orange);
-}
-
-.hud-defcon-badge.defcon-1 {
-  background: var(--alert-red);
-  animation: pulse-alert 0.75s infinite alternate;
-}
-
-@keyframes pulse-alert {
-  0% {
-    background: var(--alert-red);
-    box-shadow: 0 0 0 rgba(255, 59, 48, 0);
-  }
-  100% {
-    background: var(--alert-red-bright);
-    box-shadow: 0 0 8px rgba(255, 59, 48, 0.85);
-  }
-}
-
-.hud-stat-pill {
-  background: var(--olive-bg-dark);
-  border: 1.5px solid var(--outline-dark);
-  border-radius: 4px;
-  padding: 2px 7px;
-  font-size: 11px;
-  font-weight: 700;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hud-stat-pill .val {
-  color: var(--accent-supply);
-  font-weight: 800;
-}
-
-.hud-stat-pill.hp-pill .val {
-  color: #a8e063;
-}
-
-.hud-prep-pill {
-  background: #2f3b22;
-  border: 1.5px solid var(--khaki-border);
-  color: var(--text-cream);
-  border-radius: 4px;
-  padding: 2px 6px;
-  font-size: 11px;
-  font-weight: 700;
-}
-
-.hud-speed-btn {
-  min-width: 36px;
-  height: 24px;
-  font-size: 11px;
-}
-
-.hud-speed-btn.active-2x {
-  background: #6c5820;
-  color: #ffe885;
-}
-
-.hud-supply-ad-btn {
-  height: 24px;
-  font-size: 10px;
-  padding: 0 6px;
-}
-
-.hud-support-btn {
-  position: absolute;
-  top: calc(100% + var(--support-btn-offset-top));
-  right: var(--support-btn-offset-right);
-  min-width: var(--support-btn-min-w);
-  min-height: var(--support-btn-min-h);
-  padding: 6px 10px;
-  font-size: 12px;
-  font-weight: 800;
-  z-index: 22;
-}
-
-.hud-support-btn.active-support {
-  background: #6c5820;
-  border-color: var(--accent-brass);
-  color: #fff6d1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 8px rgba(212, 175, 55, 0.45), var(--inner-bevel);
-}
-
-.hud-support-btn:disabled,
-.hud-support-btn.disabled {
-  background: var(--olive-bg-dark);
-  border-color: var(--outline-dark);
-  color: var(--text-dim);
-  opacity: 0.45;
-  filter: grayscale(0.4);
-  cursor: not-allowed;
-  pointer-events: none;
-}
-
-/* 좌측 활성 시너지 세로 줄 */
-.ui-synergy-rail {
-  position: absolute;
-  top: calc(var(--sa-top) + 74px);
-  left: calc(var(--sa-left) + 6px);
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-  z-index: 18;
-  pointer-events: none;
-}
-
-.synergy-chip {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  padding: 3px 6px 3px 4px;
-  border-radius: 4px;
-  border: 1.5px solid var(--outline-dark);
-  background: rgba(35, 41, 26, 0.82);
-  color: var(--text-dim);
-  font-size: 11px;
-  font-weight: 700;
-  opacity: 0.65;
-  box-shadow: var(--inner-bevel);
-}
-
-.synergy-chip.on {
-  background: var(--olive-panel-light);
-  border-color: var(--accent-brass);
-  color: var(--text-cream);
-  opacity: 1;
-  box-shadow: 0 0 6px rgba(212, 175, 55, 0.45), var(--inner-bevel);
-}
-
-.synergy-icon {
-  width: 20px;
-  height: 20px;
-  border-radius: 3px;
-  background: var(--olive-bg-dark);
-  border: 1px solid var(--khaki-border);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 11px;
-  font-weight: 800;
-  color: var(--text-cream);
-}
-
-.synergy-chip.on .synergy-icon {
-  background: #6c5820;
-  border-color: var(--accent-brass);
-  color: #fff6d1;
-}
+/* 1. 전투 HUD·시너지·명령 바는 battle-v2.css에 있다 (T-131) */
 
 /* 2. 하단 상점 패널 (T-126: 2단 분리형 카드 데크 — 1단 조작바 + 2단 5장 풀폭 카드 행) */
 .ui-shop {
@@ -470,8 +254,6 @@ body { height: 100dvh; }
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
-  height: 30px;
   flex-shrink: 0;
 }
 
@@ -487,37 +269,13 @@ body { height: 100dvh; }
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 28px;
-  padding: 0 7px;
   border-radius: 6px;
   background: var(--olive-bg-dark);
   border: 1.5px solid rgba(201, 162, 74, 0.72);
   color: var(--accent-supply);
-  font-size: 11px;
   font-weight: 800;
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-.shop-btn-reroll,
-.shop-btn-free-reroll {
-  height: 28px;
-  font-size: 11px;
-  padding: 0 8px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.shop-btn-go {
-  height: 28px;
-  min-width: 94px;
-  padding: 0 12px;
-  font-size: 12.5px;
-  font-weight: 900;
-  letter-spacing: 0.4px;
-  white-space: nowrap;
-  flex-shrink: 0;
-  box-shadow: 0 0 0 2px var(--outline-dark), 0 0 10px rgba(143, 174, 58, 0.42), var(--inner-bevel);
 }
 
 /* 2단: 하단 5장 카드 풀폭 행 */
@@ -784,37 +542,9 @@ body { height: 100dvh; }
 
 /* 짧은 화면(iPhone SE 375×667 등) 컴팩트 모드: 방어선·대기석·판매와 겹치지 않게 축소 */
 @media (max-height: 700px) {
-  :root {
-    --shop-max-height: 98px;
-  }
-
   .ui-shop {
     padding: 3px 5px 4px;
     gap: 3px;
-  }
-
-  .shop-actions {
-    height: 25px;
-  }
-
-  .shop-supply-badge {
-    height: 24px;
-    padding: 0 5px;
-    font-size: 10px;
-  }
-
-  .shop-btn-reroll,
-  .shop-btn-free-reroll {
-    height: 24px;
-    padding: 0 6px;
-    font-size: 10px;
-  }
-
-  .shop-btn-go {
-    height: 24px;
-    min-width: 82px;
-    padding: 0 8px;
-    font-size: 11px;
   }
 
   .shop-card-cost {
@@ -1802,33 +1532,6 @@ body { height: 100dvh; }
 .mil-btn.action-go {
   background: linear-gradient(#5d6b2a, #3f4a1c);
   color: #ffffff;
-}
-
-.ui-hud {
-  background: linear-gradient(180deg, #141a20 0%, #0e1318 100%);
-  border-bottom: 2px solid var(--gold);
-}
-
-.hud-wave-box,
-.hud-stat-pill,
-.hud-prep-pill {
-  border: 1.5px solid rgba(201, 162, 74, 0.6);
-  border-radius: 6px;
-}
-
-/* 위병소 HP 막대: --hp는 screens.ts가 시작 HP 대비 비율로 넣는다 */
-.hud-stat-pill.hp-pill {
-  min-width: 108px;
-  justify-content: space-between;
-  background: linear-gradient(90deg, rgba(143, 174, 58, 0.55) var(--hp, 100%), #0b0e12 var(--hp, 100%));
-}
-
-.hud-stat-pill.hp-pill.danger {
-  background: linear-gradient(90deg, rgba(211, 47, 47, 0.75) var(--hp, 100%), #0b0e12 var(--hp, 100%));
-}
-
-.hud-stat-pill.hp-pill.danger .val {
-  color: #ffb3a6;
 }
 
 .ui-shop {

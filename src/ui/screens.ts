@@ -3,10 +3,12 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { BATTLE, CARDS, SPECIALTIES, type CardKey } from '../data'
+import { BATTLE, CARDS, ECONOMY, SPECIALTIES, type CardKey } from '../data'
 import {
-  canFireSupport,
+  ORDER_TIER_NAMES,
   cloneHud,
+  commandNote,
+  commandView,
   getCardInitial,
   getCardName,
   getCardRoleMeta,
@@ -16,9 +18,14 @@ import {
   getRankName,
   getShopCardInfoRows,
   isSameHud,
+  resultHighlight,
+  resultTip,
   sortSynergies,
+  type CommandId,
+  type CommandView,
 } from './helpers'
 import { closePanel, getLobbySave, showLobby } from './lobby'
+import './battle-v2.css'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
 // ponytail: 첫 상점이 열리기 전에 목록이 안 왔으면 그 판 첫 상점만 그림 없이 열린다, 그 뒤 렌더부터 적용
@@ -57,6 +64,13 @@ let currentSpeed: 1 | 2 = 1
 let baseDangerTriggered = false
 let bannerTimer: ReturnType<typeof setTimeout> | null = null
 let defconFlashTimer: ReturnType<typeof setTimeout> | null = null
+// 하단 판(.ui-shop) 하나를 준비 단계에는 상점, 전투 중에는 명령 바로 쓴다. main.ts가 이 판의 높이만큼 전장을 올린다
+let dockMode: 'shop' | 'command' | 'closed' = 'closed'
+let shopOpen = false
+let fighting = false
+let chipKey = '' // 시너지·작전 카드 칩을 마지막으로 그린 값
+let coachStep: CoachStep | null = null
+let orderPick: ((id: string) => void) | undefined
 
 function triggerHaptic(action: () => Promise<void>): void {
   if (getLobbySave().settings.haptic) {
@@ -75,6 +89,39 @@ function isKnownCardKey(card: string): card is CardKey {
   return Object.prototype.hasOwnProperty.call(CARDS, card)
 }
 
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag)
+  node.className = className
+  if (text !== undefined) node.textContent = text
+  return node
+}
+
+// 이름과 비용을 두 줄로 보여 주는 명령 버튼. 만든 뒤에는 글자와 상태만 바꾼다(누르는 도중에 버튼이 바뀌지 않게)
+type CommandButton = { btn: HTMLButtonElement; label: HTMLElement; sub: HTMLElement }
+function commandButton(className: string, icon: CommandId | null, run: () => void): CommandButton {
+  const btn = el('button', `mil-btn ${className}`)
+  btn.type = 'button'
+  if (icon) btn.append(el('span', `cmd-icon ${icon}`))
+  const text = el('span', 'cmd-text')
+  const label = el('span', 'cmd-label')
+  const sub = el('span', 'cmd-sub')
+  text.append(label, sub)
+  btn.append(text)
+  btn.addEventListener('click', () => {
+    if (btn.disabled) return
+    triggerHaptic(() => hapticImpact('medium'))
+    run()
+  })
+  return { btn, label, sub }
+}
+
+function paintCommand(b: CommandButton, v: CommandView): void {
+  b.label.textContent = v.label
+  b.sub.textContent = v.sub
+  b.btn.disabled = !v.ready
+  b.btn.classList.toggle('aiming', v.aiming)
+}
+
 interface UiRefs {
   root: HTMLElement
   hudEl: HTMLElement
@@ -86,8 +133,21 @@ interface UiRefs {
   prepPill: HTMLElement
   supplyAdBtn: HTMLButtonElement
   speedBtn: HTMLButtonElement
-  supportBtn: HTMLButtonElement
+  infoRow: HTMLElement
+  bossEl: HTMLElement
+  bossName: HTMLElement
+  bossFill: HTMLElement
+  bossVal: HTMLElement
   synergyRail: HTMLElement
+  ordersEl: HTMLElement
+  statusEl: HTMLElement
+  gaugeEl: HTMLElement
+  gaugeFill: HTMLElement
+  coverTick: HTMLElement
+  grenadeTick: HTMLElement
+  gaugeVal: HTMLElement
+  noteEl: HTMLElement
+  commands: Record<CommandId, CommandButton>
   shopEl: HTMLElement
   shopSupplyBadge: HTMLElement
   shopCards: HTMLElement
@@ -95,7 +155,9 @@ interface UiRefs {
   freeRerollBtn: HTMLButtonElement
   goBtn: HTMLButtonElement
   specialtyBackdrop: HTMLElement
+  orderBackdrop: HTMLElement
   cardInfoBackdrop: HTMLElement
+  coachEl: HTMLElement
   bannerEl: HTMLElement
   defconFlashEl: HTMLElement
   pauseBackdrop: HTMLElement
@@ -118,15 +180,8 @@ function ensureRefs(): UiRefs | null {
     return refs
   }
 
-  // HUD
-  const hudEl = document.createElement('div')
-  hudEl.className = 'ui-hud hidden'
-
-  const rowTop = document.createElement('div')
-  rowTop.className = 'hud-row-top'
-
-  const leftGroup = document.createElement('div')
-  leftGroup.className = 'hud-left-group'
+  // HUD: 위 줄(일시정지 · 상태 · 보급 광고 · 배속) + 표시 줄(시너지 · 작전 카드 · 보스)
+  const hudEl = el('div', 'ui-hud hidden')
 
   const pauseBtn = document.createElement('button')
   pauseBtn.type = 'button'
@@ -138,28 +193,29 @@ function ensureRefs(): UiRefs | null {
     currentCtl.pause()
     openPauseModal()
   })
-  leftGroup.appendChild(pauseBtn)
+  const waveBox = el('div', 'hud-wave-box', '웨이브 1/10')
+  const defconBadge = el('div', 'hud-defcon-badge defcon-2', '데프콘 2')
+  const prepPill = el('div', 'hud-prep-pill', '준비 30초')
+  const waveLine = el('div', 'hud-line')
+  waveLine.append(waveBox, defconBadge, prepPill)
 
-  const centerGroup = document.createElement('div')
-  centerGroup.className = 'hud-center-group'
+  const hpPill = el('div', 'hud-stat-pill hp-pill')
+  const hpVal = el('span', 'val', '20')
+  hpPill.append(el('span', '', '위병소 HP'), hpVal)
+  const supplyPill = el('div', 'hud-stat-pill')
+  const supplyVal = el('span', 'val', '0')
+  supplyPill.append(el('span', '', '보급'), supplyVal)
+  const statLine = el('div', 'hud-line')
+  statLine.append(hpPill, supplyPill)
 
-  const waveBox = document.createElement('div')
-  waveBox.className = 'hud-wave-box'
-  waveBox.textContent = '웨이브 1/10'
-
-  const defconBadge = document.createElement('div')
-  defconBadge.className = 'hud-defcon-badge defcon-2'
-  defconBadge.textContent = '데프콘 2'
-
-  centerGroup.append(waveBox, defconBadge)
-
-  const rightGroup = document.createElement('div')
-  rightGroup.className = 'hud-right-group'
+  const centerGroup = el('div', 'hud-center')
+  centerGroup.append(waveLine, statLine)
 
   const speedBtn = document.createElement('button')
   speedBtn.type = 'button'
   speedBtn.className = 'mil-btn hud-speed-btn'
   speedBtn.textContent = '1x'
+  speedBtn.setAttribute('aria-label', '배속')
   speedBtn.addEventListener('click', () => {
     if (!currentCtl) return
     const nextSpeed: 1 | 2 = currentSpeed === 1 ? 2 : 1
@@ -168,39 +224,6 @@ function ensureRefs(): UiRefs | null {
     speedBtn.classList.toggle('active-2x', nextSpeed === 2)
     currentCtl.setSpeed(nextSpeed)
   })
-  rightGroup.appendChild(speedBtn)
-
-  rowTop.append(leftGroup, centerGroup, rightGroup)
-
-  const rowBottom = document.createElement('div')
-  rowBottom.className = 'hud-row-bottom'
-
-  const statsGroup = document.createElement('div')
-  statsGroup.className = 'hud-left-group'
-
-  const supplyPill = document.createElement('div')
-  supplyPill.className = 'hud-stat-pill'
-  const supplyLabel = document.createElement('span')
-  supplyLabel.textContent = '보급'
-  const supplyVal = document.createElement('span')
-  supplyVal.className = 'val'
-  supplyVal.textContent = '0'
-  supplyPill.append(supplyLabel, supplyVal)
-
-  const hpPill = document.createElement('div')
-  hpPill.className = 'hud-stat-pill hp-pill'
-  const hpLabel = document.createElement('span')
-  hpLabel.textContent = '위병소 HP'
-  const hpVal = document.createElement('span')
-  hpVal.className = 'val'
-  hpVal.textContent = '20'
-  hpPill.append(hpLabel, hpVal)
-
-  const prepPill = document.createElement('div')
-  prepPill.className = 'hud-prep-pill'
-  prepPill.textContent = '준비 30초'
-
-  statsGroup.append(supplyPill, hpPill, prepPill)
 
   const supplyAdBtn = document.createElement('button')
   supplyAdBtn.type = 'button'
@@ -218,24 +241,22 @@ function ensureRefs(): UiRefs | null {
     })
   })
 
-  rowBottom.append(statsGroup, supplyAdBtn)
+  const rowTop = el('div', 'hud-row-top')
+  rowTop.append(pauseBtn, centerGroup, supplyAdBtn, speedBtn)
 
-  const supportBtn = document.createElement('button')
-  supportBtn.type = 'button'
-  supportBtn.className = 'mil-btn hud-support-btn disabled'
-  supportBtn.disabled = true
-  supportBtn.textContent = '화력 지원 ×0'
-  supportBtn.addEventListener('click', () => {
-    if (supportBtn.disabled) return
-    triggerHaptic(() => hapticImpact('medium'))
-    currentCtl?.fireSupport?.()
-  })
+  const bossEl = el('div', 'hud-boss hidden')
+  const bossName = el('span', '')
+  const bossTrack = el('div', 'hud-boss-track')
+  const bossFill = el('div', 'hud-boss-fill')
+  bossTrack.append(bossFill)
+  const bossVal = el('span', '')
+  bossEl.append(bossName, bossTrack, bossVal)
+  const synergyRail = el('div', 'ui-synergy-rail')
+  const ordersEl = el('div', 'hud-orders')
+  const infoRow = el('div', 'hud-row-info hidden')
+  infoRow.append(bossEl, synergyRail, ordersEl)
 
-  hudEl.append(rowTop, rowBottom, supportBtn)
-
-  // 좌측 활성 시너지 줄
-  const synergyRail = document.createElement('div')
-  synergyRail.className = 'ui-synergy-rail'
+  hudEl.append(rowTop, infoRow)
 
   // 하단 상점 패널 (T-126: 2단 분리형 카드 데크 — 1단 조작바 + 2단 5장 카드 풀폭)
   const shopEl = document.createElement('div')
@@ -254,7 +275,9 @@ function ensureRefs(): UiRefs | null {
   const rerollBtn = document.createElement('button')
   rerollBtn.type = 'button'
   rerollBtn.className = 'mil-btn shop-btn-reroll'
-  rerollBtn.textContent = '리롤 (1)'
+  const rerollText = el('span', 'cmd-text')
+  rerollText.append(el('span', 'cmd-label', '리롤'), el('span', 'cmd-sub', `보급 ${ECONOMY.rerollCost}`))
+  rerollBtn.append(rerollText)
 
   const freeRerollBtn = document.createElement('button')
   freeRerollBtn.type = 'button'
@@ -272,7 +295,14 @@ function ensureRefs(): UiRefs | null {
     })
   })
 
-  shopActionsLeft.append(shopSupplyBadge, rerollBtn, freeRerollBtn)
+  const commands: Record<CommandId, CommandButton> = {
+    build: commandButton('shop-btn-build', null, () => currentCtl?.buildCover?.()),
+    cover: commandButton('cmd-btn', 'cover', () => currentCtl?.takeCover?.()),
+    grenade: commandButton('cmd-btn', 'grenade', () => currentCtl?.grenade?.()),
+    support: commandButton('cmd-btn hud-support-btn', 'support', () => currentCtl?.fireSupport?.()),
+  }
+
+  shopActionsLeft.append(shopSupplyBadge, rerollBtn, freeRerollBtn, commands.build.btn)
 
   const goBtn = document.createElement('button')
   goBtn.type = 'button'
@@ -284,7 +314,24 @@ function ensureRefs(): UiRefs | null {
   const shopCards = document.createElement('div')
   shopCards.className = 'shop-cards'
 
-  shopEl.append(shopActions, shopCards)
+  // 전투 중 명령 바: 지휘력 막대 + 지금 할 수 있는 일 한 줄 + 버튼 3개
+  const gaugeEl = el('div', 'cmd-gauge')
+  const gaugeTrack = el('div', 'cmd-gauge-track')
+  const gaugeFill = el('div', 'cmd-gauge-fill')
+  const coverTick = el('span', 'cmd-gauge-tick')
+  const grenadeTick = el('span', 'cmd-gauge-tick')
+  gaugeTrack.append(gaugeFill, coverTick, grenadeTick)
+  const gaugeVal = el('span', 'cmd-gauge-val')
+  gaugeEl.append(el('span', '', '지휘력'), gaugeTrack, gaugeVal)
+  const noteEl = el('span', 'cmd-note')
+  const statusEl = el('div', 'cmd-status')
+  statusEl.append(gaugeEl, noteEl)
+  const cmdButtons = el('div', 'cmd-buttons')
+  cmdButtons.append(commands.cover.btn, commands.grenade.btn, commands.support.btn)
+  const cmdBar = el('div', 'cmd-bar')
+  cmdBar.append(statusEl, cmdButtons)
+
+  shopEl.append(shopActions, shopCards, cmdBar)
 
   // 카드 정보 시트
   const cardInfoBackdrop = document.createElement('div')
@@ -295,6 +342,12 @@ function ensureRefs(): UiRefs | null {
 
   const specialtyBackdrop = document.createElement('div')
   specialtyBackdrop.className = 'ui-modal-backdrop specialty-backdrop hidden'
+
+  const orderBackdrop = el('div', 'ui-modal-backdrop order-backdrop hidden')
+
+  // 첫 판 안내 말풍선
+  const coachEl = el('div', 'ui-coach hidden')
+  coachEl.setAttribute('aria-live', 'polite')
 
   // 중앙 배너
   const bannerEl = document.createElement('div')
@@ -322,10 +375,11 @@ function ensureRefs(): UiRefs | null {
 
   root.append(
     hudEl,
-    synergyRail,
     shopEl,
+    coachEl,
     cardInfoBackdrop,
     specialtyBackdrop,
+    orderBackdrop,
     bannerEl,
     defconFlashEl,
     pauseBackdrop,
@@ -345,8 +399,21 @@ function ensureRefs(): UiRefs | null {
     prepPill,
     supplyAdBtn,
     speedBtn,
-    supportBtn,
+    infoRow,
+    bossEl,
+    bossName,
+    bossFill,
+    bossVal,
     synergyRail,
+    ordersEl,
+    statusEl,
+    gaugeEl,
+    gaugeFill,
+    coverTick,
+    grenadeTick,
+    gaugeVal,
+    noteEl,
+    commands,
     shopEl,
     shopSupplyBadge,
     shopCards,
@@ -355,6 +422,8 @@ function ensureRefs(): UiRefs | null {
     goBtn,
     cardInfoBackdrop,
     specialtyBackdrop,
+    orderBackdrop,
+    coachEl,
     bannerEl,
     defconFlashEl,
     pauseBackdrop,
@@ -363,6 +432,8 @@ function ensureRefs(): UiRefs | null {
     exitBackdrop,
   }
 
+  dockMode = 'closed'
+  chipKey = ''
   syncCtlButtons()
   return refs
 }
@@ -374,9 +445,45 @@ function syncCtlButtons(): void {
   refs.speedBtn.classList.toggle('hidden', !hasCtl)
   refs.supplyAdBtn.classList.toggle('hidden', !hasCtl)
   refs.freeRerollBtn.classList.toggle('hidden', !hasCtl)
+  // 콜백을 넘기지 않은 명령은 버튼을 그리지 않는다
+  refs.commands.cover.btn.classList.toggle('hidden', !currentCtl?.takeCover)
+  refs.commands.grenade.btn.classList.toggle('hidden', !currentCtl?.grenade)
+  refs.commands.support.btn.classList.toggle('hidden', !currentCtl?.fireSupport)
+  refs.commands.build.btn.classList.toggle('hidden', !currentCtl?.buildCover)
   if (!hasCtl) {
     refs.pauseBackdrop.classList.add('hidden')
   }
+}
+
+// 하단 판을 지금 단계에 맞춘다. 전투 시작 때 shop(false)가 먼저 와도 명령 바가 있으면 판을 닫지 않는다
+function syncDock(force = false): void {
+  if (!refs) return
+  const hasCommands = Boolean(currentCtl?.takeCover || currentCtl?.grenade || currentCtl?.fireSupport)
+  const next = shopOpen ? 'shop' : fighting && hasCommands ? 'command' : 'closed'
+  refs.root.classList.toggle('phase-fight', fighting && !shopOpen)
+  if (next === dockMode && !force) return
+  dockMode = next
+  refs.shopEl.classList.toggle('closed', next === 'closed')
+  // 닫힐 때는 내용을 그대로 두고 내려 보낸다
+  if (next !== 'closed') refs.shopEl.classList.toggle('mode-command', next === 'command')
+  emitShopVisibility(next !== 'closed')
+  placeCoach()
+}
+
+// 가리킬 것이 화면에 없으면 말풍선도 숨긴다
+function placeCoach(): void {
+  if (!refs) return
+  const at = coachStep?.anchor
+  const visible = at === 'field' || (at === 'command' ? dockMode === 'command' : at !== undefined && dockMode === 'shop')
+  refs.coachEl.className = `ui-coach at-${at ?? 'none'}${visible ? '' : ' hidden'}`
+  for (const a of ['shop', 'go', 'command'] as const) refs.shopEl.classList.toggle(`coach-${a}`, visible && at === a)
+}
+
+// 판이 끝나거나 바뀌면 고르던 창과 안내를 닫고 콜백을 버린다
+function dropChoices(): void {
+  chooseSpecialty(null)
+  chooseOrder(null)
+  coach(null)
 }
 
 function openPauseModal(): void {
@@ -397,6 +504,11 @@ function openPauseModal(): void {
   note.className = 'modal-note'
   note.textContent = '전투가 일시정지되었습니다. 작전을 계속하거나 포기할 수 있습니다.'
   body.appendChild(note)
+  if (lastHud?.orders?.length) {
+    const orders = el('div', 'pause-orders')
+    for (const o of lastHud.orders) orders.append(el('span', `pause-order tier-${o.tier}`, o.name))
+    body.append(orders)
+  }
 
   const actions = document.createElement('div')
   actions.className = 'modal-actions'
@@ -416,7 +528,7 @@ function openPauseModal(): void {
   quitBtn.textContent = '포기'
   quitBtn.addEventListener('click', () => {
     r.pauseBackdrop.classList.add('hidden')
-    chooseSpecialty(null)
+    dropChoices()
     currentCtl?.quit()
   })
 
@@ -429,6 +541,8 @@ function openPauseModal(): void {
 export function hud(h: Hud): void {
   const r = ensureRefs()
   if (!r) return
+  fighting = h.phase !== 'prep'
+  syncDock()
   if (isSameHud(lastHud, h) && !r.hudEl.classList.contains('hidden')) {
     return
   }
@@ -461,35 +575,53 @@ export function hud(h: Hud): void {
   } else if (h.phase === 'fight') {
     r.prepPill.textContent = '교전 중'
   } else {
-    r.prepPill.textContent = '웨이브 정산'
+    r.prepPill.textContent = '정산 중'
   }
 
   r.speedBtn.textContent = `${h.speed}x`
   r.speedBtn.classList.toggle('active-2x', h.speed === 2)
 
-  const supportCount = Math.max(0, h.support ?? 0)
-  const canSupport = canFireSupport(h.phase, h.support)
-  r.supportBtn.textContent = `화력 지원 ×${supportCount}`
-  r.supportBtn.disabled = !canSupport
-  r.supportBtn.classList.toggle('disabled', !canSupport)
-  r.supportBtn.classList.toggle('active-support', canSupport)
+  for (const id of ['cover', 'grenade', 'support', 'build'] as const) paintCommand(r.commands[id], commandView(id, h))
 
-  // 시너지 갱신
-  r.synergyRail.innerHTML = ''
-  const sorted = sortSynergies(h.synergies)
-  for (const syn of sorted) {
-    const chip = document.createElement('div')
-    chip.className = `synergy-chip${syn.on ? ' on' : ''}`
+  // 지휘력은 0~100이라 값이 그대로 막대의 %다
+  r.gaugeEl.classList.toggle('hidden', h.command === undefined)
+  r.gaugeEl.style.setProperty('--command', String(Math.max(0, Math.min(1, (h.command ?? 0) / 100))))
+  r.gaugeVal.textContent = String(h.command ?? 0)
+  for (const [tick, cost] of [[r.coverTick, h.coverCost], [r.grenadeTick, h.grenadeCost]] as const) {
+    tick.classList.toggle('hidden', cost === undefined)
+    tick.style.setProperty('--at', `${cost ?? 0}%`)
+  }
+  const note = commandNote(h)
+  r.noteEl.className = `cmd-note${note ? ` tone-${note.tone}` : ' hidden'}`
+  r.noteEl.textContent = note?.text ?? ''
+  r.statusEl.classList.toggle('hidden', h.command === undefined && note === null)
 
-    const icon = document.createElement('span')
-    icon.className = 'synergy-icon'
-    icon.textContent = getCardInitial(syn.card)
+  const boss = h.boss ?? null
+  r.hudEl.classList.toggle('has-boss', boss !== null)
+  r.bossEl.classList.toggle('hidden', boss === null)
+  if (boss) {
+    r.bossName.textContent = boss.name
+    r.bossFill.style.setProperty('--boss', String(Math.max(0, Math.min(1, boss.ratio))))
+    r.bossVal.textContent = `${Math.ceil(boss.ratio * 100)}%`
+  }
 
-    const label = document.createElement('span')
-    label.textContent = `${getCardName(syn.card)} ×${syn.count}`
-
-    chip.append(icon, label)
-    r.synergyRail.appendChild(chip)
+  const orders = h.orders ?? []
+  r.infoRow.classList.toggle('hidden', boss === null && h.synergies.length === 0 && orders.length === 0)
+  const key = JSON.stringify([h.synergies, orders])
+  if (key === chipKey) return
+  chipKey = key
+  r.synergyRail.replaceChildren()
+  for (const syn of sortSynergies(h.synergies)) {
+    const chip = el('div', `synergy-chip${syn.on ? ' on' : ''}`)
+    chip.append(el('span', 'synergy-icon', getCardInitial(syn.card)), el('span', '', `${getCardName(syn.card)} ×${syn.count}`))
+    r.synergyRail.append(chip)
+  }
+  r.ordersEl.replaceChildren()
+  for (const o of orders) {
+    const chip = el('span', `order-chip tier-${o.tier}`, o.name.slice(0, 1))
+    chip.setAttribute('role', 'img')
+    chip.setAttribute('aria-label', `작전 카드 ${o.name}`)
+    r.ordersEl.append(chip)
   }
 }
 
@@ -504,9 +636,9 @@ export function shop(
   const r = ensureRefs()
   if (!r) return
 
-  r.shopEl.classList.toggle('closed', !open)
+  shopOpen = open
+  syncDock(true)
   r.shopSupplyBadge.textContent = `보급 ${supply}`
-  emitShopVisibility(open)
 
   r.rerollBtn.onclick = () => {
     triggerHaptic(() => hapticImpact('light'))
@@ -788,25 +920,39 @@ export function result(
   const body = document.createElement('div')
   body.className = 'modal-body'
 
-  const stats: [string, string][] = [
-    ['결과', r.gaveUp ? '포기' : r.win ? '승리' : '패배'],
-    ['도달 웨이브', `${r.wave} / 10`],
-    ['처치 수', `${r.kills}`],
-    ['새 해금 카드', r.unlocked ? getCardName(r.unlocked) : '—'],
-  ]
+  // 숫자 두 개 → 웨이브 칸 → 활약 한 줄 → 다음 판에 쓸 도움말 순으로 읽힌다
+  const waves = lastHud?.waves ?? 10
+  const tiles = el('div', 'result-tiles')
+  const waveNum = el('div', 'result-num')
+  waveNum.append(el('span', '', String(r.wave)), el('small', '', ` / ${waves}`))
+  const waveTile = el('div', '')
+  waveTile.append(waveNum, el('div', 'result-cap', '도달 웨이브'))
+  const killNum = el('div', 'result-num')
+  killNum.append(el('span', '', String(r.kills)), el('small', '', '명'))
+  const killTile = el('div', '')
+  killTile.append(killNum, el('div', 'result-cap', '격퇴한 적'))
+  tiles.append(waveTile, killTile)
 
-  for (const [k, v] of stats) {
-    const row = document.createElement('div')
-    row.className = 'modal-stat-row'
-    const lEl = document.createElement('span')
-    lEl.className = 'modal-stat-label'
-    lEl.textContent = k
-    const vEl = document.createElement('span')
-    vEl.className = 'modal-stat-val'
-    vEl.textContent = v
-    row.append(lEl, vEl)
-    body.appendChild(row)
+  const steps = el('div', 'result-steps')
+  for (let w = 1; w <= waves; w++) {
+    const state = r.win || w < r.wave ? ' done' : w === r.wave ? ' lost' : ''
+    steps.append(el('span', `result-step${state}`))
   }
+  body.append(tiles, steps)
+
+  const best = r.gaveUp ? null : resultHighlight(r.win, lastHud)
+  if (best) {
+    const line = el('div', 'result-line')
+    line.append(el('div', 'result-cap', '이번 판의 활약'), el('div', 'result-best', best))
+    body.append(line)
+  }
+  if (r.unlocked) {
+    const line = el('div', 'result-line')
+    line.append(el('div', 'result-cap', '새 해금 카드'), el('div', 'result-best', getCardName(r.unlocked)))
+    body.append(line)
+  }
+  const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
+  if (tip) body.append(el('div', 'result-line result-tip', tip))
 
   const actions = document.createElement('div')
   actions.className = 'modal-actions'
@@ -914,28 +1060,77 @@ export type BattleCtl = {
 }
 
 // v2 작전 카드 3장 중 1장 고르기. null이면 닫고 콜백을 버린다. 고르는 동안 게임시간은 A가 멈춘다
-// ponytail: T-131이 선택창을 채우기 전까지는 첫 장을 바로 고른다(전투가 멈춘 채 남지 않게)
 export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3 }
 export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) => void): void {
-  const first = offers?.[0]
-  if (first) onPick?.(first.id)
+  orderPick = undefined
+  const r = ensureRefs()
+  if (!r) return
+  r.orderBackdrop.replaceChildren()
+  r.orderBackdrop.classList.add('hidden')
+  if (!offers || offers.length === 0) return
+  cardInfo(null)
+  triggerHaptic(() => hapticImpact('medium'))
+  orderPick = onPick
+
+  const panel = el('div', 'ui-modal-card order-panel')
+  panel.setAttribute('role', 'dialog')
+  panel.setAttribute('aria-modal', 'true')
+  panel.setAttribute('aria-label', '작전 카드 선택')
+  const options = el('div', 'order-options')
+  for (const o of offers) {
+    const btn = el('button', `mil-btn order-option tier-${o.tier}`)
+    btn.type = 'button'
+    btn.setAttribute('data-order-id', o.id)
+    btn.append(
+      el('span', 'order-name', o.name),
+      el('span', 'order-tier', `${o.style} · ${ORDER_TIER_NAMES[o.tier]}`),
+      el('span', 'order-desc', o.desc)
+    )
+    btn.addEventListener('click', () => {
+      // 한 번만 처리한다. 이미 고른 창, 일시정지 중, 끝난 판의 버튼은 무시한다
+      if (!onPick || orderPick !== onPick || !r.pauseBackdrop.classList.contains('hidden')) return
+      triggerHaptic(() => hapticImpact('medium'))
+      chooseOrder(null)
+      onPick(o.id)
+    })
+    options.append(btn)
+  }
+  panel.append(
+    el('div', 'modal-header', '작전 카드 선택'),
+    el('div', 'modal-note', '한 장을 고르면 이번 판이 끝날 때까지 효과가 남습니다.'),
+    options
+  )
+  r.orderBackdrop.append(panel)
+  r.orderBackdrop.classList.remove('hidden')
 }
 
-// v2 첫 판 안내 한 줄. null이면 닫는다. anchor는 가리킬 곳이다. T-131이 채운다
+// v2 첫 판 안내 한 줄. null이면 닫는다. anchor는 가리킬 곳이다
 export type CoachStep = { id: string; text: string; anchor: 'field' | 'shop' | 'go' | 'command' }
-export function coach(_step: CoachStep | null): void {}
+export function coach(step: CoachStep | null): void {
+  coachStep = step
+  const r = ensureRefs()
+  if (!r) return
+  r.coachEl.textContent = step?.text ?? ''
+  placeCoach()
+}
 
 export function bindBattle(ctl: BattleCtl | null): void {
-  if (ctl !== currentCtl || ctl === null) chooseSpecialty(null)
-  if (ctl === null) baseDangerTriggered = false
+  if (ctl !== currentCtl || ctl === null) dropChoices()
+  if (ctl === null) {
+    baseDangerTriggered = false
+    fighting = false
+  }
   currentCtl = ctl
   ensureRefs()
   syncCtlButtons()
+  syncDock()
 }
 
 export function lobby(): void {
-  chooseSpecialty(null)
+  dropChoices()
   currentCtl = null
+  shopOpen = false
+  fighting = false
   hpMax = BATTLE.baseHp
   baseDangerTriggered = false
   lastHud = null
@@ -950,9 +1145,7 @@ export function lobby(): void {
   const r = ensureRefs()
   if (r) {
     r.hudEl.classList.add('hidden')
-    r.synergyRail.innerHTML = ''
-    r.shopEl.classList.add('closed')
-    emitShopVisibility(false)
+    syncDock(true)
     r.cardInfoBackdrop.classList.add('hidden')
     r.bannerEl.classList.add('hidden')
     r.defconFlashEl.classList.remove('active')

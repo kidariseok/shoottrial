@@ -1,4 +1,4 @@
-import { CARDS, CARD_KEYS, CHARACTERS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
+import { BATTLE, CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
 import { unitInfoRows } from '../rules'
 import type { Hud, Phase } from './screens'
 
@@ -274,6 +274,86 @@ const FALLBACK_ROLE_META: CardRoleMeta = {
 
 export function getCardRoleMeta(card: string): CardRoleMeta {
   return CARD_ROLE_META[card as CardKey] ?? FALLBACK_ROLE_META
+}
+
+// ---- T-131 v2 전투 화면 순수 헬퍼 (tests/ui-v2.test.ts) ----
+
+export type CommandId = 'cover' | 'grenade' | 'support' | 'build'
+export interface CommandView {
+  label: string
+  sub: string // 비용·남은 횟수·지금 할 일
+  ready: boolean // false면 흐리게 하고 누를 수 없다
+  aiming: boolean
+}
+
+// 명령 버튼 한 개가 보여 줄 것. 위치를 고르는 중에는 비용이 모자라도 눌러서 취소할 수 있다
+export function commandView(id: CommandId, h: Hud): CommandView {
+  const fight = h.phase === 'fight'
+  const command = h.command ?? Infinity // 지휘력을 아직 넘기지 않는 전투에서는 비용으로 막지 않는다
+  const cost = (n: number | undefined, unit: string): string => (n === undefined ? '' : `${unit} ${n}`)
+  switch (id) {
+    case 'cover':
+      return { label: '전원 엄폐', sub: cost(h.coverCost, '지휘력'), ready: fight && command >= (h.coverCost ?? 0), aiming: false }
+    case 'grenade': {
+      const aiming = h.aiming === 'grenade'
+      return {
+        label: aiming ? '취소' : '수류탄',
+        sub: aiming ? '던지지 않기' : cost(h.grenadeCost, '지휘력'),
+        ready: aiming || (fight && command >= (h.grenadeCost ?? 0)),
+        aiming,
+      }
+    }
+    case 'support': {
+      const aiming = h.aiming === 'support'
+      return {
+        label: '화력 지원',
+        sub: aiming ? '열 고르는 중' : `남은 횟수 ${Math.max(0, h.support ?? 0)}`,
+        ready: aiming || canFireSupport(h.phase, h.support),
+        aiming,
+      }
+    }
+    case 'build': {
+      const aiming = h.aiming === 'build'
+      return {
+        label: aiming ? '취소' : '엄폐물',
+        sub: aiming ? '칸을 누르기' : cost(h.buildCost, '보급'),
+        ready: aiming || (h.phase === 'prep' && h.supply >= (h.buildCost ?? 0)),
+        aiming,
+      }
+    }
+  }
+}
+
+// 지휘력 막대 옆 한 줄: 지금 전장을 누르면 무슨 일이 생기는지. 알릴 것이 없으면 null
+export function commandNote(h: Hud): { text: string; tone: 'aim' | 'ready' | 'wait' } | null {
+  if (h.aiming === 'grenade') return { text: '던질 곳을 누르세요', tone: 'aim' }
+  if (h.aiming === 'support') return { text: '포격할 열을 누르세요', tone: 'aim' }
+  if (h.phase !== 'fight' || h.focusCooldown === undefined) return null
+  return h.focusCooldown > 0
+    ? { text: `집중 사격 ${Math.ceil(h.focusCooldown)}초 뒤`, tone: 'wait' }
+    : { text: '적을 누르면 집중 사격', tone: 'ready' }
+}
+
+export const ORDER_TIER_NAMES = { 1: '일반', 2: '희귀', 3: '특급' } as const
+
+// 결과 화면의 "이번 판의 활약" 한 줄. result()에 기록이 넘어오지 않아 마지막 HUD에서 확실한 것만 뽑는다
+// ponytail: 유닛별 처치·피해는 모른다, 전투가 그 값을 넘기게 되면 그것을 먼저 쓴다
+export function resultHighlight(win: boolean, last: Hud | null): string | null {
+  if (!last) return null
+  if (win) return last.baseHp >= BATTLE.baseHp ? '위병소 피해 없이 사수' : `위병소 HP ${last.baseHp}을 남기고 사수`
+  const top = sortSynergies(last.synergies).find((s) => s.on)
+  if (top) return `${getCardName(top.card)} ${top.count}명이 전선의 중심`
+  const orders = last.orders?.length ?? 0
+  return orders > 0 ? `작전 카드 ${orders}장으로 버팀` : null
+}
+
+// 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)
+export function resultTip(last: Hud | null): string | null {
+  if (!last) return null
+  if ((last.support ?? 0) > 0) return `화력 지원이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
+  if (last.command !== undefined && last.coverCost !== undefined && last.command >= last.coverCost)
+    return `지휘력이 ${last.command} 남아 있었습니다. 빨간 조준이 여럿 뜨면 전원 엄폐를 쓰세요. 모래주머니도 보수됩니다.`
+  return last.focusCooldown === undefined ? null : '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊기고 지휘력을 돌려받습니다.'
 }
 
 export function getShopCardInfoRows(card: CardKey): [string, string][] {
