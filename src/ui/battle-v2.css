@@ -183,7 +183,7 @@
   height: 20px;
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 3px;
   overflow: hidden;
 }
 
@@ -208,6 +208,14 @@
   border-color: var(--accent-brass);
   background: #4a3c16;
   color: #fff6d1;
+}
+
+/* 켜진 병과 연계: 시너지(황동)와 다른 푸른 칩 */
+.synergy-chip.branch {
+  padding: 0 6px;
+  border-color: #6fa3b8;
+  background: #1d3a47;
+  color: #d3f0fb;
 }
 
 .synergy-icon {

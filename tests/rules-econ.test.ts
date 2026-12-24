@@ -91,20 +91,22 @@ describe('buyOutcome', () => {
 })
 
 describe('nextUnlock', () => {
-  it('기본 해금이면 취사병', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower'])).toBe('cook')
+  it('기본 해금이면 기관총사수, 그다음은 취사병', () => {
+    expect(nextUnlock(['rifle', 'sniper', 'blower'])).toBe('mg')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg'])).toBe('cook')
   })
-  it('취사병까지 해금이면 지뢰설치병', () => {
-    expect(nextUnlock(['cook', 'blower', 'rifle', 'sniper'])).toBe('miner')
+  it('취사병까지 해금이면 공병, 그다음은 지뢰설치병', () => {
+    expect(nextUnlock(['cook', 'mg', 'blower', 'rifle', 'sniper'])).toBe('engineer')
+    expect(nextUnlock(['cook', 'mg', 'engineer', 'blower', 'rifle', 'sniper'])).toBe('miner')
   })
   it('지뢰설치병까지 해금이면 화학병', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'cook', 'miner'])).toBe('chem')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'cook', 'engineer', 'miner'])).toBe('chem')
   })
   it('모두 해금이면 null', () => {
     expect(nextUnlock([...CARD_KEYS])).toBeNull()
   })
-  it('지뢰설치병만 먼저 있어도 취사병이 먼저다', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'miner'])).toBe('cook')
+  it('예전 저장에 지뢰설치병까지 열려 있으면 새 카드가 먼저 열린다', () => {
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'cook', 'miner'])).toBe('mg')
   })
 })
 
@@ -130,7 +132,7 @@ describe('parseUnlocked', () => {
 describe('GDD 수치 고정 (3단계)', () => {
   it('§7 해금', () => {
     expect([...UNLOCK.base].sort()).toEqual(['blower', 'rifle', 'sniper'])
-    expect(UNLOCK.order.slice(0, 3)).toEqual(['cook', 'miner', 'chem'])
+    expect(UNLOCK.order.slice(0, 5)).toEqual(['mg', 'cook', 'engineer', 'miner', 'chem'])
     expect(UNLOCK.atWave).toBe(5)
   })
   it('§10·§4.2 보상', () => {

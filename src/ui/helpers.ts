@@ -37,6 +37,20 @@ export function sortSynergies(
   })
 }
 
+// HUD 한 줄에 놓을 칩. 켜진 병과 → 켜진 시너지 → 꺼진 시너지 순. 많아지면 시너지를 머리글자로 줄여 한 줄에 담는다
+export const WIDE_CHIPS = 3
+export function hudChips(h: Pick<Hud, 'synergies' | 'branches'>): { kind: 'branch' | 'synergy'; on: boolean; icon: string; text: string; title: string }[] {
+  const branches = h.branches ?? []
+  const wide = branches.length + h.synergies.length <= WIDE_CHIPS
+  return [
+    ...branches.map((b) => ({ kind: 'branch' as const, on: true, icon: '', text: b.name, title: `병과 연계 ${b.name}: ${b.effect}` })),
+    ...sortSynergies(h.synergies).map((s) => {
+      const name = getCardName(s.card)
+      return { kind: 'synergy' as const, on: s.on, icon: getCardInitial(s.card), text: wide ? `${name} ×${s.count}` : `×${s.count}`, title: `${name} ${s.count}명${s.on ? ', 시너지 켜짐' : ''}` }
+    }),
+  ]
+}
+
 export function canFireSupport(phase: Phase, support?: number): boolean {
   return phase === 'fight' && (support ?? 0) > 0
 }
@@ -193,7 +207,7 @@ export function getCharacterIntro(card: string): string {
   return CHARACTERS[card as CardKey]?.intro ?? '—'
 }
 
-// T-126: 10종 병과 역할 배지·색상 계열·핵심 기능 1줄 요약·추천 활용 안내 (레인 A data.ts 무변경)
+// T-126: 병과 역할 배지·색상 계열·핵심 기능 1줄 요약·추천 활용 안내 (레인 A data.ts 무변경)
 export type CardRoleTone = 'dps' | 'ranged' | 'tank' | 'support' | 'blast' | 'heavy'
 export interface CardRoleMeta {
   role: string
@@ -262,6 +276,18 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     tone: 'support',
     summary: '공속 버프',
     tip: '인접 아군 공격 간격 단축 + 화력 지원 포격 강화. 고화력 병과 옆 배치 추천.',
+  },
+  mg: {
+    role: '제압',
+    tone: 'dps',
+    summary: '방패병도 제압',
+    tip: '방패병도 묶는 유일한 총. 쉬지 않고 쏴 적을 멈춰 세운다. 모래주머니 뒤에 두면 좋다.',
+  },
+  engineer: {
+    role: '수리',
+    tone: 'support',
+    summary: '엄폐 수리',
+    tip: '전투 중에 모래주머니를 고치고 다시 세운다. 폭파조가 오는 웨이브에 가운데 두면 좋다.',
   },
 }
 

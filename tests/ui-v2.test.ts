@@ -1,6 +1,6 @@
 // T-131 v2 전투 화면: 명령 바·하단 판 전환·작전 카드 선택창·안내 말풍선·결과 화면
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { commandNote, commandView, resultHighlight, resultTip } from '../src/ui/helpers'
+import { commandNote, commandView, hudChips, resultHighlight, resultTip } from '../src/ui/helpers'
 import type { BattleCtl, Hud, OrderOffer } from '../src/ui/screens'
 
 const FIGHT: Hud = {
@@ -65,6 +65,20 @@ describe('명령 버튼이 보여 줄 것', () => {
     expect(commandNote({ ...FIGHT, focusCooldown: 3 })).toEqual({ text: '집중 사격 3초 뒤', tone: 'wait' })
     expect(commandNote(FIGHT)?.tone).toBe('ready')
     expect(commandNote({ ...FIGHT, phase: 'settle' })).toBeNull()
+  })
+})
+
+describe('병과 연계와 시너지 칩', () => {
+  const syn = (n: number) => (['rifle', 'sniper', 'cook', 'blower'] as const).slice(0, n).map((card, i) => ({ card, count: i + 1, on: i === 1 }))
+  it('켜진 병과가 맨 앞, 그다음 켜진 시너지 순이고 효과를 읽어 준다', () => {
+    const chips = hudChips({ synergies: syn(2), branches: [{ name: '보병', effect: '제압량 +20%' }] })
+    expect(chips.map((c) => c.text)).toEqual(['보병', '저격수 ×2', '소총수 ×1'])
+    expect(chips[0]).toMatchObject({ kind: 'branch', on: true, title: '병과 연계 보병: 제압량 +20%' })
+  })
+  it('칩이 많아지면 시너지 이름을 줄이고, 병과가 없으면 예전과 같다', () => {
+    expect(hudChips({ synergies: syn(4) })[0]?.text).toBe('×2')
+    expect(hudChips({ synergies: syn(3) })[0]?.text).toBe('저격수 ×2')
+    expect(hudChips({ synergies: [] })).toEqual([])
   })
 })
 
