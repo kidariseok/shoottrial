@@ -1,5 +1,5 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import { SCOUT, COACH, TRAINING,
+import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   ABILITY,
   ART,
   BATTLE,
@@ -689,6 +689,10 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
 export function newEnemies(wave: number, seen: readonly string[] = []): EnemyType[] {
   return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
 }
+
+// 처음 만나는 적에게 이번 판 편성으로 할 수 있는 첫 번째 대응
+export const guideTip = (enemy: EnemyType, squad: readonly CardKey[]): string =>
+  ENEMY_GUIDE.text[enemy].tips.find((t) => !t.card || squad.includes(t.card))?.text ?? ''
 
 // 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
 export type CoachId = keyof typeof UI.text.coach

@@ -482,22 +482,27 @@ export const SCOUT = {
   strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
 }
 
-// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 잡는 법 한 줄(tip). sec 뒤나 누르면 사라진다
-export const ENEMY_GUIDE = {
+// 조준·거치하는 적에게 누구나 할 수 있는 대응. 결과 화면(goals.waveAdvice)도 같은 말을 쓴다
+export const AIM_TIP = '조준하면 바로 누르세요. 공격이 끊깁니다.'
+
+// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 대응(tips). sec 뒤나 누르면 사라진다
+// tips는 앞에서부터 보고 card가 이번 판 편성에 있는 첫 줄을 보여 준다(rules.guideTip). 마지막은 card 없이 명령만으로 할 수 있는 것이다
+export type GuideTip = { card?: CardKey; text: string }
+export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; tips: readonly GuideTip[] }> } = {
   sec: 12,
   text: {
-    infantry: { act: '걸어오며 총을 쏜다.', tip: '모래주머니 뒤에 소총수를 세운다.' },
-    dog: { act: '빠르게 달려와 문다.', tip: '제설병이 밀어내는 사이에 쏜다.' },
-    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tip: '기관총사수로 묶거나 지뢰를 깐다.' },
-    sapper: { act: '모래주머니에 폭약을 붙인다.', tip: '달려올 때 눌러서 집중 사격한다.' },
-    mgteam: { act: '자리를 잡고 아군을 제압한다.', tip: '거치하는 동안 눌러서 끊는다.' },
-    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tip: '대전차병과 K9 포격이 잘 듣는다.' },
-    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병과 지뢰에 약하다.' },
-    commander: { act: '가까운 적을 빠르게 한다.', tip: '저격수가 먼저 노린다.' },
-    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병과 지뢰에 약하다.' },
-  } satisfies Record<EnemyType, { act: string; tip: string }>,
+    infantry: { act: '걸어오며 총을 쏜다.', tips: [{ card: 'rifle', text: '모래주머니 뒤에 소총수를 세우세요.' }, { text: '뭉쳐서 오면 수류탄을 던지세요.' }] },
+    dog: { act: '빠르게 달려와 문다.', tips: [{ card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'rifle', text: '소총수를 앞줄에 세우세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tips: [{ text: AIM_TIP }] },
+    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tips: [{ card: 'mg', text: '기관총사수로 묶으세요.' }, { card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '몰려오면 수류탄을 던지세요.' }] },
+    sapper: { act: '모래주머니에 폭약을 붙인다.', tips: [{ text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    mgteam: { act: '자리를 잡고 아군을 제압한다.', tips: [{ text: AIM_TIP }] },
+    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tips: [{ card: 'antitank', text: '대전차병을 세우고 K9 포격을 쏘세요.' }, { text: '장갑차가 있는 열에 K9 포격을 쏘세요.' }] },
+    shield: { act: '방패로 총알 피해를 줄인다.', tips: [{ card: 'antitank', text: '대전차병이 방패째 뚫습니다.' }, { card: 'mg', text: '기관총사수로 멈춰 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '방패병이 선 열에 K9 포격을 쏘세요.' }] },
+    commander: { act: '가까운 적을 빠르게 한다.', tips: [{ card: 'sniper', text: '저격수가 먼저 노립니다.' }, { text: '먼저 눌러서 집중 사격하세요.' }] },
+    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tips: [{ text: AIM_TIP }] },
+    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+  },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
