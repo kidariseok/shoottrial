@@ -80,4 +80,14 @@
 
 ## 진행 기록
 
-- 브랜치:
+- 브랜치: kidariseok/a-136
+- 기준 커밋: a6a3f05cf32c
+- 세션 시작 2026-12-24 19:30 KST, Codex gpt-6.3-astra
+- [x] npm ci 및 npm run verify 통과(530개, 137키, 빌드 성공).
+
+### 작업 계획
+
+1. src/assets.ts와 tests/assets.test.ts에서 병장 계약과 검사 범위를 확인하고 소총수 원본을 art/source/_a136에 보관한다.
+2. 기존 처리 도구로 public/assets와 art/LEDGER.json을 갱신하고 docs/shots에서 소총수 게임 크기를 먼저 확인한다.
+3. 표 순서로 나머지 보직을 처리하고 비교·실루엣·게임 크기를 기록한다.
+4. http://localhost:5186/?scene=gallery 및 npm run verify, git status --short로 확인한다. 전투 연결은 T-137 담당이다.
