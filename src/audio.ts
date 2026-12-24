@@ -475,7 +475,7 @@ export function playAt(key: SfxKey, col: number, owner?: unknown): boolean {
   return playSfx(key, { pan: lanePan(col), owner })
 }
 
-// owner가 낸 소리만 끊는다(폭약 타이머, 화력 지원 낙하음)
+// owner가 낸 소리만 끊는다(폭약 타이머, K9 포격 낙하음)
 export function stopSfx(owner: unknown): void {
   for (const v of [...voices]) if (v.owner === owner) v.stop(AUDIO.cutMs)
 }

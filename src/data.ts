@@ -197,7 +197,7 @@ export const UI = {
     gasWarn: 0xd23c3c, // 화학탄 예고(적의 예고라 붉은색 허용, ART §2)
     dogPlusStroke: 0xffffff, // 강화 군견 테두리
     supportPick: 0xffe066, // K9 포격 열 고르기 강조(노랑)
-    supportWarn: 0xd23c3c, // K9 포격 예고선(경보라 붉은색 허용, ART §2)
+    supportWarn: 0xffd23a, // K9 포격 예고선(아군은 금색. 붉은색은 적의 조준·예고에만 쓴다)
   },
   fx: {
     snapMs: 120,
@@ -347,7 +347,7 @@ export const FX = {
   tracer: { headScale: 0.35, headColor: 0xffffff },
   // 저격 빛줄기: 굵은 금빛 바깥 선 + 흰 심지
   snipe: { outerW: 28, outerAlpha: 0.45, outerColor: 0xffe066, ms: 150 },
-  // 충격파 고리(지뢰·화력 지원·RPG): 커지며 사라진다
+  // 충격파 고리(지뢰·K9 포격·RPG): 커지며 사라진다
   ring: {
     blast: { r: 24, lineW: 8, color: 0xffb347, scale: 5, ms: 420, alpha: 0.9 },
     rank: { r: 40, lineW: 6, color: 0xffe066, scale: 2.4, ms: 420, alpha: 0.9 },

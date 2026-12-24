@@ -648,7 +648,7 @@ export function reviveFlash(scene: Scene, x: number, y: number, w: number, h: nu
   scene.tweens.add({ targets: r, scale: UI.fx.reviveScale, alpha: 0, duration: UI.fx.reviveMs, onComplete: () => r.destroy() })
 }
 
-// 폭발(지뢰·화력 지원·RPG): 중심 번쩍임 + 충격파 고리 + 불꽃·파편·연기. 그림 이펙트가 있으면 그 위에 얹는다. 피 표현 없음
+// 폭발(지뢰·K9 포격·RPG): 중심 번쩍임 + 충격파 고리 + 불꽃·파편·연기. 그림 이펙트가 있으면 그 위에 얹는다. 피 표현 없음
 // scale: 파티클 배율(한꺼번에 여러 곳이 터질 때 줄인다). art: 그림 폭발을 얹을지(여럿이 터질 땐 일부만)
 export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true): void {
   if (art) playFx(scene, 'fx_explosion', x, y)
@@ -666,7 +666,7 @@ export function explosion(scene: Scene, x: number, y: number, scale = 1, art = t
   for (const k of ['fire', 'dirt', 'cinder', 'dustRing', 'cloud'] as const) burst(scene, k, x, y)
 }
 
-// 열 세로 띠(화력 지원 강조·예고선). 지우려면 호출한 쪽이 destroy한다. x = 열 중심, 폭·색·알파는 호출한 쪽이 정한다
+// 열 세로 띠(K9 포격 강조·예고선). 지우려면 호출한 쪽이 destroy한다. x = 열 중심, 폭·색·알파는 호출한 쪽이 정한다
 export function colBand(scene: Scene, x: number, y0: number, y1: number, w: number, color: number, alpha: number): GameObjects.Rectangle {
   return scene.add.rectangle(x, (y0 + y1) / 2, w, y1 - y0, color, alpha).setDepth(UI.fx.fxDepth)
 }

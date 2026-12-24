@@ -27,7 +27,7 @@ export type Board = {
   // 프로그램용 이동(빈 칸으로만)
   move(from: Spot, to: Spot): boolean
   dealDeck(deck: DeckItem[], rank?: number, spec?: 'A' | 'B'): void
-  // 모달·특기·화력 지원 선택 중 카드와 지뢰 입력을 막고 진행 중 입력을 되돌린다
+  // 모달·특기·K9 포격 선택 중 카드와 지뢰 입력을 막고 진행 중 입력을 되돌린다
   lock(on: boolean): void
   // 논리 좌표(열, 칸 단위 y: 적 진입 구역 맨 위 = 0) -> 월드 좌표(화면 내림 포함)
   toScreen(col: number, y: number): { x: number; y: number }

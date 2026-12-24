@@ -333,7 +333,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const source = allies.find((a) => a.unit === shell.source && a.combat.alive)
         if (source) {
           playAt(BATTLE_AUDIO.attack.mortar, source.col)
-          lob(scene, source.view.x, source.view.y, shell.mark.x, shell.mark.y, shell.left, 'shell')
+          lob(scene, source.view.x, source.view.y, shell.mark.x, shell.mark.y, shell.left, 'shell', source.unit.rank)
           muzzle(scene, source.view.x, source.view.y - UI.fx.muzzleDy, source.unit.rank)
           playAct(source.view, artKey('ally', 'mortar', 'attack'), mortarDelay(source.unit.rank))
         }
@@ -524,7 +524,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
           e.vuln = Math.max(e.vuln, blowerVuln(spec))
         }
         act()
-        windWave(scene, a.view.x, my, ctx.board.toScreen(a.col, 0).y, rank >= ABILITY.corporal)
+        windWave(scene, a.view.x, my, ctx.board.toScreen(a.col, 0).y, rank >= ABILITY.corporal, rank)
         c.cd = iv
         break
       }
