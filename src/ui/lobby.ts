@@ -1,8 +1,8 @@
 import { fetchAvailableAssets } from '../assets'
-import { elitesOf, frontOf, frontOpen, meritOf } from '../career'
+import { elitesOf, frontOf, frontOpen, levelOf, meritOf } from '../career'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, UNLOCK, type CardKey } from '../data'
-import { ELITES, FRONTS, FRONT_UNLOCKS } from '../data-career'
+import { ELITES, FRONTS, FRONT_UNLOCKS, LEVELS } from '../data-career'
 import { buyItem, ITEMS, ITEM_KEYS, ownsItem, priceOf } from '../data-locker'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
@@ -13,6 +13,7 @@ import { hapticImpact, hapticSelection } from '../platform'
 import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { frontMapBody } from './front-map'
+import { levelBadge, trainable, trainTo } from './growth'
 import { itemSvg } from './locker'
 import { eliteIcon } from './medal'
 import { cardInfo, soldierCard } from './screens'
@@ -426,11 +427,37 @@ function cardIcon(card: CardKey): HTMLElement {
   image.alt = ''
   image.addEventListener('error', () => image.remove(), { once: true })
   icon.appendChild(image)
+  icon.setAttribute('data-card', card)
+  icon.append(levelBadge(cardLevel(card)))
   return icon
 }
 
-// 도감과 출전 편성이 여는 병사 소개
-const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
+// 보여 줄 병과 레벨. ?level=이 있으면 그것이다
+export const cardLevel = (card: CardKey): number => (debug.level ? Math.min(LEVELS.max, debug.level) : levelOf(currentSave, card))
+// 지금 유공으로 올릴 수 있는 해금 병과
+export const trainableNow = (): CardKey[] => trainable(currentSave, squadUnlocked())
+
+// 도감과 출전 편성이 여는 병사 소개. 여기서만 교육할 수 있다
+const showSoldier = (card: CardKey): void => soldierCard(card, {
+  name: card === 'rifle' ? currentSave.name : undefined,
+  growth: debug.level ? undefined : { save: getLobbySave, raise: (want) => raiseCard(card, want) },
+})
+function raiseCard(card: CardKey, want: number): void {
+  updateSave(trainTo(card, want))
+  if (levelOf(currentSave, card) !== want) return
+  playSfx(want === LEVELS.max ? 'sfx_order' : 'sfx_merge')
+  if (currentSave.settings.haptic) void hapticImpact('heavy')
+  paintLevels()
+}
+// 뒤에 떠 있는 도감·편성 카드의 레벨과 "올릴 수 있음" 표시를 맞춘다
+function paintLevels(): void {
+  const can = trainableNow()
+  for (const icon of overlayEl?.querySelectorAll('.lobby-codex-icon[data-card]') ?? []) {
+    const card = icon.getAttribute('data-card') as CardKey
+    icon.querySelector('.lv')?.replaceWith(levelBadge(cardLevel(card)))
+    icon.closest('.codex-card')?.classList.toggle('can-train', can.includes(card))
+  }
+}
 
 // 정예 병과: 실력으로만 얻는다. 얻기 전에는 실루엣과 얻는 법을 보여 준다
 function eliteBox(): HTMLElement {
@@ -460,11 +487,12 @@ export function unlockText(card: CardKey): string {
 }
 
 function codexBody(): HTMLElement {
-  const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
+  const unlocked = new Set(squadUnlocked())
   const grid = el('div', 'lobby-codex-grid')
+  const can = trainableNow()
   for (const cardKey of ALL_CARDS) {
     const on = unlocked.has(cardKey)
-    const item = el('button', `lobby-codex-card ${on ? 'unlocked' : 'locked'}`) as HTMLButtonElement
+    const item = el('button', `lobby-codex-card codex-card ${on ? 'unlocked' : 'locked'}${can.includes(cardKey) ? ' can-train' : ''}`) as HTMLButtonElement
     item.type = 'button'
     item.disabled = !on
     const icon = on ? cardIcon(cardKey) : el('div', 'lobby-codex-icon', '🔒')
@@ -474,12 +502,12 @@ function codexBody(): HTMLElement {
     item.append(
       icon,
       el('div', 'lobby-codex-name', getCardName(cardKey)),
-      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : unlockText(cardKey))
+      el('div', 'lobby-codex-sub', on ? '소개 · 교육' : unlockText(cardKey))
     )
     grid.appendChild(item)
   }
   const box = el('div', 'lobby-panel-stack')
-  box.append(eliteBox(), el('strong', 'codex-title', `병과 ${unlocked.size} / ${ALL_CARDS.length}`), grid)
+  box.append(eliteBox(), el('strong', 'codex-title', `병과 ${unlocked.size} / ${ALL_CARDS.length}`), el('p', 'lobby-panel-note codex-how', '병과를 누르면 유공으로 교육해 레벨을 올릴 수 있습니다.'), grid)
   return box
 }
 

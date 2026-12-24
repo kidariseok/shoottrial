@@ -24,13 +24,14 @@ import {
   type CommandId,
   type CommandView,
 } from './helpers'
+import type { Growth } from './growth'
 import { soldierSheet } from './soldier-card'
 import { loadRuns } from '../battle/persist'
 import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
 import { betterText, daySpan, goalLabel, lossText, momentsOf, nextGoal, placeOf, reachedOf, recordText, stillText, waveAdvice, worstWave, type Moment } from '../goals'
 import { squadPool } from '../squad'
-import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
+import { afterBattle, cardLevel, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
 import './barracks.css'
 import './career.css'
@@ -872,13 +873,13 @@ function tapInfoClosed(): void {
 }
 
 // 병사 소개(V2-DESIGN §6.7). onClose가 있으면 사는 순간 뜬 것이라 연달아 누른 탭으로 바로 닫히지 않게 한다
-export function soldierCard(card: CardKey, opts: { name?: string; onClose?: () => void } = {}): void {
+export function soldierCard(card: CardKey, opts: { name?: string; onClose?: () => void; growth?: Growth } = {}): void {
   const r = ensureRefs()
   if (!r) return
   cardInfo(null)
   onInfoClose = opts.onClose
   infoGuardUntil = opts.onClose ? Date.now() + 350 : 0
-  r.cardInfoBackdrop.appendChild(soldierSheet(card, getCharacterName(card, 1, opts.name), tapInfoClosed))
+  r.cardInfoBackdrop.appendChild(soldierSheet(card, getCharacterName(card, 1, opts.name), tapInfoClosed, cardLevel(card), opts.growth))
   r.cardInfoBackdrop.classList.remove('hidden')
 }
 
