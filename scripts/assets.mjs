@@ -24,6 +24,7 @@ export const DEFAULT_FRINGE_PASSES = 3
  * 최소 프레임 수(frames)와 크기(w, h)는 src/assets.ts에서 파싱한다.
  */
 function getMaxFrames(key, minFrames) {
+  if (key.includes('_vet_')) return minFrames
   if (/^ally_.*_(idle|attack)$/.test(key)) return 6
   if (/^(ally|enemy)_.*_hit$/.test(key)) return 3
   if (/^ally_.*_(down|promote)$/.test(key)) return 4

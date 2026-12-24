@@ -21,6 +21,15 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
+  it('병장 12종은 동작별 프레임 수가 고정이다', () => {
+    const byKey = new Map(ASSET_CONTRACTS.map((c) => [c.key, c]))
+    for (const card of CARDS) {
+      for (const [action, frames] of Object.entries({ idle: 2, attack: 3, hit: 1, down: 1, promote: 4 })) {
+        expect(byKey.get(`ally_${card}_vet_${action}`)).toMatchObject({ w: 128, h: 128, frames, maxFrames: frames })
+      }
+    }
+  })
+
   it('적 키가 모두 존재한다', () => {
     const keys = new Set(ASSET_CONTRACTS.map((c) => c.key))
     const expectedEnemies = [
@@ -82,8 +91,8 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
-  it('총 키 개수가 154개이고 모든 규격(w, h, frames)이 유효하다', () => {
-    expect(ASSET_CONTRACTS.length).toBe(154)
+  it('총 키 개수가 214개이고 모든 규격(w, h, frames)이 유효하다', () => {
+    expect(ASSET_CONTRACTS.length).toBe(214)
     for (const item of ASSET_CONTRACTS) {
       expect(item.w).toBeGreaterThan(0)
       expect(item.h).toBeGreaterThan(0)

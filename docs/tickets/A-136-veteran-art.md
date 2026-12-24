@@ -1,6 +1,6 @@
 # A-136 병장 12종 그림
 
-상태: 진행 중
+상태: 완료
 담당: Codex gpt-6.3-astra
 
 ## 목표
@@ -70,9 +70,9 @@
 
 ## 완료 조건
 
-- [ ] 60키(12종 × 5)와 장부 갱신. 못 만든 보직은 빈칸으로 두고 적었다
-- [ ] 생성 횟수, 버린 그림, 지시문을 진행 기록에 적었다
-- [ ] `docs/shots/A-136-*.png`: 보직마다 지금 그림과 병장을 나란히 놓은 비교, 검은 실루엣 비교, 게임 크기 비교
+- [x] 60키(12종 × 5)와 장부 갱신. 못 만든 보직은 빈칸으로 두고 적었다
+- [x] 생성 횟수, 버린 그림, 지시문을 진행 기록에 적었다
+- [x] `docs/shots/A-136-*.png`: 보직마다 지금 그림과 병장을 나란히 놓은 비교, 검은 실루엣 비교, 게임 크기 비교
 
 ## 질문
 
@@ -80,4 +80,76 @@
 
 ## 진행 기록
 
-- 브랜치:
+- 브랜치: kidariseok/a-136
+- 기준 커밋: a6a3f05cf32c
+- 세션 시작 2026-12-24 19:30 KST, Codex gpt-6.3-astra
+- [x] npm ci 및 npm run verify 통과(530개, 137키, 빌드 성공).
+
+### 작업 계획
+
+1. src/assets.ts와 tests/assets.test.ts에서 병장 계약과 검사 범위를 확인하고 소총수 원본을 art/source/_a136에 보관한다.
+2. 기존 처리 도구로 public/assets와 art/LEDGER.json을 갱신하고 docs/shots에서 소총수 게임 크기를 먼저 확인한다.
+3. 표 순서로 나머지 보직을 처리하고 비교·실루엣·게임 크기를 기록한다.
+4. http://localhost:5186/?scene=gallery 및 npm run verify, git status --short로 확인한다. 전투 연결은 T-137 담당이다.
+
+### 생성 지시문
+
+각 보직의 ally_<카드>_idle과 card_<카드>를 참조했다. 아래 두 문단 사이에 각 보직의 영문 요청을 넣었다. 기본 사용 순서는 1·2 / 3·4·5 / 6 / 8 / 9~12이며 7번째 앉는 중간 자세는 제외한다.
+
+Same character as attached reference, promoted veteran of fictional allied army in our original mobile game. Match chibi pixel art, chunky square pixels, dark navy outline, upper left cel lighting, large head short legs, olive green digital camouflage, round camo helmet, orange armband, gloves and boots. Adult. Strict 3/4 overhead BACK VIEW facing UP away from viewer, only back of helmet visible. No firing, flashes, smoke, effects, injuries, pain, shadows, lettering, numbers, badges, logos, flags, insignia, pink or purple on figure. Solid flat magenta #ff00ff background.
+Landscape 3:2 sprite sheet STRICT FOUR columns THREE rows, exactly twelve full body sprites identical scale, one centered per cell wide empty margins all around including gear. No grid lines.
+
+
+Row 1: at rest, subtle breathing variation, starts action, peak action.
+Row 2: action recovery, step back with one arm out to balance, sit down, seated quietly head bowed.
+Row 3: standing at attention, raise right hand, salute at helmet, lower right hand. Equipment on left for salute.
+
+- [x] 1/18 소총수 성공. 진급만 좌우 반전해 오른손 경례로 맞췄다. docs/shots/A-136-rifle.png에서 배치 배율과 발 기준 확인. 60키 계약과 고정 장수 검사 추가.
+
+rifle — Rifleman. Thick broad plate carrier vest, prominent raised twin night vision tubes sticking ABOVE helmet, new dark rifle with scope and foregrip sticking up at right shoulder, barrel toward top edge. Action: bring rifle up, lean forward holding steady, ease back.
+
+- [x] 2~6회 저격수부터 제설병까지 모두 성공. 누적 6/18, 거절·폐기 시트 없음. 기관총사수와 대전차병 진급만 좌우 반전해 경례를 맞췄고 장비 방향도 바뀐다. 계약 총수 테스트를 214로 수정한 뒤 에셋 테스트 25개 통과.
+
+sniper — Sniper kneeling on one knee. Wide ragged triangle of shaggy leafy camouflage netting over shoulders, tufts sticking out. Extra long heavy sniper rifle with huge scope upright beside shoulder barrel toward top edge. Action: lean into scope, lower torso still kneeling, relax.
+
+mg — Machine gunner kneeling with very broad armored pauldrons, huge olive rectangular ammo box hanging out to left, heavy thick new machine gun with wide deployed bipod at right, barrel toward top edge. Action: reach for grips, lean low over stationary gun, straighten slightly.
+
+mortar — Mortar crewman with large shell satchel across back, kneeling beside a massive very wide tall olive mortar tube on tripod at his right pointing toward top edge, taller than helmet. Action: lift hand to rim, lean in, draw hand back. Keep tube stationary.
+
+antitank — Anti-tank specialist carrying a massive long BOX SHAPED rectangular olive missile launcher with square end cap and bulky optical sight on right shoulder, projecting diagonally UP above helmet toward top right. Action: hoist to shoulder, brace wide stance, relax.
+
+blower — Snow removal specialist in padded winter gear with fur collar and huge circular fan backpack snow blower with giant thick curved corrugated hose and big flared nozzle to right. Action: raise nozzle toward top edge, lean into it, relax.
+
+- [x] 7~12회 취사병부터 공병까지 모두 성공. 공병 진급만 좌우 반전. 60키 132프레임의 발 기준선과 여백 확인. 검은 윤곽에서 취사병·화학병·공병의 대기 장비가 더 두드러지도록 보완 예정.
+
+cook — Field cook. Huge shiny stainless steel insulated soup urn backpack with lid and two protruding side handles, very large silver round soup ladle projecting over right shoulder. Action: lift ladle, extend ladle high, bring back. Keep reference white apron and white chef cap over helmet.
+
+miner — Mine layer. Stack of olive rectangular equipment cases strapped across back, long metal detector with big open search ring projecting far to left, scoped carbine in right hand pointing toward top edge. Action: raise carbine, lean forward, relax.
+
+chem — Decontamination specialist in bulky sealed full body olive protective suit and respirator, twin oversized yellow olive cylinders on back and thick hose to large decontamination sprayer. Action: raise spray wand, lean forward, ease back.
+
+medic — Field medic with extra large olive medical backpack and tall folded canvas stretcher with handles projecting above left shoulder. Only the reference's green plus on a white patch, no red cross or other symbols. Action: kneel, reach forward with white bandage roll, rise.
+
+signal — Radio operator with huge rectangular olive radio backpack with TWO long tall diverging whip antennas extending distinctly above helmet on opposite sides. Action: lift handset, hold at ear, return.
+
+engineer — Field engineer in extra thick protective armor, wooden pack frame laden with tied tan sandbags, huge broad silver spade on long handle sticking up at right. Action: lift shovel, tamp down a sandbag with blade, raise again.
+
+- 13~15회 성공. 7·9회 시트는 국통·분무기 윤곽이 작아 13·14회로 교체. 15회는 삽을 어깨에 올려 다지기가 보이지 않아 다시 요청한다.
+
+cook — Field cook in white apron with white chef cap over helmet. SILHOUETTE PRIORITY: huge wide shiny steel cylindrical insulated soup urn strapped across entire back, much wider than shoulders, protruding square handles sticking far out to both sides. Oversize LONG silver ladle with bowl half the size of his head sticking high ABOVE head on right in every pose. Action: raise ladle higher, lean forward, relax.
+
+chem — Decontamination specialist. Massive sealed olive hazmat suit with raised padded hood enclosing helmet, chunky boots. Oversized twin yellow decontamination tanks flanking shoulders. HUGE industrial sprayer with wide shower head pointing up above helmet at right and very thick looping black hose. Unmistakable wide silhouette. Action: lift sprayer, lean forward, relax.
+
+engineer — Heavy field engineer, bulky protective shoulder armor. HUGE wooden A-frame backpack extending above left shoulder loaded high with four stacked tied tan sandbags, much wider than shoulders. Extra wide silver square shovel held upright blade projecting above helmet at right. Unmistakable broad silhouette. Action: lift shovel, tamp a sandbag with blade, raise again.
+
+- [x] 16회 공병 성공. 12회 원본을 세 번째 참고로 추가했다. 12회 지게가 작아 교체했고 15회는 사용하지 않았다. 16회 진급만 좌우 반전했다.
+
+engineer — Field engineer. Copy all the poses of third reference EXACTLY, especially sprite FOUR: bending low with shovel blade pressing DOWN onto a tan sandbag on the ground to right. Change his equipment in every pose: HUGE wooden A-frame backpack with stack of four tied tan sandbags sticking out far beyond LEFT shoulder, broad steel shoulder pads, big square shovel blade as wide as helmet. Action: lift shovel, press down on bag on ground, lift off bag. Maintain huge stack on his back throughout.
+
+## 결과 보고
+
+- 내장 생성 16/18회, 성공 16, 거절 0. 제외한 시트는 7·9·12·15회, 채택 12장. 원본 art/source/_a136/와 분할 PNG는 git 제외. 최종 시트마다 7번 자세를 빼고 11장 사용했다.
+- 12종 × 5키 전부 반영. 기존 137개 파일 목록과 장부 항목은 기준 커밋과 동일하다. 기존 PNG 변경 없음. 새 132프레임 모두 128×128, 마지막 불투명 행 y=116, 위·양옆 여백 확인. scripts/assets-check.mjs는 scripts/assets.mjs의 계약을 그대로 읽는다.
+- docs/shots/A-136-rifle.png로 소총수 먼저 확인. docs/shots/A-136-compare.png와 docs/shots/A-136-silhouette.png는 각 보직 대기 첫 장과 동작 둘째 장의 같은 배율 비교다. docs/shots/A-136-game.png는 위병소 배경 위에 배치 배율 1·1.2로 그린 브라우저 비교 화면이다. docs/shots/A-136-gallery.png는 실제 갤러리 첫 화면이며 병장 PNG 60개의 정상 응답을 확인했다.
+- npm run verify 통과(33개 파일 531개 테스트, 에셋 197키, 빌드 성공, 기존 청크 크기 경고). 갤러리 계약은 미등록 그림 포함 214개다. Chrome과 5186 서버 종료.
+- 공병 피격 한 장에서 지게의 모래주머니가 보이지 않는다. 소총수·기관총사수·대전차병·공병은 오른손 경례를 위해 진급 시 장비 좌우가 바뀐다. 전투 중 계급별 키 교체와 이펙트 정렬은 T-137에서 연결 후 확인해야 한다. 안드로이드 실기기와 실제 전투 재생은 확인하지 않았다.

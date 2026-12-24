@@ -22,6 +22,11 @@ function makeAllyContracts(): AssetContract[] {
       { key: `ally_${c}_hit`, w: 128, h: 128, frames: 1, color: '#e0e0e0', label: `ally_${c}_hit` },
       { key: `ally_${c}_down`, w: 128, h: 128, frames: 1, color: '#707070', label: `ally_${c}_down` },
       { key: `ally_${c}_promote`, w: 128, h: 128, frames: 4, color: '#c9b56c', label: `ally_${c}_promote` },
+      { key: `ally_${c}_vet_idle`, w: 128, h: 128, frames: 2, color: '#4b5320', label: `ally_${c}_vet_idle` },
+      { key: `ally_${c}_vet_attack`, w: 128, h: 128, frames: 3, color: '#606b29', label: `ally_${c}_vet_attack` },
+      { key: `ally_${c}_vet_hit`, w: 128, h: 128, frames: 1, color: '#e0e0e0', label: `ally_${c}_vet_hit` },
+      { key: `ally_${c}_vet_down`, w: 128, h: 128, frames: 1, color: '#707070', label: `ally_${c}_vet_down` },
+      { key: `ally_${c}_vet_promote`, w: 128, h: 128, frames: 4, color: '#c9b56c', label: `ally_${c}_vet_promote` },
       { key: `card_${c}`, w: 256, h: 320, frames: 1, color: '#2b3e50', label: `card_${c}` },
       { key: `icon_${c}`, w: 64, h: 64, frames: 1, color: '#3a536b', label: `icon_${c}` },
     )
@@ -111,6 +116,7 @@ const LOBBY_ART_CONTRACTS: AssetContract[] = [
 
 // 처리 도구의 getMaxFrames와 같은 상한. 단일 정적 그림은 기존 최소치를 유지한다.
 export function maxAssetFrames(key: string, minimum: number): number {
+  if (key.includes('_vet_')) return minimum
   if (/^ally_.*_(idle|attack)$/.test(key)) return 6
   if (/^(ally|enemy)_.*_hit$/.test(key)) return 3
   if (/^ally_.*_(down|promote)$/.test(key)) return 4
