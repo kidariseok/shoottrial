@@ -1037,6 +1037,12 @@
   word-break: keep-all;
 }
 
+.training-offer .lobby-panel-note {
+  text-align: center;
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
 .training-end-btn,
 .training-offer .mil-btn {
   min-height: 48px;

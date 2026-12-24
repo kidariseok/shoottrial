@@ -217,7 +217,7 @@ const PATHS = {
     await t.until('훈련 권유', `!!vis('.training-offer')`)
     await t.click('.training-offer-later', '나중에')
     await t.p.ev(`(await import('/src/ui/lobby.ts')).openPanel('codex')`)
-    await t.until('도감', `!!vis('.lobby-codex-card')`)
+    await t.until('도감', `[...document.querySelectorAll('.lobby-codex-icon img')].filter(i=>i.complete&&i.naturalWidth).length===12`)
     await t.shot('codex')
     const names = await t.get(`[...document.querySelectorAll('.lobby-codex-card.unlocked .lobby-codex-name')].map(e=>e.textContent)`)
     if (names.length !== 12) t.fail(`도감에 열린 병사가 ${names.length}종이다`)
