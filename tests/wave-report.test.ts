@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { aceOf, waveReport } from '../src/rules'
+import { aceOf, waveNotice, waveReport } from '../src/rules'
 
 describe('웨이브 정산', () => {
   it('잃은 저지선과 격파한 장갑차를 적는다', () => {
     expect(waveReport({ wave: 3, kills: 10, lost: 0, bosses: 0, supply: 5 })).toBe('3웨이브 사수\n10명 격퇴 · 저지선 그대로 · 보급 +5')
     expect(waveReport({ wave: 5, kills: 18, lost: 2, bosses: 1, supply: 9 })).toBe('5웨이브 사수 · 장갑차 격파\n18명 격퇴 · 저지선 2개 잃음 · 보급 +9')
+  })
+})
+
+describe('끝 알림', () => {
+  it('모두 부상이면 가장 빠른 복귀를, 아니면 남은 적을 알린다', () => {
+    expect(waveNotice({ downs: [{ name: '김신병', left: 6.2 }, { name: '이상병', left: 3.1 }], left: 3 })).toBe('모두 부상 · 4초 뒤 이상병 복귀')
+    expect(waveNotice({ downs: [{ name: '김신병', left: 6.2 }, { name: '이상병', left: 0 }], left: 3 })).toBe('남은 적 3명')
+    expect(waveNotice({ downs: [], left: 0 })).toBe('')
   })
 })
 

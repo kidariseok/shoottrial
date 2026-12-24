@@ -3,7 +3,7 @@ import { hudBottom, scoutStrip } from './scout'
 import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { aceOf, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -20,7 +20,7 @@ import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
-import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
+import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies, type Ally } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
@@ -96,6 +96,8 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  private noticeAt = 0 // 이 시각(전투 초)부터 끝 알림을 다시 띄운다
+  private noticeText = ''
   private killsBefore = 0 // 이 웨이브가 시작될 때의 처치 수
   private bossDowns = 0 // 이 웨이브에 격파한 장갑차. 저지선을 뚫고 사라진 것은 세지 않는다
   private killers = new Set<Unit>() // 적을 쓰러뜨린 병사(판 것도 남긴다)
@@ -768,6 +770,8 @@ export class BattleScene extends Scene {
     this.clock = 0
     this.nextIdx = 0
     this.killsBefore = this.kills
+    this.noticeAt = 0
+    this.noticeText = ''
     this.bossDowns = 0
     if (this.wave === BATTLE.defcon1From && !WAVES[this.wave - 1]?.flag) {
       ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
@@ -1070,6 +1074,8 @@ export class BattleScene extends Scene {
         if (e.type === 'boss') {
           this.bossDowns += 1
           const of = this.plan.filter((ev) => ev.type === 'boss').length
+          this.noticeAt = this.clock + FX.noticeHoldSec
+          this.noticeText = '' // 다음 알림을 그때까지 미룬다
           ui.banner(of > 1 ? `${UI.text.bannerBossDown} ${this.bossDowns}/${of}` : UI.text.bannerBossDown, 'info')
           playAt(BATTLE_AUDIO.bossDown, e.col)
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
@@ -1090,7 +1096,20 @@ export class BattleScene extends Scene {
         this.clearWave()
         this.finish(true)
       } else this.startSettle()
-    }
+    } else this.tickNotice(allies)
+  }
+
+  // 웨이브의 끝: 모두 부상이면 가장 빠른 복귀까지 남은 초, 적이 다 나온 뒤에는 남은 적 수. 바뀌면 바로, 그대로면 배너가 꺼지기 전에 다시 띄운다
+  private tickNotice(allies: Ally[]) {
+    const text = waveNotice({
+      downs: allies.map((a) => ({ name: a.unit.name ?? CARDS[a.unit.card].name, left: a.combat.alive ? 0 : a.combat.downLeft })),
+      left: this.nextIdx >= this.plan.length ? this.enemies.length : 0,
+    })
+    if (this.clock < this.noticeAt && (text === this.noticeText || !this.noticeText)) return
+    this.noticeText = text
+    if (!text) return
+    this.noticeAt = this.clock + FX.noticeEverySec
+    ui.banner(text, 'info')
   }
 
   // 저지선 하나가 터져 col 열의 적을 모두 쓸어낸다. line은 쓴 저지선의 열(rules.breachLines)

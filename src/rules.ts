@@ -1112,3 +1112,12 @@ export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: nu
 // 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
 export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; supply: number }): string =>
   `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
+
+// 전투 중 끝 알림. downs: 배치한 병사와 복귀까지 남은 초(서 있으면 0), left: 다 나온 뒤 남은 적 수(아직 나오는 중이면 0)
+export function waveNotice(s: { downs: readonly { name: string; left: number }[]; left: number }): string {
+  if (s.downs.length > 0 && s.downs.every((d) => d.left > 0)) {
+    const first = s.downs.reduce((a, d) => (d.left < a.left ? d : a))
+    return `모두 부상 · ${Math.ceil(first.left)}초 뒤 ${first.name} 복귀`
+  }
+  return s.left > 0 ? `남은 적 ${s.left}명` : ''
+}
