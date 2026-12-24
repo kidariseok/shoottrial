@@ -141,11 +141,11 @@ export const BRANCHES = {
   infantry: { name: '보병', cards: ['rifle', 'mg'], effect: '소총수·기관총사수 제압량 +20%' },
   artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −30%' },
   engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −50%' },
-  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −80%' },
+  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −70%' },
   recon: { name: '정찰', cards: ['sniper', 'signal'], effect: '지휘력 회복 +20%' },
 } as const satisfies Record<string, { name: string; cards: readonly CardKey[]; effect: string }>
 export type Branch = keyof typeof BRANCHES
-export const BRANCH_FX = { suppress: 1.2, interval: 0.7, coverDamage: 0.5, downSec: 0.2, command: 0.2 }
+export const BRANCH_FX = { suppress: 1.2, interval: 0.7, coverDamage: 0.5, downSec: 0.3, command: 0.2 }
 
 // GDD §6
 export const ECONOMY = {

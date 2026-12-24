@@ -171,7 +171,7 @@ describe('병과 연계(§6.3)', () => {
     expect(suppressAmount('rifle', { branches: ['recon'] })).toBe(SUPPRESS.perHit.rifle)
     expect([branchInterval('mortar', ['artillery']), branchInterval('antitank', ['artillery']), branchInterval('rifle', ['artillery']), branchInterval('mortar', [])]).toEqual([0.7, 0.7, 1, 1])
     const none = orderMods([])
-    expect(downSec(1, false, none, ['support'])).toBeCloseTo(downSec(1, false, none) * 0.2)
+    expect(downSec(1, false, none, ['support'])).toBeCloseTo(downSec(1, false, none) * 0.3)
     expect(gainCommand(0, 10, 0, none, ['recon'])).toBeCloseTo(gainCommand(0, 10, 0, none) * 1.2)
     expect(gainCommand(0, 0, 5, none, ['recon'])).toBe(gainCommand(0, 0, 5, none)) // 처치 보상은 그대로
   })
