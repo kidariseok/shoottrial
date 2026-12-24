@@ -1129,7 +1129,7 @@ export type BattleCtl = {
 }
 
 // v2 작전 카드 3장 중 1장 고르기. null이면 닫고 콜백을 버린다. 고르는 동안 게임시간은 A가 멈춘다
-export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3 }
+export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3; now?: string } // now: 지금 편성에 얼마나 듣는지
 export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) => void): void {
   orderPick = undefined
   const r = ensureRefs()
@@ -1155,6 +1155,7 @@ export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) =
       el('span', 'order-tier', `${o.style} · ${ORDER_TIER_NAMES[o.tier]}`),
       el('span', 'order-desc', o.desc)
     )
+    if (o.now) btn.append(el('span', 'order-now', o.now))
     btn.addEventListener('click', () => {
       // 한 번만 처리한다. 이미 고른 창, 일시정지 중, 끝난 판의 버튼은 무시한다
       if (!onPick || orderPick !== onPick || !r.pauseBackdrop.classList.contains('hidden')) return
