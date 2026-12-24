@@ -43,9 +43,9 @@ export function lossText({ wave, lost, cols, end, total, revived }: LineLoss): s
   const most = cols.filter((c) => c.n === n)
   const names = `${most.map((c) => c.col + 1).join('·')}번째 열`
   const where = cols.length === 1 ? `${lost > 1 ? '모두 ' : ''}${names}이 뚫렸습니다.` : `${names}이 ${n}번${most.length > 1 ? '씩' : '으로'} ${most.length < cols.length ? '가장 많이 ' : ''}뚫렸습니다.`
-  const out = [end.wave === wave ? `${wave}웨이브에서 저지선 ${lost}개를 잃었습니다.` : `${wave}웨이브에서 저지선을 가장 많이(${lost}개) 잃었습니다.`, where]
+  const out = [end.wave === wave ? `${wave}웨이브에서 저지선 ${lost}개를 잃었습니다${revived && total === lost ? '(부활 포함)' : ''}.` : `${wave}웨이브에서 저지선을 가장 많이(${lost}개) 잃었습니다.`, where]
   if (end.wave !== wave) out.push(end.lost > 0 ? `그 뒤 ${end.wave}웨이브에서 ${end.lost}개를 더 잃고 졌습니다.` : `판은 ${end.wave}웨이브에서 끝났습니다.`)
-  if (revived) out.push(`이 판에서 잃은 저지선은 부활 포함 ${total}개입니다.`)
+  if (revived && total > lost) out.push(`이 판에서 잃은 저지선은 부활 포함 ${total}개입니다.`)
   return out.join(' ')
 }
 
