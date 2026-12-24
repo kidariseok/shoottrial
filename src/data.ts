@@ -356,6 +356,7 @@ export const FX = {
   textPoolMax: 30, // 숨겨 둔 글자 전체 상한(글자마다 텍스처라 무한정 쌓지 않는다)
   autoLowFps: 40, // 이 프레임 속도 아래가 autoLowSec 이어지면 연출을 절반으로 낮춘다(세션 동안 유지)
   autoLowSec: 2,
+  winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
   noticeEverySec: 1, // 남은 적·모두 부상 배너를 다시 띄우는 간격(배너는 1.5초 뒤 꺼진다)
   noticeHoldSec: 1.5, // 장갑차 격파 배너를 덮지 않는 시간
   autoLowGraceSec: 3, // 판 시작 직후 로딩 끊김은 세지 않는다
@@ -534,7 +535,6 @@ export const BATTLE = {
   prepFirst: 30,
   prepNext: 20,
   settleSec: 1.5,
-  winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
   defcon1From: 7,
   defcon1AllyInterval: 0.8,
   defcon1SpawnGap: 0.7,

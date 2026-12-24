@@ -1214,7 +1214,7 @@ export class BattleScene extends Scene {
       },
     )
     if (!win) return show()
-    this.winLeft = BATTLE.winHoldSec
+    this.winLeft = FX.winHoldSec
     this.showWin = show
   }
 
