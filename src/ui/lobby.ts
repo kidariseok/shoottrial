@@ -2,7 +2,7 @@ import { fetchAvailableAssets } from '../assets'
 import { elitesOf, frontOf, frontOpen, meritOf } from '../career'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, UNLOCK, type CardKey } from '../data'
-import { ELITES, FRONTS, FRONT_UNLOCKS, type EliteId } from '../data-career'
+import { ELITES, FRONTS, FRONT_UNLOCKS } from '../data-career'
 import { buyItem, ITEMS, ITEM_KEYS, ownsItem, priceOf } from '../data-locker'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
@@ -14,6 +14,7 @@ import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { frontMapBody } from './front-map'
 import { itemSvg } from './locker'
+import { eliteIcon } from './medal'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -432,14 +433,6 @@ function cardIcon(card: CardKey): HTMLElement {
 const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
 
 // 정예 병과: 실력으로만 얻는다. 얻기 전에는 실루엣과 얻는 법을 보여 준다
-// 실루엣은 48×56 칸의 SVG다. 정예 그림이 생기면 이 표를 그림으로 바꾼다
-const ELITE_ART: Record<EliteId, string> = {
-  commando: '<path d="M14 18q0-12 10-12t10 12v5H14z"/><path d="M16 24h16v5l9 5 3 22H4l3-22 9-5z"/><path d="M4 42l38-14 2 5L7 48z"/><path d="M15 17h18v5H15z" class="lit"/>',
-  shingung: '<path d="M10 16q14-16 28 0l6 5H4z"/><path d="M16 22h16v7l8 5 4 22H6l3-20 7-7z"/><path d="M2 38L44 14l2 4L6 43z"/><path d="M20 22l12-7 2 4-12 7z"/><circle cx="35" cy="17" r="2.500" class="lit"/>',
-  k9: '<path d="M22 18L46 4l2 4-20 15z"/><path d="M8 20h24l4 13H4z"/><path d="M2 33h42l3 9-6 9H7l-6-9z"/><g class="lit"><circle cx="10" cy="44" r="3"/><circle cx="19" cy="44" r="3"/><circle cx="28" cy="44" r="3"/><circle cx="37" cy="44" r="3"/></g>',
-  ugv: '<path d="M20 4h3v12h-3zM12 16h20v8H12z"/><path d="M30 17h17v4H30z"/><path d="M6 26h34l4 9H2z"/><path d="M2 36h42q4 7-4 15H6q-8-8-4-15z"/><circle cx="17" cy="20" r="2.500" class="lit"/><path d="M8 43h30" class="lit line"/>',
-  heli: '<path d="M2 10h42v3H2zM22 12h4v7h-4z"/><path d="M8 28q0-10 15-10 13 0 14 8l11 1v4l-12 3q-4 7-14 7Q8 41 8 28z"/><path d="M45 18h3v13h-3zM12 46h24v3H12zM17 40h2v7h-2zM28 39h2v8h-2z"/><path d="M12 27q1-5 8-6v7h-8z" class="lit"/>',
-}
 function eliteBox(): HTMLElement {
   const box = el('section', 'elite-box')
   const mine = elitesOf(currentSave)
@@ -451,7 +444,7 @@ function eliteBox(): HTMLElement {
     const row = el('div', `elite-row${got ? ' got' : ''}`)
     row.setAttribute('data-elite', e.id)
     const pic = el('div', 'elite-pic')
-    pic.innerHTML = `<svg viewBox="0 0 48 56" aria-hidden="true">${ELITE_ART[e.id]}</svg>`
+    pic.append(eliteIcon(e.id, got))
     const text = el('div', 'elite-text')
     text.append(el('strong', '', e.name), el('p', '', e.lure), el('small', '', got ? (e.ready ? '증명 완료 · 편성할 수 있음' : '증명 완료 · 합류 준비 중') : `${FRONTS[i]!.name}에서 저지선 ${e.lines}개 이상 남기고 승리`))
     row.append(pic, text)

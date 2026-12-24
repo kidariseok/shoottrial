@@ -52,11 +52,8 @@
 .elite-note { margin: 0 0 2px; font-size: 13px; line-height: 18px; color: #d9cba4; }
 .elite-row { display: grid; grid-template-columns: 58px 1fr; gap: 10px; align-items: center; padding: 6px; background: rgba(0, 0, 0, 0.42); border: 1px solid rgba(201, 162, 74, 0.5); border-radius: 5px; }
 .elite-pic { display: flex; align-items: center; justify-content: center; height: 64px; border: 2px solid var(--gold); border-radius: 4px; background: radial-gradient(circle at 50% 35%, #6d5318, #1a1408 78%); }
-.elite-pic svg { width: 46px; height: 54px; fill: #0a0907; stroke: #c9a24a; stroke-width: 1; stroke-linejoin: round; }
-.elite-pic svg .lit { fill: #c9a24a; stroke: none; }
-.elite-pic svg .line { fill: none; stroke: #c9a24a; stroke-width: 2; }
-.elite-row.got .elite-pic { background: radial-gradient(circle at 50% 35%, #ffe9a6, #a87a1e 80%); border-color: #ffe08a; }
-.elite-row.got .elite-pic svg { fill: #2b2009; }
+.elite-pic .elite-icon { width: 54px; }
+.elite-row.got .elite-pic { background: radial-gradient(circle at 50% 40%, #6b5214, #1c1506 85%); border-color: #ffe08a; }
 .elite-row.got { border-color: #ffe08a; }
 .elite-text strong { font-size: 15px; }
 .elite-text p { margin: 1px 0 2px; font-size: 13px; line-height: 17px; word-break: keep-all; color: #cfc8b4; }

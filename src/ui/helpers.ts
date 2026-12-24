@@ -296,7 +296,7 @@ const FALLBACK_ROLE_META: CardRoleMeta = {
   role: '병과',
   tone: 'dps',
   summary: '전술 배치',
-  tip: '상황에 맞게 전열과 후열을 조합해 위병소를 방어하세요.',
+  tip: '상황에 맞게 전열과 후열을 조합해 전선을 지키세요.',
 }
 
 export function getCardRoleMeta(card: string): CardRoleMeta {

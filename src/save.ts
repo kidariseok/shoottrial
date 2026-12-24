@@ -38,8 +38,8 @@ export type Save = {
 const TRAINING = ['offered', 'skipped', 'done'] as const
 export type Training = (typeof TRAINING)[number]
 
-// ?held= 로 연 화면은 보통 저장을 건드리지 않는다
-export const SAVE_KEY = debug.held ? 'd2_save_held' : 'd2_save_v1'
+// ?held= 로 연 화면은 보통 저장을 건드리지 않는다. 값마다 따로 적어, 앞서 본 값이 남아 보이지 않는다
+export const SAVE_KEY = debug.held ? `d2_save_held_${debug.held.join('_')}` : 'd2_save_v1'
 const INITIAL_UNLOCKED = ['rifle', 'blower', 'sniper'] as const
 
 export function defaultSave(): Save {
