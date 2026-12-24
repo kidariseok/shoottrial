@@ -1431,6 +1431,7 @@ export class BattleScene extends Scene {
       training: this.training ? { no: TRAINING.steps[this.step]?.no ?? 0, of: TRAINING.steps.at(-1)!.no } : undefined,
       orders: this.orders.map((id) => ({ id, name: ORDERS[id]?.name ?? id, tier: ORDERS[id]?.tier ?? 1 })),
       boss: this.bossHud(),
+      bosses: this.enemies.filter((e) => e.type === 'boss' && e.hp > 0 && !e.gone).map((e) => ({ col: e.col, hp: Math.ceil(e.hp), maxHp: e.maxHp })),
     }
     const key = JSON.stringify(h)
     if (key === this.hudKey) return

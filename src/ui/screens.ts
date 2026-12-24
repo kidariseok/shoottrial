@@ -59,6 +59,7 @@ export type Hud = {
   aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
+  bosses?: { col: number; hp: number; maxHp: number }[] // 살아 있는 장갑차 모두
   training?: { no: number; of: number } // 훈련 중이면 웨이브 대신 몇 번째인지 보여 준다
 }
 export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
