@@ -148,7 +148,7 @@ show(slot):
 
 ```ts
 export type Phase = 'prep' | 'fight' | 'settle'
-export type Hud = { wave: number; waves: number; defcon: 2 | 1; supply: number; baseHp: number; phase: Phase; prepLeft: number; speed: 1 | 2; synergies: { card: string; count: number; on: boolean }[]; support?: number }  // support: 남은 화력 지원 횟수(M3, GDD §5.8)
+export type Hud = { wave: number; waves: number; defcon: 2 | 1; supply: number; lines: boolean[]; phase: Phase; prepLeft: number; speed: 1 | 2; synergies: { card: string; count: number; on: boolean }[]; support?: number }  // lines: 열마다 저지선이 남았는가, support: 남은 K9 포격 횟수(GDD §5.8). v2에서 더한 선택 필드는 src/ui/screens.ts가 기준이다
 export type Offer = { card: string; cost: number } | null
 
 export function hud(h: Hud): void                                              // 매 프레임이 아니라 값이 바뀔 때만
@@ -170,7 +170,7 @@ export type BattleCtl = {
   quit(): void          // 포기 → A가 결과 화면(result)으로 간다
   adReroll(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 무료 리롤 1회를 적용한다
   adSupply(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 보급 +5를 적용한다
-  fireSupport?(): void  // M3(선택, Phase 5부터 A가 넘긴다): HUD "화력 지원" 버튼. A가 열 고르기를 시작한다(전투 단계·남은 횟수 > 0일 때만 동작)
+  fireSupport?(): void  // M3(선택, Phase 5부터 A가 넘긴다): HUD "K9 포격" 버튼. A가 열 고르기를 시작한다(전투 단계·남은 횟수 > 0일 때만 동작)
 }
 export function bindBattle(ctl: BattleCtl | null): void
 export function lobby(): void  // M3: A가 결과 화면 "생활관"에서 battle 씬을 멈춘 뒤 부른다. B가 로비를 그리고, 전투 투입하면 B가 battle 씬을 다시 시작한다(T-105)
@@ -208,6 +208,9 @@ export function lobby(): void  // M3: A가 결과 화면 "생활관"에서 battl
 | `?scene=log` | 로컬 판 기록(`d2_playlog`)의 카드별 구매율·평균 시간(GDD §11) | A |
 | `?fps=1` | FPS·활성 오브젝트 수 | B |
 | `?safe=1` | Safe Area 표시 | B |
+| `?guide=1` | 처음 만나는 적 안내를 이미 본 적도 다시 띄운다(`&wave=6&unlock=all`처럼 새 적이 나오는 웨이브와 함께) | A(T-136) |
+| `?support=9` | K9 포격 횟수를 정해 시작한다. 웨이브마다 채우지 않는다 | A |
+| `?rank=4` | `?deck=`로 주는 카드의 계급(1 이등병~4 병장) | A |
 
 새 기능을 만들면 볼 수 있는 파라미터를 함께 추가하고 이 표가 아니라 **티켓**에 적는다. 게이트 때 Claude가 이 표로 옮긴다.
 

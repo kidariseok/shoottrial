@@ -1,6 +1,6 @@
 # A-136 병장 12종 그림
 
-상태: 완료
+상태: 완료(2026-12-24 `kidariseok/v2-battle`에 합침)
 담당: Codex gpt-6.3-astra
 
 ## 목표
