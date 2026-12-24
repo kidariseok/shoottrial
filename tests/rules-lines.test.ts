@@ -51,4 +51,11 @@ describe('처음 만나는 적(V2-DESIGN §6.6)', () => {
     expect(newEnemies(10)).toEqual([])
     expect(WAVES.flatMap((_, i) => newEnemies(i + 1)).sort()).toEqual([...ENEMY_KEYS].sort())
   })
+  it('저지선 손실 기록이 있는 판과 없는 옛 판을 함께 읽는다', () => {
+    const old = { t: 1, result: 'lose', wave: 3, sec: 90, events: [{ e: 'run_start', run: 1 }] }
+    const now = { ...old, t: 2, events: [...old.events, { e: 'line_lost', wave: 3, col: 0 }] }
+    const runs = parsePlayLog(JSON.stringify([old, now]))
+    expect(runs).toEqual([old, now])
+    expect(summarizeLog(runs)).toMatchObject({ runs: 2, avgWave: 3, buys: 0 })
+  })
 })

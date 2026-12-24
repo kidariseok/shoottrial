@@ -1009,6 +1009,7 @@ export class BattleScene extends Scene {
     shake(this, 'heavy')
     if (debug.god) return
     this.lineUsed[line] = true
+    this.log({ e: 'line_lost', wave: this.wave, col })
     // 방어선 띠 위, 쓴 저지선의 열 칸에 소진 표시
     const x = this.board.toScreen(line, 0).x
     const cy = lineY + LAYOUT.lineH / 2
