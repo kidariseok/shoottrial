@@ -1,5 +1,5 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
+import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, LOB, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
 import { isAir, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
@@ -11,7 +11,7 @@ import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash,
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
-import { droneStep, foeArt, hideStep, reveal } from './foes'
+import { droneStep, foeArt, hideStep, reveal, shellFx } from './foes'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -324,7 +324,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
     // 기관총조는 거치를 시작한 열만 노린다. 그 열이 비면 걷다가 다시 거치한다
     const lane = e.lane ?? (e.type === 'mgteam' ? e.aim?.col : undefined)
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, e.type === 'infiltrator' ? rearAllies(e, ctx.allies) : lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), engageRange(e.type, e.held, lane !== undefined, e.aim?.held))
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) || (e.type === 'mortarteam' && e.y < LOB.top) ? null : engageTarget(e, e.type === 'infiltrator' ? rearAllies(e, ctx.allies) : e.type === 'mortarteam' ? rearAllies(e, ctx.allies, LAYOUT.cols) : lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), engageRange(e.type, e.held, lane !== undefined, e.aim?.held))
     if (foe) {
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
@@ -350,9 +350,11 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
           // 로켓은 예고한 자리로 날아간다. 피해는 tickRockets가 준다
           const at = e.aim ?? foe
           const p = ctx.board.toScreen(at.col, at.y)
-          ctx.rockets.push({ col: at.col, y: at.y, left: ROCKET.flight, dmg, radius: ENEMIES[e.type].splash })
+          const lobbed = e.type === 'mortarteam' // 포탄은 위에서 떨어져 모래주머니가 막아 주지 못한다
+          ctx.rockets.push({ col: at.col, y: at.y, left: lobbed ? LOB.flight : ROCKET.flight, dmg, radius: ENEMIES[e.type].splash, over: lobbed })
           muzzle(ctx.scene, x, y)
-          rocket(ctx.scene, x, y, p.x, p.y, ROCKET.flight)
+          if (lobbed) shellFx(ctx.scene, x, y, p.x, p.y)
+          else rocket(ctx.scene, x, y, p.x, p.y, ROCKET.flight)
         } else if (e.type === 'dog' || e.type === 'dogPlus') damageAlly(ctx.scene, foe, dmg) // 물어뜯기는 엄폐를 무시한다
         else {
           damageAlly(ctx.scene, foe, absorb(ctx.covers, coverFor(sandbags(ctx.covers), e, foe, COVER.allyReach), dmg))

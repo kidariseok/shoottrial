@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { AIR, CARDS, ENEMIES, ENEMY_GUIDE, ENEMY_KEYS, type EnemyType } from '../src/data'
-import { droneTarget, gunMult, isAir, knockback, rearAllies, spawnPlan, spotted } from '../src/rules'
+import { AIR, CARDS, COMBAT, ENEMY_COMBAT, GRID, LAYOUT, LOB, ENEMIES, ENEMY_GUIDE, ENEMY_KEYS, type EnemyType } from '../src/data'
+import { droneTarget, gunMult, isAir, knockback, pressRange, rearAllies, spawnPlan, spotted } from '../src/rules'
 import { createRng } from '../src/debug'
 import { NO_FOES } from '../src/stages'
 
@@ -51,8 +51,20 @@ describe('침투조', () => {
   })
 })
 
+describe('박격포조', () => {
+  it('자리를 잡은 곳에서 어느 열의 맨 뒷줄이든 닿는다', () => {
+    expect(Math.hypot(LAYOUT.cols - 1, GRID.deployTop + 2.5 - LOB.top)).toBeLessThanOrEqual(ENEMIES.mortarteam.range)
+    const rear = ally(4, 6.5)
+    expect(rearAllies({ col: 0, y: 1 }, [ally(0, 4.5), rear], LAYOUT.cols)).toEqual([rear])
+  })
+  it('오래 버티면 사거리가 줄어 끝내 걸어 나온다(교착 방지)', () => {
+    expect(pressRange('mortarteam', ENEMY_COMBAT.pressAfter)).toBe(ENEMIES.mortarteam.range)
+    expect(pressRange('mortarteam', ENEMY_COMBAT.pressAfter + 60)).toBe(COMBAT.meleeReach)
+  })
+})
+
 // 사용자 결정: 새 적마다 평범한 카드로 풀 답이 둘 이상 있다
-const FRESH: EnemyType[] = ['drone', 'infiltrator']
+const FRESH: EnemyType[] = ['drone', 'infiltrator', 'mortarteam']
 it.each(FRESH)('%s의 안내에는 서로 다른 답이 둘 이상 있다', (k) => {
   const { tips } = ENEMY_GUIDE.text[k]
   expect(new Set(tips.map((t) => t.text)).size).toBeGreaterThanOrEqual(2)

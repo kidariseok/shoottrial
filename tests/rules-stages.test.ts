@@ -13,7 +13,7 @@ describe('GDD 수치 고정', () => {
       boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, knock: 0.25, range: 3 },
       dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.0, range: 1.5 },
     }
-    expect([...ENEMY_KEYS]).toEqual(['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone', 'infiltrator'])
+    expect([...ENEMY_KEYS]).toEqual(['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone', 'infiltrator', 'mortarteam'])
     for (const [k, v] of Object.entries(gdd)) {
       const e = ENEMIES[k as keyof typeof ENEMIES]
       expect({
@@ -38,7 +38,7 @@ describe('GDD 수치 고정', () => {
     }
   })
   it('적 크기(칸 대비 비율)', () => {
-    expect(ENEMY_KEYS.map((k) => ENEMIES[k].size)).toEqual([0.55, 0.45, 0.55, 0.9, 0.45, 0.55, 0.65, 0.55, 0.6, 0.5, 0.55, 0.5, 0.55])
+    expect(ENEMY_KEYS.map((k) => ENEMIES[k].size)).toEqual([0.55, 0.45, 0.55, 0.9, 0.45, 0.55, 0.65, 0.55, 0.6, 0.5, 0.55, 0.5, 0.55, 0.6])
   })
   it('보스 충격파·군견 열 변경', () => {
     expect(BOSS).toEqual({ shockStun: 1.5, shockY: 4 })

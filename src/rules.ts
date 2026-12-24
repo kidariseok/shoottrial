@@ -158,7 +158,8 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
     ...Array<EnemyType>(def.sapper).fill('sapper'),
     ...Array<EnemyType>(def.commander).fill('commander'),
     ...Array<EnemyType>(def.drone).fill('drone'),
-    ...Array<EnemyType>(def.infiltrator).fill('infiltrator'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
+    ...Array<EnemyType>(def.infiltrator).fill('infiltrator'),
+    ...Array<EnemyType>(def.mortarteam).fill('mortarteam'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -1118,9 +1119,9 @@ export const gunMult = (card: CardKey, type: EnemyType): number => (isAir(type) 
 export function spotted(e: Pos, allies: readonly (Pos & { alive: boolean; card: CardKey })[]): boolean {
   return allies.some((a) => a.alive && dist(e, a) <= (HIDE.spotters[a.card] ?? HIDE.near) + COMBAT.tieEps)
 }
-// 침투조가 노리는 아군: 가까운 열(좌우 HIDE.side칸)에서 가장 뒷줄에 선 산 아군들. 앞줄은 지나친다
-export function rearAllies<T extends Friend>(e: Pos, allies: T[]): T[] {
-  const near = allies.filter((a) => a.alive && Math.abs(a.col - e.col) <= HIDE.side)
+// 가까운 열(좌우 side칸)에서 가장 뒷줄에 선 산 아군들. 침투조와 박격포조가 노린다. 앞줄은 지나친다
+export function rearAllies<T extends Friend>(e: Pos, allies: T[], side: number = HIDE.side): T[] {
+  const near = allies.filter((a) => a.alive && Math.abs(a.col - e.col) <= side)
   const rear = Math.max(...near.map((a) => a.y))
   return near.filter((a) => a.y === rear)
 }

@@ -1,11 +1,11 @@
 // T-145 새 적의 움직임과 임시 그림. 수치는 data.ts(ENEMIES·AIM·AIR), 판정 계산은 rules.ts에 있다
 import type { Scene } from 'phaser'
-import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, HIDE, UI, type EnemyType } from '../data'
+import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, HIDE, LAYOUT, LOB, UI, V2_FX, type EnemyType } from '../data'
 import { playAt } from '../audio'
 import { artKey, droneTarget, enemyAttackDamage, spotted } from '../rules'
 import { hasArt, moveMotion } from './art'
 import { floatText } from './fx'
-import { rocket } from './fx-v2'
+import { lob, rocket } from './fx-v2'
 import { startAim, tightenAim, type Ctx, type Enemy } from './enemies'
 
 // 이 적을 그릴 그림과 색. 아직 그림이 없는 새 적은 빌려 쓰거나 코드로 그린다. 파일이 들어오면 저절로 바뀐다
@@ -79,4 +79,13 @@ export function reveal(scene: Scene, e: Enemy): void {
   if (e.hp <= 0 || e.gone) return
   floatText(scene, e.view.x, e.view.y - UI.fx.muzzleDy, HIDE.text, HIDE.textColor, UI.fx.fxDepth, UI.fx.popupRise, UI.fx.popupMs)
   playAt(BATTLE_AUDIO.spotted, e.col)
+}
+
+// 박격포조의 포탄: 나는 동안에도 떨어질 자리를 계속 보여 준다
+export function shellFx(scene: Scene, x0: number, y0: number, x1: number, y1: number): void {
+  const { color, fill, line, lineW } = V2_FX.aim
+  const r = ENEMIES.mortarteam.splash * LAYOUT.cell * 2
+  const mark = scene.add.ellipse(x1, y1, r, r, color, fill).setStrokeStyle(lineW, color, line).setDepth(UI.fx.fxDepth)
+  lob(scene, x0, y0, x1, y1, LOB.flight, 'shell')
+  scene.tweens.add({ targets: mark, scale: 0.85, duration: LOB.flight * UI.fx.msPerSec, onComplete: () => mark.destroy() })
 }
