@@ -1,5 +1,5 @@
 // 다시 할 이유(T-140): 왜 졌는지와 다음 목표를 고른다. 화면·저장 없이 계산만 한다
-import { CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
+import { AIM_TIP, CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
 import { newEnemies, nextUnlock } from './rules'
 import type { Save } from './save'
 import { WAVES } from './stages'
@@ -49,7 +49,7 @@ export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: re
       const todo = squad.includes(card) ? `${SOLDIER_INTRO[card].spot}에 세우세요.` : '생활관에서 출전 준비를 눌러 편성에 넣어 보세요.'
       return `${josa(name, '은', '는')} ${who} 잘 잡습니다. ${todo}`
     }
-    if (AIMING.includes(enemy)) return `${josa(name, '이', '가')} 조준하면 바로 누르세요. 공격이 끊깁니다.`
+    if (AIMING.includes(enemy)) return `${josa(name, '이', '가')} ${AIM_TIP}`
   }
   return null
 }

@@ -3,6 +3,7 @@
 
 :root {
   --hud-h: 78px; /* 44px 버튼 줄 + 20px 표시 줄 + 여백 */
+  --scout-h: 43px; /* 정찰 보고 띠(data.ts SCOUT.strip, 폭 390px 기준) */
   --command-height: 80px; /* 전투 중 하단 판. main.ts가 이 높이만큼 전장을 올린다 */
   --dock-bottom: max(var(--sa-bottom), var(--canvas-bottom-gap, 0px));
   --command-blue: #8fb8cc; /* 지휘력. 보급(금색)과 섞이지 않게 따로 둔다 */
@@ -719,7 +720,7 @@
 .ui-enemy-guide {
   position: absolute;
   right: calc(var(--sa-right) + 12px);
-  top: calc(var(--sa-top) + var(--hud-h) + 8px);
+  top: calc(var(--sa-top) + var(--hud-h) + var(--scout-h) + 6px);
   width: min(290px, calc(76% - 12px));
   padding: 6px 10px 8px;
   border: 2px solid var(--gold);
@@ -731,9 +732,14 @@
   cursor: pointer;
 }
 
+/* 준비 중에는 정찰 보고 띠 아래로 */
+#ui:not(.training):not(.phase-fight) > .ui-coach.at-field {
+  top: calc(var(--sa-top) + var(--hud-h) + var(--scout-h) + 6px);
+}
+
 /* 첫 판 말풍선이 같은 자리에 있으면 그 아래로 내려간다 */
 .ui-coach.at-field:not(.hidden) + .ui-enemy-guide {
-  top: calc(var(--sa-top) + var(--hud-h) + 76px);
+  top: calc(var(--sa-top) + var(--hud-h) + var(--scout-h) + 70px);
 }
 
 .enemy-guide-title {

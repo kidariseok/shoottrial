@@ -108,9 +108,13 @@ async function doTraining(t) {
   await t.click('.cmd-btn:nth-child(2)', '수류탄')
   await t.until('던질 곳 고르기', `S.aiming==='grenade'`)
   { const q = await cell(2, 1.8); await t.p.tap(q.x, q.y) }
+  await say(7, 'grenade', `&&!!vis('.coach-confirm')`)
+  if (await t.get(`S.command>=100`)) t.fail('훈련에서 수류탄을 써도 지휘력이 줄지 않았다')
+  await t.click('.coach-confirm', '지휘력 확인')
   await say(8, 'support')
   await t.click('.cmd-btn:nth-child(3)', 'K9 포격')
   await t.until('열 고르기', `S.picking>0`)
+  { const left = await t.get(`S.picking`); await sleep(400); if (await t.get(`S.picking`) !== left) t.fail('훈련에서 열을 고르는 시간이 줄었다') }
   { const q = await cell(2, 2); await t.p.tap(q.x, q.y) }
   await say(9, 'line', `&&!!vis('.coach-confirm')`)
   if (await t.get(`S.lineUsed.filter(Boolean).length!==1`)) t.fail('저지선이 한 칸만 터져야 한다')

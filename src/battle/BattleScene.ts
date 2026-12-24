@@ -1,8 +1,9 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { hudBottom, scoutStrip } from './scout'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -58,7 +59,9 @@ export class BattleScene extends Scene {
   public strikes: Strike[] = []
   public supportSources: SupportSource[] = []
   private supportOverride = false
-  private pickBands: GameObjects.Rectangle[] = []
+  private pickBands: GameObjects.Shape[] = [] // 고르는 동안의 표시(열 칸·던질 범위·남은 시간)
+  private pickRange: GameObjects.Ellipse | null = null // 수류탄이 떨어질 범위. 손끝을 따라다니고, 던지면 떨어질 때까지 남는다
+  private pickTimer: { bar: GameObjects.Rectangle; text: GameObjects.Text } | null = null
   // v2(docs/V2-DESIGN.md §2~§5)
   public covers!: Covers
   public rockets: Rocket[] = []
@@ -72,6 +75,7 @@ export class BattleScene extends Scene {
   private step = 0
   private bought = 0
   private did = false // 이 단계에서 시킨 일을 했는가
+  private used = false // 이 단계의 수류탄·K9을 쐈다. 떨어진 것을 볼 때까지 did는 아직이다
   private armed = false // 이 단계의 적이 한 번이라도 함께 조준했는가
   private gapLeft = 0 // 다음 단계의 적이 나오기까지
   private trainKey = ''
@@ -83,7 +87,7 @@ export class BattleScene extends Scene {
   public focusCd = 0
   public aiming: 'grenade' | 'build' | null = null // 위치를 고르는 중인 명령
   private aimLeft = 0
-  private lobs: { col: number; y: number; left: number }[] = []
+  private lobs: { col: number; y: number; left: number; mark: GameObjects.Ellipse | null }[] = []
   private focusMark: GameObjects.Ellipse | null = null
   public orders: string[] = [] // 이번 판에 고른 작전 카드
   public mods: Mods = orderMods([])
@@ -112,6 +116,7 @@ export class BattleScene extends Scene {
   public modal = false // 부활 제안이 떠 있는 동안 전투 정지
   public reviveUsed = false
   public gaveUp = false // 포기로 끝났는가(03-05 기록이 쓴다)
+  private scout: GameObjects.Container | null = null // 준비 단계의 정찰 보고
   private lineMarks: GameObjects.GameObject[][] = [] // 열마다 저지선 소진 표시(부활하면 되살린 열만 지운다)
   private shopKey = ''
   // 판 기록(GDD §11). Phaser Scene.events를 덮지 않도록 runEvents로 짓는다
@@ -141,6 +146,7 @@ export class BattleScene extends Scene {
     this.step = 0
     this.bought = 0
     this.did = false
+    this.used = false
     this.armed = false
     this.gapLeft = 0
     this.trainKey = ''
@@ -155,6 +161,8 @@ export class BattleScene extends Scene {
     this.picking = 0
     this.strikes = []
     this.pickBands = []
+    this.pickRange = null
+    this.pickTimer = null
     // ponytail: 게이트 때 debug.ts로 옮긴다
     const sup = new URLSearchParams(location.search).get('support')
     this.supportOverride = sup !== null
@@ -193,6 +201,7 @@ export class BattleScene extends Scene {
     this.gaveUp = false
     this.newUnlock = null
     this.lineMarks = []
+    this.scout = null
     this.shopKey = ''
     this.runEvents = []
     this.wallSec = 0
@@ -346,6 +355,11 @@ export class BattleScene extends Scene {
       buildCover: this.training ? undefined : () => this.buildCover(),
       skip: this.training ? () => this.endTraining(false) : undefined,
     })
+    this.input.on('pointermove', (p: Input.Pointer) => {
+      if (!this.pickRange) return
+      const at = this.board.toCell(p.worldX, p.worldY)
+      this.placeRange(this.pickRange, at.col, at.y)
+    })
     this.input.on('pointerdown', (p: Input.Pointer) => {
       if (this.inputBlocked()) return
       if (this.picking > 0) return this.pickColumn(colAt(p.worldX))
@@ -466,6 +480,9 @@ export class BattleScene extends Scene {
       this.store.offers = [...TRAINING.offers]
       return this.syncShop()
     }
+    this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1) // 정찰 보고가 보여 준 그대로 나온다
+    this.scout?.destroy()
+    this.scout = scoutStrip(this, this.plan)
     if (this.wave === 1) ui.banner(UI.text.bannerIntro, 'info')
     this.pool = shopPool(this.squad, this.newUnlock)
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
@@ -580,11 +597,52 @@ export class BattleScene extends Scene {
     this.endAim()
     this.aiming = kind
     this.aimLeft = COMMAND.aimSec
+    if (kind === 'grenade') {
+      this.showRange()
+      return this.syncLock()
+    }
     const { color, alpha } = V2_FX.pick
-    const y0 = this.board.toScreen(0, kind === 'build' ? GRID.deployTop : 0).y
-    const y1 = this.board.toScreen(0, kind === 'build' ? GRID.lineY : GRID.deployTop).y
+    const y0 = this.board.toScreen(0, GRID.deployTop).y
+    const y1 = this.board.toScreen(0, GRID.lineY).y
     for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell, color, alpha))
     this.syncLock()
+  }
+
+  // 수류탄: 던질 수 있는 곳의 테두리와 떨어질 범위
+  private showRange() {
+    const { field, range } = V2_FX.aimPick
+    const { color } = V2_FX.pick
+    const y0 = this.board.toScreen(0, 0).y
+    const y1 = this.board.toScreen(0, GRID.lineY).y
+    this.pickBands.push(colBand(this, LAYOUT.width / 2, y0, y1, LAYOUT.cols * LAYOUT.cell, color, 0).setStrokeStyle(field.lineW, color, field.line))
+    const d = COMMAND.grenadeRadius * LAYOUT.cell * 2
+    this.pickRange = this.add.ellipse(0, 0, d, d, color, range.fill).setStrokeStyle(range.lineW, color, range.line).setDepth(UI.fx.fxDepth)
+    this.placeRange(this.pickRange, range.start.col, range.start.y)
+    this.showPickTime(COMMAND.aimSec, COMMAND.aimSec)
+  }
+
+  // 화면 위쪽은 세로가 눌려 있어(squashY) 판정 원의 위아래 끝을 화면으로 옮겨 맞춘다
+  private placeRange(mark: GameObjects.Ellipse, col: number, y: number) {
+    const top = this.board.toScreen(col, y - COMMAND.grenadeRadius)
+    const bottom = this.board.toScreen(col, y + COMMAND.grenadeRadius).y
+    mark.setPosition(top.x, (top.y + bottom) / 2).setScale(1, (bottom - top.y) / mark.height)
+  }
+
+  // 고를 수 있는 시간이 얼마나 남았는가. 제한이 없는 훈련에는 없다
+  private showPickTime(left: number, of: number) {
+    if (this.training) return
+    const { h, dy, bg, bgAlpha, fontPx, textDy } = V2_FX.aimPick.timer
+    if (!this.pickTimer) {
+      const y = hudBottom(this) + dy
+      const bar = (color: number, alpha: number) => this.add.rectangle(0, y, LAYOUT.width, h, color, alpha).setOrigin(0, 0).setScrollFactor(0).setDepth(UI.fx.labelDepth)
+      this.pickBands.push(bar(bg, bgAlpha))
+      this.pickTimer = {
+        bar: bar(V2_FX.pick.color, 1),
+        text: this.add.text(LAYOUT.width / 2, y + textDy, '', { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color: UI.text.color, backgroundColor: UI.card.nameStroke, padding: { x: 8, y: 2 } }).setOrigin(0.5).setScrollFactor(0).setDepth(UI.fx.labelDepth),
+      }
+    }
+    this.pickTimer.bar.setScale(Math.max(0, left / of), 1)
+    this.pickTimer.text.setText(`${UI.text.pickLeft} ${Math.max(1, Math.ceil(left))}초`)
   }
 
   private endAim() {
@@ -599,14 +657,17 @@ export class BattleScene extends Scene {
   }
 
   throwGrenade(col: number, y: number) {
+    const mark = this.pickRange
+    this.pickRange = null // 던지면 떨어질 때까지 남긴다
     this.endAim()
-    if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return
-    this.lobs.push({ col, y, left: COMMAND.grenadeFlight })
+    if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return mark?.destroy()
+    this.lobs.push({ col, y, left: COMMAND.grenadeFlight, mark })
+    this.used = true
     const from = this.board.toScreen(col, GRID.lineY)
     const to = this.board.toScreen(col, y)
+    if (mark) this.placeRange(mark, col, y)
     lob(this, from.x, from.y, to.x, to.y, COMMAND.grenadeFlight, 'grenade')
     commandFx(this, 'grenade', to.x, to.y)
-    this.did = true
     this.log({ e: 'command', wave: this.wave, kind: 'grenade' })
   }
 
@@ -635,13 +696,15 @@ export class BattleScene extends Scene {
       if (this.focusLeft <= 0 || this.focus.hp <= 0 || this.focus.gone) this.endFocus()
       else this.focusMark?.setPosition(this.focus.view.x, this.focus.view.y)
     }
-    if (this.aiming) {
+    if (this.aiming && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.aimLeft -= dt
+      this.showPickTime(this.aimLeft, COMMAND.aimSec)
       if (this.aimLeft <= 0) this.endAim()
     }
     this.lobs = this.lobs.filter((g) => {
       g.left -= dt
       if (g.left > 0) return true
+      g.mark?.destroy()
       const p = this.board.toScreen(g.col, g.y)
       const dmg = grenadeDamage(this.wave, this.mods)
       playAt(BATTLE_AUDIO.grenade, g.col)
@@ -661,6 +724,7 @@ export class BattleScene extends Scene {
   private endCommands() {
     this.endFocus()
     this.endAim()
+    for (const g of this.lobs) g.mark?.destroy()
     this.lobs = []
     this.rockets = []
   }
@@ -683,13 +747,14 @@ export class BattleScene extends Scene {
     this.syncSignalSupport()
     clearAlliedActions(this)
     this.phase = 'fight'
+    this.scout?.destroy()
+    this.scout = null
     this.board.setPhase('fight')
     this.board.setTokens(0, false) // 쓰지 않은 토큰은 사라지고 묻힌 지뢰는 남는다
     this.endAim()
     layRubble(this.covers, RUBBLE)
     startWave(collectAllies(this.board), this.mods)
     this.killTimes = []
-    this.plan = this.training ? [] : spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1)
     this.gasDrops = this.training ? [] : gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra)
     armGas(this.gas, this.gasDrops)
     this.spawned = []
@@ -786,7 +851,9 @@ export class BattleScene extends Scene {
     this.picking = SUPPORT.pickSec
     const y0 = this.board.worldY(LAYOUT.entryY)
     const y1 = this.board.worldY(LAYOUT.lineY)
-    for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell, UI.colors.supportPick, UI.fx.supportPickAlpha))
+    const { inset, fill, line, lineW } = V2_FX.aimPick.lane
+    for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell - inset * 2, UI.colors.supportPick, fill).setStrokeStyle(lineW, UI.colors.supportPick, line))
+    this.showPickTime(SUPPORT.pickSec, SUPPORT.pickSec)
     this.syncLock()
   }
 
@@ -795,6 +862,7 @@ export class BattleScene extends Scene {
     if (this.inputBlocked() || this.picking <= 0) return
     this.endPick()
     if (col < 0) return
+    this.used = true
     if (this.supportBase > 0) this.supportBase -= 1
     else this.supportExtra -= 1
     const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
@@ -808,6 +876,11 @@ export class BattleScene extends Scene {
     this.picking = 0
     for (const b of this.pickBands) b.destroy()
     this.pickBands = []
+    this.pickRange?.destroy()
+    this.pickRange = null
+    this.pickTimer?.bar.destroy()
+    this.pickTimer?.text.destroy()
+    this.pickTimer = null
     this.syncLock()
   }
 
@@ -827,8 +900,9 @@ export class BattleScene extends Scene {
 
   // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포탄의 낙하를 재고, 때가 되면 차례로 터뜨린다
   private tickSupport(dt: number) {
-    if (this.picking > 0) {
+    if (this.picking > 0 && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.picking -= dt
+      this.showPickTime(this.picking, SUPPORT.pickSec)
       if (this.picking <= 0) this.endPick()
     }
     this.strikes = this.strikes.filter((s) => {
@@ -911,6 +985,7 @@ export class BattleScene extends Scene {
     if (this.lowFpsSec >= FX.autoLowSec && !isLowFx()) setLowFx(true)
     switch (this.phase) {
       case 'prep':
+        this.scout?.setY(hudBottom(this) + SCOUT.strip.gap)
         if (!this.training) this.prepLeft -= dt
         if (this.prepLeft <= 0) this.startFight()
         break
@@ -1116,7 +1191,7 @@ export class BattleScene extends Scene {
       if (fresh.length === 0) return
       this.guideLeft = ENEMY_GUIDE.sec
       ui.enemyGuide(fresh.map((k) => ({
-        id: k, name: ENEMIES[k].name, ...ENEMY_GUIDE.text[k],
+        id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
         img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
       })), () => { this.guideLeft = 0 })
       this.sv.seen = [...new Set([...(this.sv.seen ?? []), ...fresh])]
@@ -1145,11 +1220,12 @@ export class BattleScene extends Scene {
   private may(id: TrainingId): boolean {
     if (!this.training) return true
     const step = TRAINING.steps[this.step]
-    return step?.id === id && !this.did && this.gapLeft <= 0 && (!('aims' in step) || this.armed)
+    return step?.id === id && !this.did && !this.used && this.gapLeft <= 0 && (!('aims' in step) || this.armed)
   }
 
   // ?step=N으로 중간부터 열면 앞 단계에서 해 두었을 배치를 만들어 준다
   private dealTraining() {
+    this.command = COMMAND.max
     const past = (id: TrainingId) => this.step > TRAINING.steps.findIndex((s) => s.id === id)
     const [col, row] = TRAINING.place
     const rifle = { card: ROOKIE.card, rank: 1 }
@@ -1174,13 +1250,13 @@ export class BattleScene extends Scene {
   }
 
   private tickTraining(real: number, dt: number) {
-    if (this.phase === 'fight') this.command = COMMAND.max // 지휘력은 채워 준다
     this.drawTrainMarks(real)
     if (this.gapLeft > 0) {
       this.gapLeft -= dt
       if (this.gapLeft > 0) return
       for (const e of this.enemies) e.gone = true
       this.rockets = []
+      this.command = COMMAND.max // 단계마다 지휘력을 채워 준다. 쓴 만큼 줄어드는 것은 그대로 보인다
       this.spawnTraining()
     }
     const step = TRAINING.steps[this.step]!
@@ -1198,6 +1274,7 @@ export class BattleScene extends Scene {
         a.combat.hp = Math.max(a.combat.hp, a.combat.maxHp * TRAINING.guard.floor)
       }
       if ('aims' in step && this.aims() >= step.aims) this.armed = true
+      if (step.id === 'grenade') seen = confirm = this.used && this.lobs.length === 0
       if (step.id === 'line') seen = confirm = this.lineUsed.some(Boolean)
       if (step.id === 'down' && fallen) {
         if (!this.armed) {
@@ -1209,7 +1286,7 @@ export class BattleScene extends Scene {
         }
         seen = confirm = fallen.combat.alive
       }
-      const over = step.id === 'line' ? seen : step.id === 'down' && this.armed
+      const over = step.id === 'line' ? seen : step.id === 'down' ? this.armed : this.used
       if (!over && !this.did && this.strikes.length + this.lobs.length === 0 && !this.enemies.some((e) => e.hp > 0 && !e.gone)) this.spawnTraining()
     }
     const next = nextTraining(this.step, {
@@ -1218,13 +1295,14 @@ export class BattleScene extends Scene {
       rank: Math.max(...units.map((u) => u.unit.rank)),
     })
     if (next !== this.step) return this.enterTraining(next)
-    const waiting = 'aims' in step && !this.armed
+    const waiting = ('aims' in step && !this.armed) || (this.used && !seen) // 쏜 뒤에는 떨어질 때까지 지시를 숨긴다
     this.showTraining(waiting ? '' : trainingText(next, this.aiming !== null || this.picking > 0, seen), confirm)
   }
 
   private enterTraining(next: number) {
     this.step = next
     this.did = false
+    this.used = false
     this.armed = false
     this.showTraining('', false)
     if (next >= TRAINING.steps.length) return this.endTraining(true)

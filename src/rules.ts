@@ -1,5 +1,5 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import { COACH, TRAINING,
+import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   ABILITY,
   ART,
   BATTLE,
@@ -131,6 +131,14 @@ export function dropOutcome(dragged: Unit, target: Unit | null): Outcome {
 }
 
 export type SpawnEvent = { t: number; col: number; type: EnemyType }
+
+// 정찰 보고: 줄마다 그 줄로 나오는 적의 수와 그중 가장 위험한 종류(SCOUT.danger). 없으면 null. 군견이 나중에 옮기는 줄은 세지 않는다
+export function scoutLanes(plan: readonly SpawnEvent[]): { type: EnemyType | null; n: number }[] {
+  return Array.from({ length: LAYOUT.cols }, (_, col) => {
+    const here = plan.filter((e) => e.col === col).map((e) => e.type)
+    return { type: SCOUT.danger.find((k) => here.includes(k)) ?? null, n: here.length }
+  })
+}
 
 // 웨이브 출현 계획. wave는 1부터. rand 호출 순서(섞기 -> 항목별 열)가 곧 시드 재현성이다
 export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): SpawnEvent[] {
@@ -681,6 +689,10 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
 export function newEnemies(wave: number, seen: readonly string[] = []): EnemyType[] {
   return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
 }
+
+// 처음 만나는 적에게 이번 판 편성으로 할 수 있는 첫 번째 대응
+export const guideTip = (enemy: EnemyType, squad: readonly CardKey[]): string =>
+  ENEMY_GUIDE.text[enemy].tips.find((t) => !t.card || squad.includes(t.card))?.text ?? ''
 
 // 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
 export type CoachId = keyof typeof UI.text.coach

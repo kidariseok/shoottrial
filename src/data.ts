@@ -263,7 +263,6 @@ export const UI = {
     reviveScale: 1.4, // 부활 번쩍임이 커지는 배율
     reviveAlpha: 0.9,
     reviveMs: 400,
-    supportPickAlpha: 0.25, // 열 고르기 강조 알파
     supportLineW: 10, // K9 포격 예고선 굵기
     supportLineAlpha: 0.85,
   },
@@ -273,6 +272,7 @@ export const UI = {
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
     line: '위병소 방어선',
+    pickLeft: '남은 시간', // K9·수류탄 자리를 고르는 동안
     fontPx: 26,
     fontFamily: 'sans-serif',
     color: '#ffffff',
@@ -287,7 +287,7 @@ export const UI = {
     coach: {
       buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
       place: { anchor: 'field', text: '대기석의 병사를 끌어 전선에 놓으세요. 모래주머니 뒤가 안전합니다' },
-      go: { anchor: 'go', text: '배치가 끝나면 전투 투입!' },
+      go: { anchor: 'go', text: '배치가 끝나면 교전 시작!' },
       build: { anchor: 'field', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다' },
       counter: { anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다' },
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
@@ -474,22 +474,35 @@ export const ENEMIES: Record<
   commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
-// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 잡는 법 한 줄(tip). sec 뒤나 누르면 사라진다
-export const ENEMY_GUIDE = {
+// 정찰 보고: 준비하는 동안 줄마다 무엇이 몇 명 오는지 보여 준다. danger는 위험한 순서(앞이 더 위험)
+export const SCOUT = {
+  danger: ['boss', 'rpg', 'mgteam', 'marksman', 'commander', 'sapper', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
+  none: '없음',
+  // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
+  strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
+}
+
+// 조준·거치하는 적에게 누구나 할 수 있는 대응. 결과 화면(goals.waveAdvice)도 같은 말을 쓴다
+export const AIM_TIP = '조준하면 바로 누르세요. 공격이 끊깁니다.'
+
+// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 대응(tips). sec 뒤나 누르면 사라진다
+// tips는 앞에서부터 보고 card가 이번 판 편성에 있는 첫 줄을 보여 준다(rules.guideTip). 마지막은 card 없이 명령만으로 할 수 있는 것이다
+export type GuideTip = { card?: CardKey; text: string }
+export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; tips: readonly GuideTip[] }> } = {
   sec: 12,
   text: {
-    infantry: { act: '걸어오며 총을 쏜다.', tip: '모래주머니 뒤에 소총수를 세운다.' },
-    dog: { act: '빠르게 달려와 문다.', tip: '제설병이 밀어내는 사이에 쏜다.' },
-    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tip: '기관총사수로 묶거나 지뢰를 깐다.' },
-    sapper: { act: '모래주머니에 폭약을 붙인다.', tip: '달려올 때 눌러서 집중 사격한다.' },
-    mgteam: { act: '자리를 잡고 아군을 제압한다.', tip: '거치하는 동안 눌러서 끊는다.' },
-    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tip: '대전차병과 K9 포격이 잘 듣는다.' },
-    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병과 지뢰에 약하다.' },
-    commander: { act: '가까운 적을 빠르게 한다.', tip: '저격수가 먼저 노린다.' },
-    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병과 지뢰에 약하다.' },
-  } satisfies Record<EnemyType, { act: string; tip: string }>,
+    infantry: { act: '걸어오며 총을 쏜다.', tips: [{ card: 'rifle', text: '모래주머니 뒤에 소총수를 세우세요.' }, { text: '뭉쳐서 오면 수류탄을 던지세요.' }] },
+    dog: { act: '빠르게 달려와 문다.', tips: [{ card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'rifle', text: '소총수를 앞줄에 세우세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tips: [{ text: AIM_TIP }] },
+    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tips: [{ card: 'mg', text: '기관총사수로 묶으세요.' }, { card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '몰려오면 수류탄을 던지세요.' }] },
+    sapper: { act: '모래주머니에 폭약을 붙인다.', tips: [{ text: '달려올 때 눌러서 집중 사격하세요.' }] },
+    mgteam: { act: '자리를 잡고 아군을 제압한다.', tips: [{ text: AIM_TIP }] },
+    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tips: [{ card: 'antitank', text: '대전차병을 세우고 K9 포격을 쏘세요.' }, { text: '장갑차가 있는 열에 K9 포격을 쏘세요.' }] },
+    shield: { act: '방패로 총알 피해를 줄인다.', tips: [{ card: 'antitank', text: '대전차병이 방패째 뚫습니다.' }, { card: 'mg', text: '기관총사수로 멈춰 세우세요.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '방패병이 선 열에 K9 포격을 쏘세요.' }] },
+    commander: { act: '가까운 적을 빠르게 한다.', tips: [{ card: 'sniper', text: '저격수가 먼저 노립니다.' }, { text: '먼저 눌러서 집중 사격하세요.' }] },
+    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tips: [{ text: AIM_TIP }] },
+    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
+  },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -797,10 +810,10 @@ export const TRAINING = {
     { no: 2, id: 'place', anchor: 'field', text: '병사를 끌어 모래주머니 뒤에 놓으세요' },
     { no: 3, id: 'again', anchor: 'shop', text: '소총수를 한 장 더 데려오세요' },
     { no: 3, id: 'merge', anchor: 'field', text: '' }, // 장수는 rules.trainingText가 RANKS에서 만든다
-    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 전투 투입!' },
+    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 교전 시작!' },
     { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
     { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
-    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
+    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', after: '지휘력은 시간이 지나거나 적을 쓰러뜨리면 찹니다', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
     { no: 8, id: 'support', anchor: 'command', text: 'K9 포격을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
     { no: 9, id: 'line', anchor: 'top', text: '적이 방어선에 닿으면 저지선이 터집니다', after: '저지선 한 칸을 썼습니다. 다섯 칸을 다 쓰면 집니다', foes: [['assault', 3, 4.4]] },
     { no: 10, id: 'down', anchor: 'top', text: '쓰러진 병사는 잠시 뒤 스스로 돌아옵니다', after: '같은 웨이브에 또 쓰러지면 더 오래 걸립니다', foes: [['marksman', 3, 1.8]] },
@@ -812,6 +825,13 @@ export const V2_FX = {
   aim: { color: 0xff5a3c, fill: 0.06, line: 1, lineW: 5, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
+  // 위치 고르기. lane: K9 열 칸, field·range: 수류탄을 던질 수 있는 테두리와 떨어질 범위, timer: 남은 시간 막대(상단 막대 바로 아래)
+  aimPick: {
+    lane: { inset: 5, fill: 0.07, line: 0.95, lineW: 5 },
+    field: { line: 0.55, lineW: 3 },
+    range: { fill: 0.16, line: 1, lineW: 5, start: { col: 2, y: 2 } },
+    timer: { h: 12, dy: 6, bg: 0x141c26, bgAlpha: 0.85, fontPx: 26, textDy: 28 },
+  },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },
