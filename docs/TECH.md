@@ -123,7 +123,7 @@ type Save = {
   front?: number; merit?: number; levels?: Record<string, number>   // 고른 전선, 유공, 병과 레벨
   medals?: Record<string, number>; badge?: string                   // 받은 훈장 → 받은 날의 남은 날수, 호칭으로 단 훈장
   elites?: string[]; elite?: string                                 // 증명한 정예, 이번에 데려갈 정예('' = 두고 간다)
-  owned?: string[]; locker?: Record<string, string>; heard?: string[]; discharged?: number // 관물대 물건, 자리, 들은 이야기, 전역 횟수
+  owned?: string[]; locker?: Record<string, string>; heard?: string[]; discharged?: number; dischargedAt?: number // 관물대 물건, 자리, 들은 이야기, 전역 횟수, 처음 전역한 때(ms)
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 ```
