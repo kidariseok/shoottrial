@@ -197,6 +197,8 @@ Row 3: 9 hit B: shield upright again, bracing; 10 down A: staggering, the huge s
   - 적 발 기준선은 기존과 같은 y=116이다. 공격은 3프레임이고 가장 큰 동작은 2번째(번호 1)다
   - 엄폐물은 `setOrigin(0.5, 1)`로 두고, 재생하지 말고 HP에 따라 `setFrame(0·1·2)`로 바꾼다. 갤러리에서는 세 단계가 차례로 재생돼 보인다
   - 색을 입히던 처리(tint)는 새 그림에 쓰면 색이 겹치니 뺀다
+    - 단, `src/battle/enemies.ts`의 `spawnEnemy`는 `ENEMIES[...].tint`가 있을 때만 병과 이름표와 방패병의 코드 방패 사각형도 그린다(2026-12-24 코드로 확인). `tint` 값을 지우면 이름표도 사라지고, 남기면 방패 사각형이 새 방패 그림 위에 겹친다. 이름표를 남길지 먼저 정하고 조건을 나눈다
+  - 지금은 `src/data.ts`의 `ART.enemy`에서 세 병과가 `id: 'inf'`를 가리켜 새 그림이 전투에 나오지 않는다. `id`를 `assault`·`shield`·`marksman`으로 바꾸면 된다(`move: 'walk'`, `act: 'attack'`은 그대로)
 - 검증 결과: `npm run verify` 종료 코드 0(테스트 408개, 에셋 111개 검사, 빌드 성공). 첫 실행은 다른 작업과 겹쳐 기존 시간 제한(5초) 테스트 3개가 시간 초과로 실패했고, 단독으로 다시 돌려 모두 통과했다. 새 프레임 전부 발끝 y=116, 엄폐물 바닥 y=63. 도구 변경 전후로 기존 그림 8종의 처리 결과가 바이트까지 같다
 - 스크린샷: `docs/shots/A-130-gallery.png`(`?scene=gallery`), `docs/shots/A-130-lineup.png`(실제 배경 위 1배 크기·흑백·검은 실루엣 비교. 갤러리 화면이 아니라 그림을 합성한 것), `docs/shots/A-130-frames.png`(전체 프레임)
 - 확인하지 못한 점: 실제 전투 화면(연결 전이라 볼 수 없다), 폰 실기기
