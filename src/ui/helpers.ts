@@ -1,5 +1,5 @@
-import { CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
-import { unitInfoRows } from '../rules'
+import { CARDS, CARD_KEYS, CHARACTERS, RANKS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
+import { unitInfoRows, type LogEvent } from '../rules'
 import type { Hud, Phase } from './screens'
 
 const RANK_NAMES: Record<number, string> = {
@@ -362,18 +362,25 @@ export function commandNote(h: Hud): { text: string; tone: 'aim' | 'ready' | 'wa
 
 export const ORDER_TIER_NAMES = { 1: '일반', 2: '희귀', 3: '특급' } as const
 
-// 결과 화면의 "이번 판의 활약" 한 줄. result()에 기록이 넘어오지 않아 마지막 HUD에서 확실한 것만 뽑는다
-// ponytail: 유닛별 처치·피해는 모른다, 전투가 그 값을 넘기게 되면 그것을 먼저 쓴다
-export function resultHighlight(win: boolean, last: Hud | null): string | null {
-  if (!last) return null
+// 결과 화면의 "이번 판의 활약" 한 줄. 이긴 판은 남긴 저지선, 진 판은 판 기록에서 실제로 해낸 일만 고른다. 없으면 null
+// ponytail: 유닛별 처치는 판 기록에 없다, 전투가 남기게 되면 그것을 먼저 쓴다
+const FEAT = { supportKills: 3, heldWaves: 2 } // 이보다 적으면 내세우지 않는다
+export function resultHighlight(win: boolean, last: Hud | null, events: readonly LogEvent[] = []): string | null {
   if (win) {
+    if (!last) return null
     const left = last.lines.filter(Boolean).length
     return left === last.lines.length ? '저지선을 하나도 잃지 않고 사수' : `저지선 ${left}개를 남기고 사수`
   }
-  const top = sortSynergies(last.synergies).find((s) => s.on)
-  if (top) return `${getCardName(top.card)} ${top.count}명이 전선의 중심`
-  const orders = last.orders?.length ?? 0
-  return orders > 0 ? `작전 카드 ${orders}장으로 버팀` : null
+  const hit = Math.max(0, ...events.map((e) => (e.e === 'fire_support' ? e.kills : 0)))
+  if (hit >= FEAT.supportKills) return `K9 포격 한 번으로 적 ${hit}명 격퇴`
+  const firstLoss = Math.min(Infinity, ...events.map((e) => (e.e === 'line_lost' ? e.wave : Infinity)))
+  const held = events.flatMap((e) => (e.e === 'wave_clear' && e.wave < firstLoss ? [e.wave] : []))
+  if (held.length >= FEAT.heldWaves) return `${Math.max(...held)}웨이브까지 저지선을 하나도 잃지 않음`
+  const top = events.find((e) => e.e === 'merge' && e.rank === RANKS.max)
+  if (top?.e === 'merge') return `${getCardName(top.card)} 한 명을 ${getRankName(RANKS.max)}까지 키움`
+  // 연계는 켜기만 해서는 활약이 아니다. 그 편성으로 웨이브를 막아 냈을 때만
+  const team = events.some((e) => e.e === 'wave_clear') ? sortSynergies(last?.synergies ?? []).find((x) => x.on) : undefined
+  return team ? `${getCardName(team.card)} ${team.count}명이 함께 전선을 지킴` : null
 }
 
 // 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)

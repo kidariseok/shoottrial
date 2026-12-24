@@ -86,9 +86,20 @@ describe('결과 화면 한 줄', () => {
   it('마지막 HUD에서 확실한 것만 말한다', () => {
     expect(resultHighlight(true, FIGHT)).toContain('하나도 잃지 않고')
     expect(resultHighlight(true, { ...FIGHT, lines: [false, false, true, true, false] })).toContain('저지선 2개')
-    expect(resultHighlight(false, FIGHT)).toContain('소총수 4명')
-    expect(resultHighlight(false, { ...FIGHT, synergies: [] })).toBeNull()
     expect(resultHighlight(false, null)).toBeNull()
+  })
+
+  it('진 판의 활약은 실제로 해낸 일만 말하고, 없으면 숨긴다', () => {
+    const clear = (wave: number) => ({ e: 'wave_clear' as const, wave, supply: 0 })
+    const lost = (wave: number) => ({ e: 'line_lost' as const, wave, col: 0 })
+    const shot = (kills: number) => ({ e: 'fire_support' as const, wave: 2, col: 0, kills })
+    const orders = [{ id: 'rapid', name: '속사 훈련', tier: 1 as const }]
+    expect(resultHighlight(false, { ...FIGHT, orders }, [lost(1)])).toBeNull() // 연계를 켜고 작전 카드를 골라도 막아 낸 웨이브가 없다
+    expect(resultHighlight(false, { ...FIGHT, synergies: [], orders }, [lost(1), clear(1), shot(1)])).toBeNull()
+    expect(resultHighlight(false, FIGHT, [lost(1), clear(1)])).toContain('소총수 4명')
+    expect(resultHighlight(false, FIGHT, [lost(1), { e: 'merge', card: 'mg', rank: 3 }, { e: 'merge', card: 'sniper', rank: 4 }])).toBe('저격수 한 명을 병장까지 키움')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), lost(3), clear(3)])).toBe('2웨이브까지 저지선을 하나도 잃지 않음')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), shot(2), shot(6)])).toBe('K9 포격 한 번으로 적 6명 격퇴')
   })
 
   it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 저지를 알려 준다', () => {

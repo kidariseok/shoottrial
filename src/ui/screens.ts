@@ -1014,7 +1014,10 @@ export function result(
   }
   body.append(tiles, steps)
 
-  const best = r.gaveUp ? null : resultHighlight(r.win, lastHud)
+  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
+  const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
+  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
+  const best = r.gaveUp ? null : resultHighlight(r.win, lastHud, run?.events)
   if (best) {
     const line = el('div', 'result-line')
     line.append(el('div', 'result-cap', '이번 판의 활약'), el('div', 'result-best', best))
@@ -1025,9 +1028,6 @@ export function result(
     line.append(el('div', 'result-cap', '새 해금 카드'), el('div', 'result-best', getCardName(r.unlocked)))
     body.append(line)
   }
-  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
-  const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
-  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
   const before = getLobbySave()
   const unlocked = squadUnlocked()
   const squad = squadPool(unlocked, debug.squad ?? before.squad)
