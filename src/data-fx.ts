@@ -347,6 +347,7 @@ export const ELITE_FX = {
   enterSec: 1.4, // 등장 장면의 길이(실제 초). enterGuard초 뒤부터 눌러서 넘긴다
   enterGuard: 0.3,
   burstGap: 0.07, // 점사 탄 사이(초). 보이기만 한다
+  flashEvery: 3, // 무인전투차의 탄은 이만큼에 한 번만 적을 하얗게 번쩍이게 한다
   title: '정예',
   name: { color: '#ffe9a6', stroke: '#3b2a08', w: 118, h: 24, y: 44, fill: 0x2a1f08, alpha: 0.88, line: 2, edge: 0xffd766 },
   // 발밑: 넓은 금빛 웅덩이와 두 겹 고리, 몸 뒤의 빛기둥

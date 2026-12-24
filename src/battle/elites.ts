@@ -3,7 +3,7 @@ import { BATTLE_AUDIO, CARDS, ELITE, GRID, UI } from '../data'
 import { arcHeight, ELITE_FX } from '../data-fx'
 import { playAt } from '../audio'
 import { artKey, busiestCol, dist, flashSpot, focusTarget, isAir, isHeavy, nextFlyer, nextRocket, strafed, strafeLane } from '../rules'
-import { bodyCard, playAct } from './art'
+import { bodyCard, playAct, tickHit } from './art'
 import type { Board, Unit } from './board'
 import { dropAim, type Enemy, type Rocket } from './enemies'
 import { bullet, eliteMuzzle, flashbang, intercept, lob } from './fx-v2'
@@ -81,6 +81,9 @@ function machineGun(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: number)
   kickGun(a.view)
   playAct(a.view, artKey('ally', bodyCard('ugv'), 'attack'), iv)
   ctx.shoot(a, target, atk, { crit: true, small: true, block: true })
+  const n = ((a.view.getData('shots') as number | undefined) ?? 0) + 1
+  a.view.setData('shots', n)
+  if (n % ELITE_FX.flashEvery) tickHit(target.view, 1) // 쉬지 않고 맞아도 적이 하얗게 번쩍이는 것은 2배속에서 1초 3번 이하
   bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'mg', rank: a.unit.rank, color: ELITE_FX.shot.ugv })
   a.combat.cd = iv
 }

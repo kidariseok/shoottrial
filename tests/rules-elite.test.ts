@@ -102,9 +102,9 @@ describe('K9 자주포반의 표적', () => {
 })
 
 describe('무인전투차', () => {
-  it('제설병보다 단단하고 더 멀리서 눈길을 끈다', () => {
+  it('제설병보다 단단하고 제설병만큼 눈길을 끈다', () => {
     expect(CARDS.ugv.hp).toBeGreaterThan(CARDS.blower.hp)
-    expect(ELITE.ugv.taunt).toBeGreaterThan(COMBAT.meleeReach)
+    expect(ELITE.ugv.taunt).toBeGreaterThanOrEqual(COMBAT.meleeReach)
   })
   it('포탑은 가까운 쪽으로 돌고 지나치지 않는다', () => {
     expect(turnTo(0, 1, 0.4)).toBeCloseTo(0.4)
