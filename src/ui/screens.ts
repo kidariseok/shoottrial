@@ -321,7 +321,7 @@ function ensureRefs(): UiRefs | null {
   const goBtn = document.createElement('button')
   goBtn.type = 'button'
   goBtn.className = 'mil-btn action-go shop-btn-go'
-  goBtn.textContent = '전투 투입!'
+  goBtn.textContent = '교전 시작'
 
   shopActions.append(shopActionsLeft, goBtn)
 

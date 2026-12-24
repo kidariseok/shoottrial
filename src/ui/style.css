@@ -1669,3 +1669,6 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
   .ui-hud:not(.has-boss) .order-tip:not(.fight) { right: 60px; }
 }
 .ui-hud button.hud-orders.hidden { display: none; }
+
+/* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
+.briefing-tap-hint { margin-top: auto; min-width: 150px; }
