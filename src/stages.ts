@@ -118,6 +118,6 @@ export const STAGES: readonly StageDef[] = [
   { waves: HILL_WAVES, rubble: HILL_RUBBLE, weather: 'snow', ground: 'hill', blizzard: [4, 7, 9], lanes: DRY },
   { waves: BRIDGE_WAVES, rubble: BRIDGE_RUBBLE, weather: 'rain', ground: 'bridge', blizzard: [], lanes: FORD },
   { waves: FENCE_WAVES, rubble: FENCE_LEGS[0]!.rubble, weather: 'none', ground: 'fence', blizzard: [], lanes: DRY, legs: FENCE_LEGS, words: { line: '철책 돌파 출발선', won: '철책 돌파', lost: '철책 앞에서 후퇴' } },
-  { waves: BUFFER_WAVES, rubble: BUFFER_RUBBLE, weather: 'none', ground: 'buffer', blizzard: [], lanes: DRY, surges: BUFFER_SURGES, words: { line: '완충지대 출발선', won: '완충지대 확보', lost: '완충지대에서 후퇴' } },
+  { waves: BUFFER_WAVES, rubble: BUFFER_RUBBLE, weather: 'none', ground: 'buffer', blizzard: [], lanes: DRY, surges: BUFFER_SURGES, words: { line: '마지막 방어선', won: '완충지대 확보', lost: '완충지대에서 후퇴' } },
 ]
 export const stageOf = (front: number): StageDef => STAGES[front] ?? STAGES[0]!

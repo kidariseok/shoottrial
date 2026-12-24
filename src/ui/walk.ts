@@ -15,7 +15,7 @@ import { openLocker } from './locker'
 import { drawElite, eliteSprite } from './medal'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, trainableNow, updateSave, type PanelKind } from './lobby'
+import { advancing, deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, trainableNow, updateSave, type PanelKind } from './lobby'
 import {
   loadAlarmFx,
   moveStep,
@@ -121,6 +121,7 @@ const PEACE = { lines: ['종전 뒤 첫 밤이다. 오늘은 모두 푹 자도 �
 const broadcast = (): readonly string[] => {
   if (peace()) return PEACE.lines
   const { name, order } = nowFront()
+  if (advancing()) return [`전 장병은 출동하라. ${name} 작전을 개시한다.`, '이번에는 우리가 나아간다. 서로의 등을 지켜라.', `전선 방송. ${order}.`]
   return [`전 장병은 전투 투입하라. ${name} 방면 북방연합군 침투.`, '비상 소집. 전 장병은 즉시 방어 위치로.', `현 시간부로 데프콘 2 발령. ${order}.`]
 }
 const BROADCAST_MS = 6000

@@ -1480,7 +1480,8 @@ export function enemyGuide(items: EnemyGuideItem[] | null, onClose?: () => void)
   for (const it of items) {
     const row = el('div', 'enemy-guide-row')
     const img = el('span', 'enemy-guide-img')
-    img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    if (artKeys.size === 0 || artKeys.has(it.img)) img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    else img.textContent = it.name.split(' ').at(-1)![0]! // 아직 그림이 없는 적
     const text = el('div', 'enemy-guide-text')
     text.append(el('b', '', it.name), el('span', '', it.act), el('span', 'enemy-guide-tip', it.tip))
     row.append(img, text)

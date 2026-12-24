@@ -7,7 +7,7 @@ import { buyItem, ITEMS, ITEM_KEYS, ownsItem, priceOf } from '../data-locker'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
 import { clock, josa, notWonWith, RESULT_NAMES } from '../goals'
-import { WAVES } from '../stages'
+import { stageOf, WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection } from '../platform'
 import { nextUnlock } from '../rules'
@@ -337,6 +337,8 @@ function openMap(next?: () => void): void {
 }
 // 이번에 나갈 전선. 단추·출입구·방송이 이것에 맞춘다
 export const nowFront = (): (typeof FRONTS)[number] => FRONTS[frontOf(currentSave)]!
+// 철책 돌파부터는 우리가 나아간다. 방송과 알림의 말이 달라진다
+export const advancing = (): boolean => !!stageOf(frontOf(currentSave)).words
 
 // 데려갈 카드를 골라야 할 만큼 해금했거나 함께 갈 정예가 있으면 편성 화면을 먼저 연다
 function pickSquad(): void {
@@ -559,7 +561,7 @@ function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
   row.append(el('span', 'lobby-record-label', '최고 기록'), el('span', 'lobby-record-val', `웨이브 ${currentSave.bestWave}`))
-  const notice = el('p', 'lobby-panel-note', currentSave.discharged ? '[당직] 전쟁은 끝났다. 지난 전선은 훈련으로 다시 설 수 있다.' : `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
+  const notice = el('p', 'lobby-panel-note', currentSave.discharged ? '[당직] 전쟁은 끝났다. 지난 전선은 훈련으로 다시 설 수 있다.' : advancing() ? `[당직] ${nowFront().name} 작전 준비. 전 장병은 출동 대기.` : `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
   const map = el('button', 'mil-btn action-go lobby-map-btn', '전선 지도') as HTMLButtonElement
   map.type = 'button'
   map.addEventListener('click', () => openMap())
