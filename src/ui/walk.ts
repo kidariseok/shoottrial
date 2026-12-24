@@ -14,7 +14,7 @@ import { goalLabel, nextGoal } from '../goals'
 import { openLocker } from './locker'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, trainableNow, updateSave, type PanelKind } from './lobby'
 import {
   loadAlarmFx,
   moveStep,
@@ -82,12 +82,12 @@ const L = {
   spots: [
     { id: 'board', x: 0.44, y: 0.255, r: 95, marker: { x: 0.24, y: 0.14 }, title: '게시판', desc: '전선 지도·전적·브리핑', kind: 'panel', panel: 'board' },
     { id: 'admin', x: 0.59, y: 0.255, r: 95, marker: { x: 0.57, y: 0.19 }, title: '행정반', desc: '설정·크레딧', kind: 'panel', panel: 'admin' },
-    { id: 'codex', x: 0.15, y: 0.390, r: 62, marker: { x: 0.15, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
+    { id: 'codex', x: 0.15, y: 0.390, r: 62, marker: { x: 0.15, y: 0.390 }, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
     { id: 'locker', x: 0.15, y: 0.687, r: 105, title: '내 관물대', desc: '훈장과 물건을 걸고 꾸미기', kind: 'locker' }, // 신병 침상 옆
-    { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
+    { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감 · 교육', kind: 'panel', panel: 'codex' },
     { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '유공으로 물건 사기', kind: 'panel', panel: 'px' },
     { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '', kind: 'deploy' },
     {
@@ -151,6 +151,8 @@ export class WalkScene extends Scene {
   private bubbleDesc!: GameObjects.Text
   private bubbleFoot!: GameObjects.Text
   private bubbleCount!: GameObjects.Text
+  private trainDots: GameObjects.Arc[] = [] // 도감 팻말의 금색 점: 지금 유공으로 올릴 수 있는 병과가 있다
+  private wasOpen = false
   private actBtn!: GameObjects.Container
   private actLabel!: GameObjects.Text
   private goSub!: GameObjects.Text
@@ -203,13 +205,15 @@ export class WalkScene extends Scene {
     this.stickDir = { x: 0, y: 0 }
     this.alarmOn = loadAlarmFx()
     this.lamps = []
+    this.trainDots = []
+    this.wasOpen = false
 
     this.drawMap()
     for (const z of this.zones) if (z.spot.kind === 'npc') this.makeNpc(z)
     this.makePlayer()
-    this.makeHud()
     this.makeBubble()
     this.makeButtons()
+    this.refresh()
     this.stickGfx = this.add.graphics().setDepth(940)
     if (this.alarmOn) this.makeAlarm()
     if (new URLSearchParams(location.search).get('zones') === '1') this.drawZoneDebug()
@@ -248,7 +252,8 @@ export class WalkScene extends Scene {
   update(time: number, delta: number): void {
     if (this.approach === 'there' && !isPanelOpen()) this.leaveLocker()
     const open = this.blocked()
-    if (!open) this.goSub.setText(`${nowFront().name} 방면`) // 게시판 지도에서 전선을 바꿨을 수 있다. 같은 글이면 Phaser가 다시 그리지 않는다
+    if (this.wasOpen && !open) this.refresh()
+    this.wasOpen = open
     const dir = open ? { x: 0, y: 0 } : this.readDir()
     if (this.talking && (open || dir.x !== 0 || dir.y !== 0 || time >= this.talkUntil)) this.talking = null
     const before = this.pos
@@ -277,6 +282,14 @@ export class WalkScene extends Scene {
     this.drawStick()
     this.updateNearest()
     if (this.alarmOn) this.updateAlarm(time, open)
+  }
+
+  // 창을 닫을 때마다 부른다: 전선·호칭·레벨·정예를 바꿨을 수 있다
+  private refresh(): void {
+    this.makeHud()
+    this.goSub.setText(`${nowFront().name} 방면`)
+    const can = trainableNow().length > 0
+    for (const dot of this.trainDots) dot.setVisible(can)
   }
 
   private turnActor(actor: Actor, time: number, moving = false): void {
@@ -347,7 +360,8 @@ export class WalkScene extends Scene {
       const marker = z.spot.marker
       const x = marker ? marker.x * W : z.x
       const y = Math.min(signMax, Math.max(this.hudBottom + 76, marker ? marker.y * MAP_H + this.offY : z.y)) // 방송 띠에 가리지 않는다
-      this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
+      const sign = this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
+      if (z.spot.panel === 'codex') this.trainDots.push(this.add.circle(x + sign.width / 2, y - sign.height / 2 + 2, 8, 0xffd766).setStrokeStyle(3, 0x12191e).setDepth(21))
     }
   }
 
@@ -523,7 +537,7 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const pad = 22
     this.bubbleTitle.setText(talker?.name ?? s.title)
     this.bubbleRole.setText(talker?.role ?? '')
-    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.kind === 'deploy' ? `${nowFront().name} 방면 · 출전 준비` : s.desc)
+    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.kind === 'deploy' ? `${nowFront().name} 방면 · 출전 준비` : s.panel === 'codex' && trainableNow().length ? '병과 도감 · 지금 교육할 수 있음' : s.desc)
     this.bubbleFoot.setText(talker ? '눌러서 더 듣기' : '눌러서 열기')
     const heard = storyCount(getLobbySave(), 'park')
     this.bubbleCount.setText(s.id !== 'park' ? '' : heard < MEDAL_RULE.stories ? `들은 이야기 ${heard} / ${MEDAL_RULE.stories}` : `들은 이야기 ${heard}`)
@@ -663,7 +677,6 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
 
   private leaveLocker(): void {
     this.approach = 'none'
-    this.makeHud() // 관물대에서 호칭을 바꿨을 수 있다
     const cam = this.cameras.main
     cam.pan(W / 2, this.scale.height / 2, 320, 'Sine.easeInOut')
     cam.zoomTo(1, 320, 'Sine.easeInOut')

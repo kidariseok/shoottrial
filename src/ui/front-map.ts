@@ -1,6 +1,6 @@
 // 전선 지도(docs/V2-DESIGN.md §6.9): 어디까지 왔고 다음에 어디로 가는지 보고, 나갈 전선을 고른다
 // 땅은 모두 상상으로 그린다. 실제 지도·지명을 본뜨지 않는다
-import { dDay, elitesOf, frontDone, frontOf, frontOpen, frontsDone, heldOf } from '../career'
+import { dDay, elitesOf, frontDone, frontOf, frontOpen, frontsDone, heldOf, proofText } from '../career'
 import { CAREER, ELITES, FRONTS } from '../data-career'
 import type { Save } from '../save'
 import { eliteIcon } from './medal'
@@ -103,7 +103,7 @@ export function frontMapBody(s: Save, pick: (front: number) => void): HTMLElemen
     const got = proven.includes(elite.id)
     const proof = el('div', `front-elite${got ? ' got' : ''}`)
     const words = el('div', '')
-    words.append(el('b', '', `정예 ${elite.name}`), el('span', '', got ? '증명했습니다' : `저지선 ${elite.lines}개 이상 남기고 승리`))
+    words.append(el('b', '', `정예 ${elite.name}`), el('span', '', got ? '증명했습니다' : `${proofText(elite.lines)} 승리`))
     proof.append(eliteIcon(elite.id, got), words)
     b.append(frontScene(i), info, proof)
     if (st.done) b.append(el('span', 'front-flag'))

@@ -1,8 +1,8 @@
 import { fetchAvailableAssets } from '../assets'
-import { elitesOf, frontOf, frontOpen, meritOf } from '../career'
+import { eliteOf, elitesOf, frontOf, frontOpen, levelOf, meritOf } from '../career'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, UNLOCK, type CardKey } from '../data'
-import { ELITES, FRONTS, FRONT_UNLOCKS } from '../data-career'
+import { ELITES, FRONTS, FRONT_UNLOCKS, LEVELS, type EliteId } from '../data-career'
 import { buyItem, ITEMS, ITEM_KEYS, ownsItem, priceOf } from '../data-locker'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
@@ -12,9 +12,11 @@ import { defaultSave, load, offersTraining, patchSave, save, type Save } from '.
 import { hapticImpact, hapticSelection } from '../platform'
 import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { eliteHow, eliteSlot, eliteStage, usableElites } from './elite'
 import { frontMapBody } from './front-map'
+import { levelBadge, trainable, trainTo } from './growth'
 import { itemSvg } from './locker'
-import { eliteIcon } from './medal'
+import { elitePortrait } from './medal'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -304,7 +306,17 @@ export async function afterBattle(change: (s: Save) => Save): Promise<void> {
 // 생활관에서 고친 것(들은 이야기·관물대·PX)은 모두 이 길로 적는다. 바로 보이고, 그 사이의 다른 저장과 섞여도 남는다
 export function updateSave(change: (s: Save) => Save): void {
   currentSave = change(currentSave)
+  if (sandbox) return
   void patchSave(change).catch(() => {})
+}
+// 견본(demo.ts): 가짜 저장으로 생활관의 창을 연다. 진짜 저장에는 아무것도 적지 않는다
+let sandbox = false
+export function previewLobby(s: Save, step?: 'squad' | PanelKind): void {
+  sandbox = true
+  currentSave = s
+  if (step === 'squad') pickSquad()
+  else if (step) openPanel(step)
+  else onWalkCallback?.()
 }
 export const isPanelOpen = (): boolean => panelOpen
 
@@ -325,10 +337,10 @@ function openMap(next?: () => void): void {
 // 이번에 나갈 전선. 단추·출입구·방송이 이것에 맞춘다
 export const nowFront = (): (typeof FRONTS)[number] => FRONTS[frontOf(currentSave)]!
 
-// 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
+// 데려갈 카드를 골라야 할 만큼 해금했거나 함께 갈 정예가 있으면 편성 화면을 먼저 연다
 function pickSquad(): void {
   const unlocked = squadUnlocked()
-  if (unlocked.length > SQUAD.size) openSquad(unlocked)
+  if (unlocked.length > SQUAD.min || usableElites(currentSave).length > 0) openSquad(unlocked)
   else void launch(squadPool(unlocked, currentSave.squad))
 }
 
@@ -339,13 +351,15 @@ export const squadUnlocked = (): CardKey[] => {
 
 // 전투는 시작할 때 저장을 다시 읽는다. 편성 저장이 끝난 뒤에 넘어가야 방금 고른 편성이 쓰인다
 let launching = false
-async function launch(squad: CardKey[]): Promise<void> {
-  if (launching) return
+// elite: 정예 자리를 건드렸을 때만 넘긴다(null이면 두고 간다). 건드리지 않았으면 나중에 얻은 정예가 저절로 선다
+async function launch(squad: CardKey[], elite?: EliteId | null): Promise<void> {
+  if (launching || sandbox) return
   launching = true
   if (currentSave.settings.haptic) void hapticImpact('heavy')
+  if (elite !== undefined && (debug.squad || debug.elite)) debug.elite = elite ?? 'none'
   if (debug.squad) debug.squad = squad // ?squad=로 연 동안에는 고른 편성을 이 페이지에서만 쓰고 저장하지 않는다
   else {
-    currentSave = { ...currentSave, squad }
+    currentSave = { ...currentSave, squad, ...(elite === undefined || debug.elite ? {} : { elite: elite ?? '' }) }
     await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
   }
   launching = false
@@ -353,6 +367,7 @@ async function launch(squad: CardKey[]): Promise<void> {
 }
 
 function goBattle(training: boolean): void {
+  if (sandbox) return
   playBgm(null)
   closePanel()
   hideLobbyOverlay()
@@ -362,6 +377,7 @@ function goBattle(training: boolean): void {
 export const startTraining = (): void => goBattle(true)
 
 export async function showLobby(): Promise<void> {
+  sandbox = false
   currentSave = await load()
   setSettings({ bgm: currentSave.settings.bgm, sfx: currentSave.settings.sfx })
   playBgm('bgm_lobby')
@@ -401,7 +417,16 @@ function offerTraining(): void {
   showPanel('훈련 한 판', box)
 }
 
+// 정예를 고르는 화면. 뒤로 가기는 이것만 닫고 고르던 편성은 남긴다
+let closeStage: (() => void) | null = null
+export function closeEliteStage(): boolean {
+  const was = closeStage
+  was?.()
+  return was !== null
+}
+
 export function closePanel(): boolean {
+  closeEliteStage()
   const was = panelOpen
   panelOpen = false
   if (was) {
@@ -426,30 +451,57 @@ function cardIcon(card: CardKey): HTMLElement {
   image.alt = ''
   image.addEventListener('error', () => image.remove(), { once: true })
   icon.appendChild(image)
+  icon.setAttribute('data-card', card)
+  icon.append(levelBadge(cardLevel(card)))
   return icon
 }
 
-// 도감과 출전 편성이 여는 병사 소개
-const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
+// 보여 줄 병과 레벨. ?level=이 있으면 그것이다
+export const cardLevel = (card: CardKey): number => (debug.level ? Math.min(LEVELS.max, debug.level) : levelOf(currentSave, card))
+// 지금 유공으로 올릴 수 있는 해금 병과
+export const trainableNow = (): CardKey[] => trainable(currentSave, squadUnlocked())
+
+// 도감과 출전 편성이 여는 병사 소개. 여기서만 교육할 수 있다
+const showSoldier = (card: CardKey): void => soldierCard(card, {
+  name: card === 'rifle' ? currentSave.name : undefined,
+  growth: debug.level ? undefined : { save: getLobbySave, raise: (want) => raiseCard(card, want) },
+})
+function raiseCard(card: CardKey, want: number): void {
+  updateSave(trainTo(card, want))
+  if (levelOf(currentSave, card) !== want) return
+  playSfx(want === LEVELS.max ? 'sfx_order' : 'sfx_merge')
+  if (currentSave.settings.haptic) void hapticImpact('heavy')
+  paintLevels()
+}
+// 뒤에 떠 있는 도감·편성 카드의 레벨과 "올릴 수 있음" 표시를 맞춘다
+function paintLevels(): void {
+  const can = trainableNow()
+  for (const icon of overlayEl?.querySelectorAll('.lobby-codex-icon[data-card]') ?? []) {
+    const card = icon.getAttribute('data-card') as CardKey
+    icon.querySelector('.lv')?.replaceWith(levelBadge(cardLevel(card)))
+    icon.closest('.codex-card')?.classList.toggle('can-train', can.includes(card))
+  }
+}
 
 // 정예 병과: 실력으로만 얻는다. 얻기 전에는 실루엣과 얻는 법을 보여 준다
 function eliteBox(): HTMLElement {
   const box = el('section', 'elite-box')
   const mine = elitesOf(currentSave)
+  const going = eliteOf(currentSave)
   const head = el('div', 'elite-head')
   head.append(el('strong', '', '정예 병과'), el('span', '', `${mine.length} / ${ELITES.length}`))
   box.append(head, el('p', 'elite-note', '실력으로만 얻습니다. 전선을 지키고 증명하세요.'))
-  ELITES.forEach((e, i) => {
+  for (const e of ELITES) {
     const got = mine.includes(e.id)
     const row = el('div', `elite-row${got ? ' got' : ''}`)
     row.setAttribute('data-elite', e.id)
     const pic = el('div', 'elite-pic')
-    pic.append(eliteIcon(e.id, got))
+    pic.append(elitePortrait(e.id, got))
     const text = el('div', 'elite-text')
-    text.append(el('strong', '', e.name), el('p', '', e.lure), el('small', '', got ? (e.ready ? '증명 완료 · 편성할 수 있음' : '증명 완료 · 합류 준비 중') : `${FRONTS[i]!.name}에서 저지선 ${e.lines}개 이상 남기고 승리`))
+    text.append(el('strong', '', e.name), el('p', '', e.lure), el('small', '', got ? (!e.ready ? '증명 완료 · 합류 준비 중' : e.id === going ? '이번에 함께 갑니다' : '출전 편성에서 고를 수 있음') : eliteHow(e.id)))
     row.append(pic, text)
     box.append(row)
-  })
+  }
   return box
 }
 
@@ -460,11 +512,12 @@ export function unlockText(card: CardKey): string {
 }
 
 function codexBody(): HTMLElement {
-  const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
+  const unlocked = new Set(squadUnlocked())
   const grid = el('div', 'lobby-codex-grid')
+  const can = trainableNow()
   for (const cardKey of ALL_CARDS) {
     const on = unlocked.has(cardKey)
-    const item = el('button', `lobby-codex-card ${on ? 'unlocked' : 'locked'}`) as HTMLButtonElement
+    const item = el('button', `lobby-codex-card codex-card ${on ? 'unlocked' : 'locked'}${can.includes(cardKey) ? ' can-train' : ''}`) as HTMLButtonElement
     item.type = 'button'
     item.disabled = !on
     const icon = on ? cardIcon(cardKey) : el('div', 'lobby-codex-icon', '🔒')
@@ -474,12 +527,12 @@ function codexBody(): HTMLElement {
     item.append(
       icon,
       el('div', 'lobby-codex-name', getCardName(cardKey)),
-      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : unlockText(cardKey))
+      el('div', 'lobby-codex-sub', on ? '소개 · 교육' : unlockText(cardKey))
     )
     grid.appendChild(item)
   }
   const box = el('div', 'lobby-panel-stack')
-  box.append(eliteBox(), el('strong', 'codex-title', `병과 ${unlocked.size} / ${ALL_CARDS.length}`), grid)
+  box.append(eliteBox(), el('strong', 'codex-title', `병과 ${unlocked.size} / ${ALL_CARDS.length}`), el('p', 'lobby-panel-note codex-how', '병과를 누르면 유공으로 교육해 레벨을 올릴 수 있습니다.'), grid)
   return box
 }
 
@@ -552,7 +605,7 @@ function adminBody(): HTMLElement {
         () => {
           currentSave = { ...currentSave, settings: { ...currentSave.settings, [d.key]: !currentSave.settings[d.key] } }
           setSettings({ bgm: currentSave.settings.bgm, sfx: currentSave.settings.sfx })
-          void save(currentSave)
+          if (!sandbox) void save(currentSave)
           if (d.key === 'haptic' && currentSave.settings.haptic) {
             void hapticImpact('light')
           }
@@ -678,6 +731,9 @@ function showPanel(title: string, ...body: HTMLElement[]): void {
   panelOpen = true
 }
 
+// 아직 한 번도 데려오지 않은 병과. 편성에 없으면 새로 열린 것이다
+const isNewCard = (card: CardKey, squad: ReadonlySet<CardKey>): boolean => !squad.has(card) && !currentSave.met?.includes(card)
+
 // 출전 편성(V2-DESIGN §6.4): 지난 편성이 골라진 채로 열린다. 닫으면 고친 내용은 버린다
 function openSquad(unlocked: CardKey[]): void {
   const picked = new Set<CardKey>(squadPool(unlocked, debug.squad ?? currentSave.squad))
@@ -691,8 +747,26 @@ function openSquad(unlocked: CardKey[]): void {
   const advice = el('div', 'squad-advice')
   advice.append(gap, branches)
   const items = new Map<CardKey, HTMLElement>()
+  const need = Math.min(SQUAD.min, unlocked.length)
+  const all = unlocked.length <= SQUAD.min // 고를 것이 없다. 정예만 고르고 나간다
+  const fresh = unlocked.filter((c) => isNewCard(c, picked))
+  // 정예 자리. choice는 자리를 건드린 뒤에만 정해진다
+  const known = debug.elite === undefined ? eliteOf(currentSave) : usableElites(currentSave).find((id) => id === debug.elite) ?? null
+  let choice: EliteId | null | undefined
+  const seat = el('div', 'eslot-box')
+  const paintSeat = (joined = false): void => seat.replaceChildren(eliteSlot(currentSave, choice === undefined ? known : choice, joined, () => {
+    playSfx('sfx_click')
+    closeStage = eliteStage(overlayEl!, currentSave, choice === undefined ? known : choice, (id) => {
+      choice = id
+      playSfx(id ? 'sfx_merge' : 'sfx_click')
+      if (currentSave.settings.haptic) void (id ? hapticImpact('heavy') : hapticSelection())
+      paintSeat(id !== null)
+    }, () => { closeStage = null })
+  }))
+  paintSeat()
   const notWon = notWonWith(currentSave)
-  if (notWon.length > 0) grid.append(el('p', 'squad-goal', `아직 함께 이기지 않은 병과 ${notWon.length}종: ${notWon.map(getCardName).join(' · ')}`))
+  if (fresh.length > 0) grid.append(el('p', 'squad-goal', `새로 열린 병과: ${fresh.map(getCardName).join(' · ')}. 아직 편성에 없습니다.`))
+  else if (notWon.length > 0 && !all) grid.append(el('p', 'squad-goal', `아직 함께 이기지 않은 병과 ${notWon.length}종: ${notWon.map(getCardName).join(' · ')}`))
   // 누르면 화면의 선택만 바뀐다. 저장은 "이대로 출전"에서 한다
   const rec = el('button', 'mil-btn squad-rec', '추천 편성') as HTMLButtonElement
   rec.type = 'button'
@@ -705,25 +779,25 @@ function openSquad(unlocked: CardKey[]): void {
   })
   const go = el('button', 'mil-btn action-go squad-go', '이대로 출전') as HTMLButtonElement
   go.type = 'button'
-  go.addEventListener('click', () => void launch(squadPool(unlocked, [...picked])))
+  go.addEventListener('click', () => void launch(squadPool(unlocked, [...picked]), choice))
 
   const paint = (warning?: string): void => {
-    const left = SQUAD.size - picked.size
-    count.textContent = `${picked.size} / ${SQUAD.size}`
-    note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
+    const left = need - picked.size
+    count.replaceChildren(el('span', '', `${picked.size}종`), ...(all ? [] : [el('small', '', `${SQUAD.min}~${SQUAD.size}종`)]))
+    note.textContent = warning ?? (left > 0 ? `${left}종을 더 골라야 나갈 수 있습니다.` : all ? '가진 병과가 모두 함께 갑니다.' : '적게 데려가면 원하는 병과가 상점에 자주 나와 진급이 빠릅니다.')
     note.classList.toggle('warn', warning !== undefined)
     go.disabled = left > 0
     const same = isRecommended(unlocked, [...picked])
     rec.replaceChildren(el('span', '', '추천 편성'), ...(same ? [el('small', '', '지금 편성')] : []))
     rec.setAttribute('aria-pressed', String(same))
-    const lack = squadGap([...picked])
-    gap.textContent = lack ?? '장갑차 상대·치료·앞줄 병과가 모두 있습니다.'
+    const lack = squadGap([...picked], unlocked)
+    gap.textContent = lack ?? '해금한 병과 가운데 꼭 필요한 역할이 모두 있습니다.'
     gap.classList.toggle('warn', lack !== null)
     const on = squadBranches([...picked])
     branches.textContent = on.length > 0 ? `함께 세우면 켜지는 연계: ${on.join(' · ')}` : '함께 세워 켤 수 있는 연계가 없습니다.'
   }
 
-  for (const card of unlocked) {
+  for (const card of [...fresh, ...unlocked.filter((c) => !fresh.includes(c))]) { // 새로 열린 병과가 먼저 보인다
     const fixed = card === ROOKIE.card
     const role = getCardRoleMeta(card)
     const item = el('button', 'lobby-codex-card unlocked squad-card') as HTMLButtonElement
@@ -736,9 +810,13 @@ function openSquad(unlocked: CardKey[]): void {
       el('div', 'lobby-codex-sub', `보급 ${CARDS[card].cost} · ${role.role}`),
       el('div', 'lobby-codex-sub', fixed ? '고정 · 시작 신병' : role.summary)
     )
-    if (notWon.includes(card)) item.append(el('div', 'lobby-codex-sub squad-new', '☆ 첫 승리 전'))
+    if (fresh.includes(card)) {
+      item.classList.add('fresh')
+      item.append(el('div', 'lobby-codex-sub squad-new', '새 병과'))
+    } else if (notWon.includes(card)) item.append(el('div', 'lobby-codex-sub squad-new', '☆ 첫 승리 전'))
     item.addEventListener('click', () => {
       if (fixed) return paint('소총수는 시작 신병과 합쳐야 해서 늘 함께 갑니다.')
+      if (all) return paint(`${SQUAD.min}종까지는 가진 병과가 모두 함께 갑니다.`)
       if (!picked.has(card) && picked.size >= SQUAD.size) return paint(`${SQUAD.size}종이 찼습니다. 뺄 병과를 먼저 누르세요.`)
       if (!picked.delete(card)) picked.add(card)
       item.setAttribute('aria-pressed', String(picked.has(card)))
@@ -756,8 +834,9 @@ function openSquad(unlocked: CardKey[]): void {
   }
 
   paint()
-  foot.append(count, note, advice, rec, go)
-  showPanel('출전 편성', grid, foot)
+  if (all) foot.classList.add('all')
+  foot.append(count, note, ...(all ? [] : [advice, rec]), go)
+  showPanel('출전 편성', seat, grid, foot)
   grid.parentElement?.classList.add('squad-panel')
 }
 
