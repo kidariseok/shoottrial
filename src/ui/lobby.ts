@@ -650,7 +650,7 @@ function adminBody(): HTMLElement {
 // PX: 유공으로 관물대에 놓을 물건을 산다. 사고 나면 그 자리에서 다시 그린다
 function pxBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
-  const paint = (said = '관물대에 놓을 물건입니다. 싸우는 힘은 달라지지 않습니다.'): void => {
+  const paint = (said = '유공으로 물건을 사거나, 병과 도감에서 병사를 교육합니다. 물건은 싸우는 힘을 바꾸지 않습니다.'): void => {
     const merit = meritOf(currentSave)
     const purse = el('div', 'lobby-record-row')
     purse.append(el('span', 'lobby-record-label', '가진 유공'), el('span', 'lobby-record-val', String(merit)))
