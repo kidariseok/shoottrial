@@ -56,13 +56,13 @@
 
 ## 완료 조건
 
-- [ ] 해금 8종 이하: 편성 화면 없이 바로 전투로 간다
-- [ ] 해금 9종 이상: 편성 화면 → 8종 선택 → 전투. 다시 들어오면 지난 편성이 골라져 있다
-- [ ] 예전 저장(편성 없음)으로 시작해도 이름·해금·기록이 그대로다
-- [ ] `npm run verify` 통과
-- [ ] 스크린샷 `docs/shots/T-134-*.png` (두 화면 크기)
+- [x] 해금 8종 이하: 편성 화면 없이 바로 전투로 간다
+- [x] 해금 9종 이상: 편성 화면 → 8종 선택 → 전투. 다시 들어오면 지난 편성이 골라져 있다 (상점에 8종만 나오는 것은 할 일 5에서)
+- [x] 예전 저장(편성 없음)으로 시작해도 이름·해금·기록이 그대로다
+- [x] `npm run verify` 통과
+- [x] 스크린샷 `docs/shots/T-134-*.png` (두 화면 크기)
 
-디버그 URL: `http://localhost:5184/?scene=walk`
+디버그 URL: `http://localhost:5184/?scene=walk&unlock=all&uiStep=squad` (편성 화면을 바로 연다. 웹 시작 화면에서 "게임 시작"을 한 번 누른다. `&squad=signal,antitank`로 처음 고른 상태를 바꾼다)
 
 ## 질문
 
@@ -70,15 +70,29 @@
 
 ## 진행 기록
 
-- 기준 브랜치: `kidariseok/v2-battle`
+- 기준 브랜치: `kidariseok/v2-battle`, 작업 브랜치: `kidariseok/t134-squad`
+- [x] 할 일 1~3: `squadPool`, `Save.squad`, `?squad=`와 검사
+- [x] 할 일 4: 편성 화면. 8종 이하여도 출전할 때 편성을 저장하고, 저장이 끝난 뒤 전투로 넘어간다(티켓에 없던 결정. 다음에 9종이 되면 쓰던 카드가 골라진 채 열리게 하려는 것이다)
+- [x] 할 일 6: 설정 고지 문구
+- [ ] 할 일 5: 총괄이 T-133과 합친 뒤 진행. 넣을 줄은 아래 인계 메모
 
 ## 결과 보고
 
-- 바뀐 파일:
-- 검증 결과:
-- 스크린샷:
-- 사용자 확인 방법:
-- 확인하지 못한 점:
-- 다음 제안:
+- 바뀐 파일: `src/squad.ts`, `src/data.ts`(`SQUAD` 한 줄), `src/save.ts`, `src/debug.ts`, `src/ui/lobby.ts`, `src/ui/style.css`, `tests/squad.test.ts`, `tests/save.test.ts`, `tests/debug.test.ts`, `docs/shots/T-134-*.png`
+- 검증 결과: `npm run verify` 통과(테스트 480개). 브라우저에서 고르기·찼을 때 안내·닫기·바깥·뒤로가기·출전·다시 투입·재접속을 눌러 확인. 누르는 곳은 최소 44px
+- 예전 저장: 편성 없는 4종 저장은 바로 전투로 가고 이름·해금·최고 웨이브·판 수가 그대로다. 9종 저장은 편성 화면이 뜬다
+- 스크린샷: `docs/shots/T-134-squad-390x844.png`, `T-134-squad-360x700.png`, `T-134-full-390x844.png`(찼을 때), `T-134-pick-390x844.png`(6종)
+- 사용자 확인 방법: `npx vite --port 5184` 후 위 디버그 URL
+- 확인하지 못한 점: 안드로이드 실기기(뒤로가기는 웹에서 같은 `handleBack`을 불러 확인), 실제 새 카드 `mg`·`engineer`(16장 스크롤은 카드를 복제해 확인), 상점이 편성을 따르는지(할 일 5), 아래 제안 코드의 실행
+- 다음 제안: 같은 고지가 `src/ui/lobby.ts` 첫 실행 화면과 `src/web.ts` 시작 화면에도 "일부 그래픽은"으로 남아 있고, `src/device.ts`는 "그래픽·텍스트"라고 적는다. 티켓 범위 밖이라 두었다. 함께 바꿀지 정해야 한다
 
 ## 인계 메모
+
+할 일 5에서 `src/battle/BattleScene.ts`에 넣을 줄(제안, 실행해 보지 않았다):
+
+1. import: `import { squadPool } from '../squad'`
+2. 필드(`pool` 옆): `private squad: CardKey[] = [] // 판을 시작할 때 정한 출전 편성`
+3. `begin()`의 `this.unlocked = debug.unlock === 'all' ? ...` 바로 아래: `this.squad = squadPool(this.unlocked, debug.squad ?? sv.squad)`, 이어서 `sv.squad = this.squad`. 판 끝 저장에 함께 남아, 생활관에 들르지 않고 "다시 투입"만으로 7→8→9종이 되어도 직전 판의 8종이 유지된다(없으면 9종째에 통신병이 빠질 수 있다)
+4. `startPrep()`의 `this.pool = this.unlocked`를 교체: `this.pool = CARD_KEYS.filter((k) => this.squad.includes(k) || k === this.newUnlock)`
+
+`startPrep`에서 `squadPool(this.unlocked, ...)`를 매번 부르면 안 된다. 판 도중 8종에서 9종이 되면 새 카드가 빠지거나 쓰던 카드가 밀려난다.

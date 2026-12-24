@@ -9,6 +9,7 @@ export type Save = {
   bestWave: number
   runs: number
   firstRun: boolean
+  squad?: string[]             // 지난 출전 편성 카드 id. 없으면 고른 적이 없다
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 
@@ -55,6 +56,11 @@ function isValidSave(obj: unknown): obj is Save {
   )
 }
 
+// 편성은 틀려도 저장 전체를 버리지 않는다. 편성만 없던 것으로 읽는다
+function readSquad(raw: unknown): Pick<Save, 'squad'> {
+  return Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? { squad: [...raw] } : {}
+}
+
 export function parseSave(raw: string): Save {
   try {
     const parsed: unknown = JSON.parse(raw)
@@ -69,6 +75,7 @@ export function parseSave(raw: string): Save {
       bestWave: parsed.bestWave,
       runs: parsed.runs,
       firstRun: parsed.firstRun,
+      ...readSquad(parsed.squad),
       settings: { ...parsed.settings },
     }
   } catch {
