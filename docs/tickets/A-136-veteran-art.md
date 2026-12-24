@@ -119,3 +119,17 @@ mortar — Mortar crewman with large shell satchel across back, kneeling beside 
 antitank — Anti-tank specialist carrying a massive long BOX SHAPED rectangular olive missile launcher with square end cap and bulky optical sight on right shoulder, projecting diagonally UP above helmet toward top right. Action: hoist to shoulder, brace wide stance, relax.
 
 blower — Snow removal specialist in padded winter gear with fur collar and huge circular fan backpack snow blower with giant thick curved corrugated hose and big flared nozzle to right. Action: raise nozzle toward top edge, lean into it, relax.
+
+- [x] 7~12회 취사병부터 공병까지 모두 성공. 공병 진급만 좌우 반전. 60키 132프레임의 발 기준선과 여백 확인. 검은 윤곽에서 취사병·화학병·공병의 대기 장비가 더 두드러지도록 보완 예정.
+
+cook — Field cook. Huge shiny stainless steel insulated soup urn backpack with lid and two protruding side handles, very large silver round soup ladle projecting over right shoulder. Action: lift ladle, extend ladle high, bring back. Keep reference white apron and white chef cap over helmet.
+
+miner — Mine layer. Stack of olive rectangular equipment cases strapped across back, long metal detector with big open search ring projecting far to left, scoped carbine in right hand pointing toward top edge. Action: raise carbine, lean forward, relax.
+
+chem — Decontamination specialist in bulky sealed full body olive protective suit and respirator, twin oversized yellow olive cylinders on back and thick hose to large decontamination sprayer. Action: raise spray wand, lean forward, ease back.
+
+medic — Field medic with extra large olive medical backpack and tall folded canvas stretcher with handles projecting above left shoulder. Only the reference's green plus on a white patch, no red cross or other symbols. Action: kneel, reach forward with white bandage roll, rise.
+
+signal — Radio operator with huge rectangular olive radio backpack with TWO long tall diverging whip antennas extending distinctly above helmet on opposite sides. Action: lift handset, hold at ear, return.
+
+engineer — Field engineer in extra thick protective armor, wooden pack frame laden with tied tan sandbags, huge broad silver spade on long handle sticking up at right. Action: lift shovel, tamp down a sandbag with blade, raise again.
