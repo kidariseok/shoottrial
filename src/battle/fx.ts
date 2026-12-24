@@ -259,6 +259,8 @@ type Stage = {
   marks: GameObjects.Image[] // 그을음. 앞이 가장 오래된 것
   titles: Map<string, GameObjects.Text> // 큰 글자. 자리마다 하나를 다시 쓴다
   flashes: Record<'wide' | 'muzzle', number[]>
+  focused: { x: number; y: number; at: number } | null // 마지막 집중 사격 자리와 시각. 같은 순간의 제압이 저지인지 가린다
+  said: number // 제압 글자를 마지막으로 띄운 시각
   weather: { kind: string; emitter: Emitter; lifeMs: number } | null
   born: number // 첫 프레임 시각(ms)
   since: number // 프레임을 세기 시작한 시각(ms)
@@ -274,7 +276,7 @@ export function stageOf(scene: Scene): Stage {
   const ground = scene.add.layer()
   // 배경·판·카드가 모두 깊이 0이라 목록 순서로 끼워 넣는다. 첫 컨테이너가 판 바닥이다(board.ts)
   scene.children.moveTo(ground, scene.children.list.findIndex((o) => o.type === 'Container') + 1)
-  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, weather: null, born: -1, since: 0, frames: 0 }
+  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, focused: null, said: -Infinity, weather: null, born: -1, since: 0, frames: 0 }
   stages.set(scene, st)
   const tick = (time: number) => tickStage(scene, st, time)
   scene.events.on('preupdate', tick)

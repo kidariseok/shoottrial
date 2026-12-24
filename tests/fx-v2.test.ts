@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { arcHeight, autoStart, bulletMs, flashGate, FX2, scorchAlpha, stepAuto } from '../src/data-fx'
-import { FX } from '../src/data'
+import { FX, LAYOUT, UI } from '../src/data'
 
 // Phaser는 DOM이 필요해 node에서 못 띄운다. 연출 코드가 쓰는 만큼만 흉내 낸 가짜 씬으로 개수·정리·시간을 센다
 // 실제 그림과 Phaser 쪽 동작은 실행 중인 씬의 스크린샷(docs/shots/T-132-*.png)으로 확인한다
@@ -21,6 +21,7 @@ function fakeObj(type: string, x = 0, y = 0): Obj {
     setAlpha: (v: number) => void (o.alpha = v),
     setScale: (v: number) => void (o.scaleX = v),
     setText: (v: string) => void (o.text = v),
+    setDepth: (v: number) => void (o.depth = v),
     setPosition: (px: number, py: number) => void ((o.x = px), (o.y = py)),
   }
   const p: Obj = new Proxy(o, {
@@ -89,7 +90,11 @@ function fakeScene() {
       image: (x: number, y: number) => keep(fakeObj('Image', x, y)),
       sprite: (x: number, y: number) => keep(fakeObj('Sprite', x, y)),
       rectangle: (x: number, y: number) => keep(fakeObj('Rectangle', x, y)),
-      text: (x: number, y: number) => keep(fakeObj('Text', x, y)),
+      text: (x: number, y: number, str: string) => {
+        const o = keep(fakeObj('Text', x, y))
+        o.text = str
+        return o
+      },
       particles: (_x: number, _y: number, _key: string, cfg: { maxAliveParticles?: number; frequency?: number }) => {
         const e = { alive: 0, timeScale: 1, maxAliveParticles: cfg.maxAliveParticles ?? 0, frequency: cfg.frequency ?? 0, destroyed: false }
         emitters.push(e)
@@ -268,6 +273,75 @@ describe('v2 연출 상한과 정리', () => {
     expect(next).not.toBe(old)
     expect([next.marks.length, next.titles.size, next.emitters.size, next.weather]).toEqual([0, 0, 0, null])
     expect(s.listening('preupdate')).toBe(1)
+  })
+})
+
+describe('부르는 쪽(T-130)과의 약속', () => {
+  beforeEach(() => void vi.unstubAllGlobals())
+  const texts = (s: ReturnType<typeof fakeScene>) => s.made.filter((o) => o.type === 'Text').map((o) => o.text)
+  const used = (s: ReturnType<typeof fakeScene>) => s.groups.flatMap((g) => g.list.filter((o) => o.active))
+
+  it('저지(같은 순간 같은 자리의 집중 사격 + 제압)만 크게 내고, 나머지 제압은 보통으로 낸다', async () => {
+    const { v2 } = await load('?fx=high')
+    const said = (run: (s: ReturnType<typeof fakeScene>) => void) => {
+      const s = fakeScene()
+      s.raw.game.loop.time = 1000
+      run(s)
+      return texts(s)
+    }
+    expect(said((s) => (v2.commandFx(s.scene, 'focus', 300, 400), v2.suppressMark(s.scene, 300, 400)))).toEqual([FX2.text.counter])
+    expect(said((s) => v2.suppressMark(s.scene, 300, 400))).toEqual([FX2.text.suppress])
+    // 다른 적, 또는 집중 사격 뒤에 사격이 쌓여 걸린 제압
+    expect(said((s) => (v2.commandFx(s.scene, 'focus', 300, 400), v2.suppressMark(s.scene, 428, 400)))).toEqual([FX2.text.suppress])
+    expect(said((s) => (v2.commandFx(s.scene, 'focus', 300, 400), (s.raw.game.loop.time = 1016), v2.suppressMark(s.scene, 300, 400)))).toEqual([FX2.text.suppress])
+  })
+
+  it('수류탄에 여럿이 한꺼번에 제압되면 화살표는 적마다, 글자는 하나만 뜬다. 저지 글자는 막히지 않는다', async () => {
+    const { v2 } = await load('?fx=high')
+    const s = fakeScene()
+    for (let i = 0; i < 5; i++) v2.suppressMark(s.scene, 100 * i, 400)
+    expect(used(s).length).toBe(5)
+    expect(texts(s)).toEqual([FX2.text.suppress])
+    v2.commandFx(s.scene, 'focus', 100, 400)
+    v2.suppressMark(s.scene, 100, 400)
+    expect(texts(s)).toEqual([FX2.text.suppress, FX2.text.counter])
+  })
+
+  it('집중 사격 표시는 0.3초 안에 끝난다', async () => {
+    const { v2 } = await load('?fx=high')
+    const s = fakeScene()
+    v2.commandFx(s.scene, 'focus', 300, 400)
+    expect(Math.max(...s.tweens.map((t) => (t.delay ?? 0) + (t.duration ?? 0)))).toBeLessThanOrEqual(300)
+  })
+
+  it('수류탄 표시는 적보다 아래에 깔리는 작은 고리 하나다(한 칸을 넘지 않는다)', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    const s = fakeScene()
+    v2.commandFx(s.scene, 'grenade', 300, 400)
+    expect(used(s).map((o) => o.depth)).toEqual([FX2.depth.floor])
+    expect(FX2.depth.floor).toBeLessThan(UI.fx.enemyDepth)
+    expect(FX2.command.grenade.from).toBeLessThan(LAYOUT.cell)
+    expect(fx.aliveParticles(s.scene)).toBe(0)
+  })
+
+  it('그림 연출은 조준 예고(fxDepth)보다 아래에 그린다. 큰 글자만 위에 뜬다', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    const s = fakeScene()
+    for (let i = 0; i < 3; i++) everything(v2, fx, s.scene, i)
+    expect(used(s).length).toBeGreaterThan(20)
+    for (const o of used(s)) expect(o.depth).toBeLessThan(UI.fx.fxDepth)
+  })
+
+  it('소총 한 발은 그림 하나와 파티클 두 개를 넘지 않는다', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    for (const side of ['ally', 'enemy'] as const) {
+      const s = fakeScene()
+      v2.bullet(s.scene, 100, 900, 100, 300, { side, kind: 'rifle' })
+      expect(used(s).length).toBe(1)
+      s.tweens.shift()?.onComplete?.() // 닿은 순간
+      expect(used(s).length).toBe(1)
+      expect(fx.aliveParticles(s.scene)).toBeLessThanOrEqual(2)
+    }
   })
 })
 

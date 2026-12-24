@@ -40,7 +40,8 @@ export const FX2 = {
   auto: { windowMs: 500, low: 50, high: 57, downSec: 1, upSec: 5, upMaxSec: 60, graceSec: 3, scale: [1, 0.65, 0.4] },
   // 넓은 번쩍임 제한: windowMs 안에 max번까지. mergeMs 안에 겹친 것은 한 번으로 본다(화력 지원 8칸 동시 폭발). 실제 시간 기준이라 2배속이어도 3Hz를 넘지 않는다
   flash: { max: 3, windowMs: 1000, mergeMs: 60 },
-  depth: { weather: 48, shadow: 48, over: 50, overlay: 60, text: 61 },
+  // floor는 카드 위·적(10) 아래. over·overlay는 적의 조준 예고(전투 코드가 fxDepth 50에 그린다)보다 아래라 예고를 가리지 않는다
+  depth: { floor: 9, weather: 48, shadow: 48, over: 49.5, overlay: 49.7, text: 61 },
 
   // ---- 탄 ----
   // 색: 아군 금색, 적 붉은색(가산 빛으로만 쓴다. 떨어지거나 땅에 남는 붉은 조각은 만들지 않는다)
@@ -54,9 +55,10 @@ export const FX2 = {
     minMs: 80,
     maxMs: 170,
     startLen: 0.3, // 총구에서 짧게 시작해 늘어난다
-    rifle: { len: 1.4, thick: 0.7, spread: 0, sparks: 5, star: 64 },
-    mg: { len: 1.05, thick: 0.55, spread: 14, sparks: 3, star: 46 },
-    heavy: { len: 2.1, thick: 1.5, spread: 0, sparks: 9, star: 130 },
+    // 소총은 사격마다 불리므로 불꽃을 아낀다(맞은 느낌은 별빛 하나가 낸다)
+    rifle: { len: 1.4, thick: 0.7, spread: 0, sparks: 2, star: 64 },
+    mg: { len: 1.05, thick: 0.55, spread: 14, sparks: 1, star: 46 },
+    heavy: { len: 2.1, thick: 1.5, spread: 0, sparks: 6, star: 130 },
     starMs: 110,
     starAlpha: 0.9,
     heavyRing: { from: 24, to: 110, ms: 240, alpha: 0.6 },
@@ -85,12 +87,18 @@ export const FX2 = {
   cover: { hitDust: 2, hitBits: 2, breakCloud: 2, ring: { from: 40, to: 210, ms: 380, alpha: 0.55, color: 0xcdbb95, flat: 0.55, solid: true } },
 
   // ---- 표시 ----
-  suppress: { dy: 66, color: 0x9fe0ff, drop: 18, scale: 0.85, popScale: 1.4, popMs: 130, holdMs: 330, outMs: 190, textDy: 36, textColor: '#bfe9ff', textRise: 26, textMs: 650, fontPx: 32 },
+  // dy: 몸 중심에서 화살표까지. 전투 코드의 파란 제압 막대 위에 놓인다
+  // 제압(한 판에 150번쯤): 작고 짧게. 글자는 textGapMs(실제 시간) 안에 한 번만(수류탄에 여럿이 걸려도 하나)
+  suppress: { dy: 86, color: 0x9fe0ff, drop: 14, scale: 0.7, popScale: 1.05, popMs: 100, holdMs: 220, outMs: 160, textDy: 32, textColor: '#bfe9ff', textRise: 22, textMs: 520, fontPx: 28, textGapMs: 400 },
+  // 저지(조준 예고 중인 적을 눌러 끊었다): 이 게임의 핵심 순간이라 금색으로 크게. 고리가 한 번 퍼진다
+  counter: { dy: 86, color: 0xffe066, drop: 26, scale: 1.1, popScale: 1.9, popMs: 90, holdMs: 300, outMs: 160, textDy: 44, textColor: '#ffe066', textRise: 34, textMs: 700, fontPx: 48, textGapMs: 0 },
+  counterRing: { from: 90, to: 250, ms: 260, alpha: 0.9, color: 0xffe066 },
   crit: { fontPx: 44, color: '#ffd23a', rise: 64, ms: 760, starPx: 150, starMs: 200, starColor: 0xffd23a, starAlpha: 0.8 },
 
   // ---- 큰 연출 ---- 전체 길이는 모두 1초 이하(in + hold + out)
+  // streak.y: 적이 조준을 시작하는 줄보다 위(위병소 앞)
   streak: {
-    y: 0.3, fontPx: 52, color: '#ffe066', stroke: '#2b1d08', strokeW: 8, inMs: 140, holdMs: 520, outMs: 220, popScale: 1.6,
+    y: 0.255, fontPx: 52, color: '#ffe066', stroke: '#2b1d08', strokeW: 8, inMs: 140, holdMs: 520, outMs: 220, popScale: 1.6,
     barFrom: 260, barTo: 760, barFlat: 0.14, barColor: 0xffb52e, barAlpha: 0.6, barMs: 420,
   },
   // y 0.5: DOM 배너(.ui-banner, 화면 38%)와 겹치지 않는다
@@ -108,8 +116,10 @@ export const FX2 = {
 
   // ---- 명령 ----
   command: {
-    focus: { frame: 'reticle', color: 0xffe066, from: 260, to: 118, turn: 1.57, inMs: 260, holdMs: 260, outMs: 160, starPx: 90, starAlpha: 0.7 },
-    grenade: { frame: 'ring', color: 0xffe066, from: 250, to: 120, turn: 0, inMs: 240, holdMs: 0, outMs: 260, starPx: 110, starAlpha: 0.9 },
+    // 탁 맞물리고 0.3초 안에 사라진다. to의 고리 크기는 전투 코드가 남기는 집중 사격 고리(반지름 44)와 같다
+    focus: { color: 0xffe066, alphaFrom: 0.5, from: 210, to: 118, turn: 0.79, inMs: 90, holdMs: 90, outMs: 120, sparks: 4, star: { from: 60, to: 130, ms: 130, alpha: 0.9, color: 0xfff3b0, delay: 90 } },
+    // 떨어질 자리: 적 발밑의 작은 고리가 떨어질 때까지 조여 든다. ms는 COMMAND.grenadeFlight(0.6초)와 같다
+    grenade: { color: 0xffe066, from: 104, to: 40, ms: 600, alphaFrom: 0.35, alphaTo: 0.85 },
     cover: {
       color: 0x9fe0ff, w: 640, chevrons: 5, scale: 1.2, drop: 46, stagger: 40, inMs: 140, holdMs: 160, outMs: 300, dust: 3, dustDy: 96,
       // 배치 구역을 덮는 옅은 푸른 막과 앞쪽 끝의 밝은 선. edgeDy: 구역 중심에서 앞쪽 끝까지
@@ -127,7 +137,7 @@ export const FX2 = {
     rain: { frame: ['drop'], fallMs: { min: 950, max: 1300 }, windX: { min: -170, max: -150 }, scale: { min: 1, max: 1.9 }, alpha: { min: 0.3, max: 0.65 }, tint: [0xaac8e6, 0xd2e4f5], rotate: 7, spreadX: 220 },
   },
 
-  text: { strokeW: 6, suppress: '제압!', streak: '연속 처치', boss: '경고', final: '격퇴!' },
+  text: { strokeW: 6, suppress: '제압!', counter: '저지!', streak: '연속 처치', boss: '경고', final: '격퇴!' },
 
   // ---- 더해지는 파티클 종류 ---- data.ts FX.kinds와 합쳐 같은 상한(400/200)을 나눠 쓴다
   // zone: 이 반지름 안에 흩어져 난다(explode에 좌표를 주면 cfg의 x·y 범위는 무시되므로 emitZone을 쓴다)

@@ -124,11 +124,23 @@ export function coverBreak(scene: Scene, x: number, y: number): void {
   shake(scene, 'light')
 }
 
-// 제압된 적 머리 위 표시(한 번 번쩍). x·y는 적의 몸 중심이고 머리 위로 올려 그린다. 지속 표시는 전투 코드가 한다
+// 제압된 적 머리 위 표시. x·y는 적의 몸 중심이고 머리 위로 올려 그린다. 지속 표시는 전투 코드가 한다
+// 부르는 곳이 둘이다: 사격·수류탄으로 제압될 때와, 조준 예고 중인 적을 눌러 끊는 저지 때
+// 저지는 같은 순간 같은 자리에서 commandFx('focus')가 먼저 불리는 것으로 알아보고 훨씬 크게 낸다
 export function suppressMark(scene: Scene, x: number, y: number): void {
-  const c = FX2.suppress
+  const st = stageOf(scene)
+  const now = scene.game.loop.time
+  const counter = st.focused?.at === now && st.focused.x === x && st.focused.y === y
+  const c = counter ? FX2.counter : FX2.suppress
   const top = y - c.dy
-  floatText(scene, x, top - c.textDy, FX2.text.suppress, c.textColor, FX2.depth.over, c.textRise, c.textMs, c.fontPx)
+  if (counter) {
+    pulse(scene, 'big', 'ring', x, y, FX2.counterRing)
+    shake(scene, 'light')
+  }
+  if (now - st.said >= c.textGapMs) {
+    st.said = now
+    floatText(scene, x, top - c.textDy, counter ? FX2.text.counter : FX2.text.suppress, c.textColor, FX2.depth.over, c.textRise, c.textMs, c.fontPx)
+  }
   const o = sprite(scene, 'big', 'chevron', x, top - c.drop)
   if (!o) return
   o.setTint(c.color).setAlpha(0).setScale(c.popScale)
@@ -246,18 +258,35 @@ export function weather(scene: Scene, kind: 'none' | 'snow' | 'rain'): void {
 }
 
 // ---- 명령 ----
-// 명령을 쓴 순간. focus는 표적 위치, cover는 배치 구역 중심, grenade는 고른 지점
+// 명령을 쓴 순간. focus는 표적 위치, cover는 배치 구역 중심, grenade는 떨어질 자리(던지는 순간에 불린다)
 export function commandFx(scene: Scene, kind: 'focus' | 'cover' | 'grenade', x: number, y: number): void {
-  if (kind === 'cover') return coverOrder(scene, x, y)
-  // 표적으로 조여 드는 조준 표시(집중 사격)나 고리(수류탄)
-  const c = FX2.command[kind]
-  const o = sprite(scene, 'big', c.frame, x, y)
+  if (kind === 'focus') focusOrder(scene, x, y)
+  else if (kind === 'cover') coverOrder(scene, x, y)
+  else landingMark(scene, x, y)
+}
+
+// 집중 사격: 조준 표시가 표적에 탁 맞물리며 빛이 튄다. 남는 고리는 전투 코드가 그린다
+function focusOrder(scene: Scene, x: number, y: number): void {
+  const c = FX2.command.focus
+  stageOf(scene).focused = { x, y, at: scene.game.loop.time }
+  burst(scene, 'spark', x, y, c.sparks)
+  if (rich()) pulse(scene, 'big', 'star', x, y, c.star)
+  const o = sprite(scene, 'big', 'reticle', x, y)
   if (!o) return
-  const px = FX2.sheet.frames[c.frame][2]
-  o.setTint(c.color).setAlpha(0).setScale(c.from / px)
-  scene.tweens.add({ targets: o, alpha: 1, scale: c.to / px, rotation: c.turn, duration: c.inMs, ease: 'Quad.easeOut' })
+  const px = FX2.sheet.frames.reticle[2]
+  o.setTint(c.color).setAlpha(c.alphaFrom).setScale(c.from / px).setRotation(-c.turn)
+  scene.tweens.add({ targets: o, alpha: 1, scale: c.to / px, rotation: 0, duration: c.inMs, ease: 'Quad.easeIn' })
   scene.tweens.add({ targets: o, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
-  if (rich()) pulse(scene, 'big', 'star', x, y, { from: c.starPx, to: c.starPx, ms: c.outMs, alpha: c.starAlpha, color: c.color, delay: c.inMs })
+}
+
+// 수류탄이 떨어질 자리: 적 발밑에서 작은 고리 하나가 떨어지는 순간까지 조여 든다. 폭발은 부르는 쪽이 따로 낸다
+function landingMark(scene: Scene, x: number, y: number): void {
+  const c = FX2.command.grenade
+  const o = sprite(scene, 'big', 'ring', x, y, FX2.depth.floor)
+  if (!o) return
+  const px = FX2.sheet.frames.ring[2]
+  o.setTint(c.color).setAlpha(c.alphaFrom).setScale(c.from / px)
+  scene.tweens.add({ targets: o, alpha: c.alphaTo, scale: c.to / px, duration: c.ms, onComplete: () => free(scene, o) })
 }
 
 // 전원 엄폐: 배치 구역에 푸른 막이 덮이고 앞쪽 끝에 밝은 선이 그어진다. 열마다 "숙여" 화살표가 차례로 내려온다
