@@ -103,3 +103,15 @@
 
 ### 생성 기록
 
+
+1회 성공, 특임대원 초상 채택.
+
+```
+Use case: stylized-concept. Create a large transparent portrait for an original Korean mobile defense game's elite commando. Match reference's chibi pixel art, chunky square pixels, dark navy clean outline, top-left cel lighting, adult with broad helmet and short proportions. Front three-quarter upper body portrait, proud composed stance. Almost black special equipment, enclosed helmet and dark goggles covering face, short compact rifle held upright safely, small flashbang canisters on chest, orange armband, one gold shoulder ornament and warm golden edge lighting. This must look visibly more elite than ordinary olive soldiers. Isolated with generous empty margin, no floor or background. No firing, flashes, smoke, blood, injury, text, numbers, logos, real insignia, flags, pink or purple. Portrait aspect 4:5.
+```
+
+2회 성공, 특임대원 동작표 채택.
+
+```
+Create sprite sheet of the SAME elite commando in latest portrait, match existing game's small chibi pixel art with large helmet short legs, navy outline. Black special equipment, orange armband, single modest gold shoulder plate. STRICT overhead three-quarter BACK VIEW, facing top of screen away from viewer. Full body every pose. Rifle barrel UP. Landscape sheet STRICT FOUR columns TWO rows eight equal cells with wide blank margins no dividers. Row1: idle, breathing idle, raise compact rifle, steady aim upward. Row2: recover aim, step back balance, seated quiet head bowed, seated quiet variant. No firing or weapon effects, no smoke or shadows or blood or pain. No text, numbers, badges, logos, flags, pink or purple on character. SOLID FLAT MAGENTA #FF00FF background. All figures same size and foot baseline, no overlaps.
+```

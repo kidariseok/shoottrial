@@ -195,5 +195,10 @@
   "ally_engineer_vet_attack",
   "ally_engineer_vet_hit",
   "ally_engineer_vet_down",
-  "ally_engineer_vet_promote"
+  "ally_engineer_vet_promote",
+  "elite_commando",
+  "ally_commando_idle",
+  "ally_commando_attack",
+  "ally_commando_hit",
+  "ally_commando_down"
 ]
