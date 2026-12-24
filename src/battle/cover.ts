@@ -1,5 +1,6 @@
 import type { Scene, GameObjects } from 'phaser'
-import { COVER, GRID, LAYOUT, UI, V2_FX, type Mods } from '../data'
+import { playAt } from '../audio'
+import { BATTLE_AUDIO, COVER, GRID, LAYOUT, UI, V2_FX, type Mods } from '../data'
 import { dist, splitCover, type Pos } from '../rules'
 import type { Board } from './board'
 import { hasArt } from './art'
@@ -144,6 +145,7 @@ export function hurtCover(cs: Covers, c: Cover, dmg: number): void {
   c.hp = Math.max(0, c.hp - dmg * (c.kind === 'sandbag' ? cs.guard : 1))
   draw(c)
   ;(c.hp <= 0 ? coverBreak : coverHit)(cs.scene, c.view.x, c.view.y)
+  playAt(c.hp <= 0 ? BATTLE_AUDIO.coverBreak : BATTLE_AUDIO.coverHit, c.col)
 }
 
 // 직사를 엄폐물이 나눠 받고, 뚫고 들어온 피해를 돌려준다

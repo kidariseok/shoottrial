@@ -1,6 +1,6 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
 import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
-import { playBgm, playSfx } from '../audio'
+import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { activeBranches, coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, load, save, type Save } from '../save'
@@ -234,8 +234,9 @@ export class BattleScene extends Scene {
     this.ready = false
     const generation = this.runGeneration
     this.events.once('shutdown', () => {
-      // 결과에서는 이미 정지했다. 생활관이 켠 음악을 늦은 shutdown이 끄지 않는다.
+      // 결과 곡은 다음 화면이 부른 곡으로 넘어간다. 생활관이 켠 음악을 늦은 shutdown이 끄지 않는다.
       if (!this.result) playBgm(null)
+      playAmb(null)
       clearAlliedActions(this)
       this.endSupport()
       this.runGeneration += 1
@@ -405,7 +406,8 @@ export class BattleScene extends Scene {
   }
 
   startPrep() {
-    playBgm(BATTLE_AUDIO.bgm[defconOf(this.wave)])
+    playBgm(BATTLE_AUDIO.bgm.prep)
+    playAmb(BATTLE_AUDIO.amb)
     this.phase = 'prep'
     this.board.setPhase('prep')
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)
@@ -451,6 +453,7 @@ export class BattleScene extends Scene {
     if (!this.ordering || !this.orderOffers.includes(id)) return
     this.ordering = false
     ui.chooseOrder(null)
+    playSfx(BATTLE_AUDIO.order)
     this.orders.push(id)
     this.syncMods()
     this.log({ e: 'order', wave: this.wave, id })
@@ -557,6 +560,7 @@ export class BattleScene extends Scene {
   build(col: number, row: number): boolean {
     this.endAim()
     if (this.inputBlocked() || this.phase !== 'prep' || this.supply < COVER.buildCost || !buildSandbag(this.covers, col, row, this.mods)) return false
+    playAt(BATTLE_AUDIO.build, col)
     this.supply -= COVER.buildCost
     this.log({ e: 'command', wave: this.wave, kind: 'build' })
     this.syncShop()
@@ -581,7 +585,7 @@ export class BattleScene extends Scene {
       if (g.left > 0) return true
       const p = this.board.toScreen(g.col, g.y)
       const dmg = grenadeDamage(this.wave, this.mods)
-      playSfx(BATTLE_AUDIO.explosion)
+      playAt(BATTLE_AUDIO.grenade, g.col)
       explosion(this, p.x, p.y)
       scorch(this, p.x, p.y, COMMAND.grenadeRadius * LAYOUT.cell)
       shake(this, 'light')
@@ -616,7 +620,7 @@ export class BattleScene extends Scene {
 
   startFight() {
     if (this.inputBlocked() || this.phase !== 'prep') return
-    playBgm(BATTLE_AUDIO.bgm[defconOf(this.wave)])
+    playBgm(WAVES[this.wave - 1]?.boss ? BATTLE_AUDIO.bgm.boss : BATTLE_AUDIO.bgm[defconOf(this.wave)])
     this.syncSignalSupport()
     clearAlliedActions(this)
     this.phase = 'fight'
@@ -632,10 +636,12 @@ export class BattleScene extends Scene {
     this.spawned = []
     this.clock = 0
     this.nextIdx = 0
-    if (WAVES[this.wave - 1]?.flag) ui.banner(UI.text.bannerFlag, 'flag')
-    else if (this.wave === BATTLE.defcon1From) {
-      ui.banner(UI.text.bannerDefcon, 'defcon')
+    if (this.wave === BATTLE.defcon1From && !WAVES[this.wave - 1]?.flag) {
+      ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
       shake(this, 'heavy')
+    } else {
+      playSfx(BATTLE_AUDIO.waveStart)
+      if (WAVES[this.wave - 1]?.flag) ui.banner(UI.text.bannerFlag, 'flag')
     }
     this.syncShop()
   }
@@ -692,6 +698,7 @@ export class BattleScene extends Scene {
     if (!this.inputBlocked()) this.syncSignalSupport()
     if (this.inputBlocked() || this.phase !== 'fight' || this.support <= 0 || this.picking > 0) return
     this.endAim()
+    playSfx(BATTLE_AUDIO.supportCall)
     this.picking = SUPPORT.pickSec
     const y0 = this.board.worldY(LAYOUT.entryY)
     const y1 = this.board.worldY(LAYOUT.lineY)
@@ -707,7 +714,9 @@ export class BattleScene extends Scene {
     this.support -= 1
     const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
     const signals = collectAllies(this.board).filter((a) => a.combat.alive && a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row }))
-    this.strikes.push({ col, left: SUPPORT.delay, damage: supportDamage(signals) * (1 + this.mods.blast), line })
+    const strike = { col, left: SUPPORT.delay, damage: supportDamage(signals) * (1 + this.mods.blast), line }
+    this.strikes.push(strike)
+    playAt(BATTLE_AUDIO.supportFall, col, strike)
   }
 
   private endPick() {
@@ -720,7 +729,10 @@ export class BattleScene extends Scene {
   // 전투가 끝나면 고르기·남은 포격을 버린다(줄어든 횟수는 돌려주지 않는다)
   private endSupport() {
     this.endPick()
-    for (const s of this.strikes) s.line.destroy()
+    for (const s of this.strikes) {
+      s.line.destroy()
+      stopSfx(s)
+    }
     this.strikes = []
   }
 
@@ -731,14 +743,17 @@ export class BattleScene extends Scene {
       if (this.picking <= 0) this.endPick()
     }
     for (const s of this.strikes) s.left -= dt
-    for (const s of this.strikes.filter((s) => s.left <= 0)) this.strike(s.col, s.line, s.damage)
+    for (const s of this.strikes.filter((s) => s.left <= 0)) {
+      stopSfx(s) // 2배속이면 낙하음이 포격보다 길다
+      this.strike(s.col, s.line, s.damage)
+    }
     this.strikes = this.strikes.filter((s) => s.left > 0)
   }
 
   // 그 열의 살아 있는 적 전부에게 피해. 처치 수는 기존 정리 단계가 센다
   private strike(col: number, line: GameObjects.Rectangle, damage: number = SUPPORT.damage) {
     line.destroy()
-    playSfx(BATTLE_AUDIO.explosion)
+    playAt(BATTLE_AUDIO.supportBlast, col)
     let kills = 0
     for (const e of this.enemies) {
       if (e.col !== col || e.gone || e.hp <= 0) continue
@@ -821,7 +836,10 @@ export class BattleScene extends Scene {
     this.clock += dt
     for (let ev = this.plan[this.nextIdx]; ev && ev.t <= this.clock; ev = this.plan[this.nextIdx]) {
       this.enemies.push(spawnEnemy(this, this.board, ev, this.wave))
-      if (ev.type === 'boss') bossIntro(this, ENEMIES.boss.name)
+      if (ev.type === 'boss') {
+        bossIntro(this, ENEMIES.boss.name)
+        playAt(BATTLE_AUDIO.bossEnter, ev.col)
+      }
       this.spawned.push(ev)
       this.nextIdx += 1
     }
@@ -939,7 +957,7 @@ export class BattleScene extends Scene {
 
   private finish(win: boolean) {
     if (this.result) return
-    playBgm(null)
+    playBgm(BATTLE_AUDIO.bgm.result)
     clearAlliedActions(this)
     this.cancelSelection()
     this.result = win ? 'win' : 'lose'

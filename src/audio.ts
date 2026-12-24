@@ -1,6 +1,7 @@
 // docs/TECH.md §6 오디오 (음소거 OR 규칙, 백그라운드·광고 정지 및 복귀 재개)
 // 모든 소리는 미리 풀어서 Web Audio로 낸다. iOS는 HTMLMediaElement.volume을 바꿀 수 없다(근거: T-135 진행 기록)
 import { AUDIO, BGM, SFX, type AmbKey, type BgmKey, type LoopKey, type SfxDef, type SfxKey } from './data-audio'
+import { LAYOUT } from './data'
 import { onPause, onResume } from './platform'
 
 export type { AmbKey, BgmKey, SfxKey }
@@ -115,9 +116,10 @@ function output(ac: AudioContext): AudioNode {
 }
 
 // ── 배경음·환경음: 통째로 풀어 샘플 단위로 반복한다 ──
-// 90초 스테레오에 35MB쯤 쓴다. 자리마다 지금 곡만 들고 있고, 바꾸는 300ms 동안만 둘이다
+// 90초 스테레오에 35MB쯤 쓴다. 자리마다 지금 곡만 들고 있고, 바꾸는 동안(다음 곡을 푸는 시간 + 300ms)만 둘이다
 
 interface Loop {
+  key: LoopKey
   out: GainNode
   vol: number
   buffer: AudioBuffer | null
@@ -130,13 +132,14 @@ interface Loop {
   ready: Promise<void>
 }
 interface Slot {
-  key: LoopKey | null
-  cur: Loop | null
+  key: LoopKey | null // 마지막으로 부른 곡
+  cur: Loop | null // 지금 나는 곡
+  next: Loop | null // 푸는 중인 곡. 다 풀리면 cur와 바꾼다
   leaving: { loop: Loop; timer: ReturnType<typeof setTimeout> } | null
 }
 
-const bgm: Slot = { key: null, cur: null, leaving: null }
-const amb: Slot = { key: null, cur: null, leaving: null }
+const bgm: Slot = { key: null, cur: null, next: null, leaving: null }
+const amb: Slot = { key: null, cur: null, next: null, leaving: null }
 let duckGain: GainNode | null = null
 
 // m4a 머리(moov)에 적힌 앞 빈 구간과 진짜 길이(초). AAC는 앞에 빈 구간(보통 1024샘플)이 붙고,
@@ -167,14 +170,15 @@ export function aacRange(data: ArrayBuffer): { skip: number; length: number } | 
   return { skip: skip / rate, length: (v.getUint32(mdhd + 16) - skip) / rate }
 }
 
-async function loadLoop(slot: Slot, loop: Loop, key: LoopKey, ac: AudioContext): Promise<void> {
+async function loadLoop(slot: Slot, loop: Loop, ac: AudioContext): Promise<void> {
   try {
-    const res = await fetch(`/assets/${key}.m4a`)
+    const res = await fetch(`/assets/${loop.key}.m4a`)
+    if (!res.ok) throw new Error(String(res.status))
     const data = await res.arrayBuffer()
-    if (!res.ok || slot.cur !== loop) return
+    if (slot.next !== loop) return
     const range = aacRange(data) // 풀면 data가 비므로 먼저 읽는다
     const buffer = await ac.decodeAudioData(data)
-    if (slot.cur !== loop) return // 푸는 동안 곡이 바뀌었다
+    if (slot.next !== loop) return // 푸는 동안 곡이 바뀌었다
     if (range) {
       const kept = buffer.duration - range.length > range.skip / 2 // 빈 구간을 빼지 않고 풀었다
       loop.from = kept ? range.skip : 0
@@ -182,9 +186,15 @@ async function loadLoop(slot: Slot, loop: Loop, key: LoopKey, ac: AudioContext):
     } else loop.to = buffer.duration
     loop.at = loop.from
     loop.buffer = buffer
+    leave(slot)
+    slot.cur = loop
+    slot.next = null
     syncSlot(slot)
   } catch {
-    // 파일이 없거나 풀지 못하면 조용히 넘어간다
+    // 파일이 없거나 풀지 못하면 앞 곡만 멈추고 조용히 넘어간다
+    if (slot.next !== loop) return
+    dropNext(slot)
+    leave(slot)
   }
 }
 
@@ -223,6 +233,22 @@ function dropLeaving(slot: Slot): void {
   slot.leaving = null
 }
 
+function dropNext(slot: Slot): void {
+  slot.next?.out.disconnect()
+  slot.next = null
+}
+
+// 지금 나는 곡을 서서히 줄인다
+function leave(slot: Slot): void {
+  dropLeaving(slot)
+  const old = slot.cur
+  slot.cur = null
+  if (old?.src && ctx) {
+    ramp(old.out.gain, 0, AUDIO.bgmFadeMs, ctx.currentTime)
+    slot.leaving = { loop: old, timer: setTimeout(() => dropLeaving(slot), AUDIO.bgmFadeMs) }
+  } else old?.out.disconnect()
+}
+
 // 음소거 상태에 맞춰 멈추거나 멈춘 곳부터 잇는다
 function syncSlot(slot: Slot): void {
   const loop = slot.cur
@@ -235,15 +261,9 @@ function syncSlot(slot: Slot): void {
 function playLoop(slot: Slot, key: LoopKey | null): void {
   if (key === slot.key) return
   slot.key = key
-  dropLeaving(slot)
-  const old = slot.cur
-  slot.cur = null
-  if (old?.src && ctx) {
-    ramp(old.out.gain, 0, AUDIO.bgmFadeMs, ctx.currentTime)
-    slot.leaving = { loop: old, timer: setTimeout(() => dropLeaving(slot), AUDIO.bgmFadeMs) }
-  } else old?.out.disconnect()
-
-  if (key === null || typeof fetch === 'undefined') return
+  dropNext(slot)
+  if (key === null) return leave(slot)
+  if (key === slot.cur?.key || typeof fetch === 'undefined') return // 푸는 동안 제자리로 돌아왔으면 나던 곡을 그대로 둔다
   const ac = getContext()
   if (!ac) return
   const out = ac.createGain()
@@ -255,11 +275,11 @@ function playLoop(slot: Slot, key: LoopKey | null): void {
     out.connect(duckGain)
   } else out.connect(output(ac))
   const loop: Loop = {
-    out, vol: BGM[key].vol, buffer: null, from: 0, to: 0, src: null, at: 0, since: 0, fresh: true,
+    key, out, vol: BGM[key].vol, buffer: null, from: 0, to: 0, src: null, at: 0, since: 0, fresh: true,
     ready: Promise.resolve(),
   }
-  slot.cur = loop
-  loop.ready = loadLoop(slot, loop, key, ac)
+  slot.next = loop
+  loop.ready = loadLoop(slot, loop, ac)
 }
 
 export function playBgm(key: BgmKey | null): void {
@@ -274,7 +294,7 @@ export function playAmb(key: AmbKey | null): void {
 // 소리 확인 화면용: 끝나기 sec초 전으로 옮겨 반복 지점을 바로 듣는다
 export async function seekToLoop(slotName: 'bgm' | 'amb', sec: number): Promise<void> {
   const slot = slotName === 'bgm' ? bgm : amb
-  const loop = slot.cur
+  const loop = slot.next ?? slot.cur
   await loop?.ready
   if (!loop?.buffer || slot.cur !== loop) return
   stopLoop(loop)
@@ -402,6 +422,7 @@ export function toggleLoopTone(): boolean {
 
 interface Voice {
   prio: number
+  owner: unknown
   stop: (fadeMs?: number) => void
 }
 
@@ -443,11 +464,24 @@ export function hasSfx(key: SfxKey, variant: number): boolean {
 export interface SfxOpts {
   pan?: number // -1(왼쪽) ~ 1(오른쪽)
   gain?: number
+  owner?: unknown // stopSfx로 끊을 때 쓰는 표
+}
+
+// 소리가 난 열(소수도 된다)의 좌우 위치. 가장자리 열도 한쪽으로 다 쏠리지 않는다
+export const lanePan = (col: number): number => Math.max(-1, Math.min(1, (col / (LAYOUT.cols - 1)) * 2 - 1)) * AUDIO.panMax
+
+export function playAt(key: SfxKey, col: number, owner?: unknown): boolean {
+  return playSfx(key, { pan: lanePan(col), owner })
+}
+
+// owner가 낸 소리만 끊는다(폭약 타이머, 화력 지원 낙하음)
+export function stopSfx(owner: unknown): void {
+  for (const v of [...voices]) if (v.owner === owner) v.stop(AUDIO.cutMs)
 }
 
 export function playSfx(key: SfxKey = 'sfx_click', opts: SfxOpts = {}): boolean {
   const now = performance.now()
-  // 화면 코드는 표에 없는 키를 넘길 수 있다(screens.ts의 선택 효과음)
+  // 브리핑은 글자로 된 키를 넘긴다(lobby.ts). 표에 없으면 조용히 넘어간다
   const def: SfxDef | undefined = SFX[key]
   if (!def || now - (lastAt.get(key) ?? -Infinity) < def.gap) return false
 
@@ -462,7 +496,7 @@ export function playSfx(key: SfxKey = 'sfx_click', opts: SfxOpts = {}): boolean 
 }
 
 // 가짓수를 골라 낸다. 간격과 직전 가짓수를 따지지 않는다(소리 확인 화면용)
-export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1 }: SfxOpts = {}): boolean {
+export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1, owner }: SfxOpts = {}): boolean {
   const def: SfxDef = SFX[key]
   const buffer = buffers.get(key)?.[variant]
   // 멈춰 있을 때 예약하면 다시 켜지는 순간 옛 소리가 한꺼번에 터지므로 버린다
@@ -487,6 +521,7 @@ export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1 }: 
 
   const voice: Voice = {
     prio: def.prio,
+    owner,
     stop: (fadeMs = 0) => {
       if (!voices.delete(voice)) return
       if (fadeMs > 0) ramp(level.gain, 0, fadeMs, ac.currentTime)
