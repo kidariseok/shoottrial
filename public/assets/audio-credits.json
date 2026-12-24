@@ -1,100 +1,38 @@
 {
-  "sfx_rifle": {
-    "source": "https://kenney.nl/assets/impact-sounds",
-    "original": "impactMetal_medium_000.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_sniper": {
-    "source": "https://kenney.nl/assets/impact-sounds",
-    "original": "impactMetal_heavy_001.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_wind": {
-    "source": "https://kenney.nl/assets/sci-fi-sounds",
-    "original": "thrusterFire_000.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_boom": {
-    "source": "https://kenney.nl/assets/sci-fi-sounds",
-    "original": "explosionCrunch_000.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_heal": {
-    "source": "https://kenney.nl/assets/interface-sounds",
-    "original": "confirmation_002.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_merge": {
-    "source": "https://kenney.nl/assets/interface-sounds",
-    "original": "confirmation_004.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_siren": {
-    "source": "https://kenney.nl/assets/impact-sounds",
-    "original": "impactBell_heavy_000.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_radio": {
-    "source": "https://kenney.nl/assets/sci-fi-sounds",
-    "original": "computerNoise_001.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_hit": {
-    "source": "https://kenney.nl/assets/impact-sounds",
-    "original": "impactSoft_medium_000.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_click": {
-    "source": "https://kenney.nl/assets/interface-sounds",
-    "original": "click_001.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
-  },
-  "sfx_buy": {
-    "source": "https://kenney.nl/assets/interface-sounds",
-    "original": "pluck_002.ogg",
-    "author": "Kenney (kenney.nl)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+  "bgm_defcon2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original instrumental battle loop at 96 BPM, tense winter night defending a snowy frontier guard post. Sparse low string ostinato and cold synth bass, gradually… (견본 기록에서 발췌)",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   },
   "bgm_lobby": {
-    "source": "https://opengameart.org/content/tense-future-loop",
-    "original": "tensefutureloop.ogg",
-    "author": "gmason (OpenGameArt)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. Quiet sleeping barracks. Lonely slow 60 bpm, long bowed cello lines with a gently shifting dark pad, a distant horn briefly answers then recedes, no drums or percussion.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   },
-  "bgm_defcon2": {
-    "source": "https://opengameart.org/content/chiptune-battle-music",
-    "original": "battle_music_01-loop.ogg",
-    "author": "pmiller (OpenGameArt)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+  "bgm_prep": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. 96 bpm clocklike light pizzicato pulse and muted military side drum taps, gently urging preparation, small swell then settles, never aggressive.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   },
   "bgm_defcon1": {
-    "source": "https://opengameart.org/content/8-bit-battle-loop",
-    "original": "8BitBattleLoop_0.ogg",
-    "author": "AntumDeluge (OpenGameArt)",
-    "license": "CC0 1.0",
-    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/"
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. 122 BPM urgent battle with dense marching snare rolls and low toms, propulsive spiccato cellos, brief surging brass responses then return to relentless rhythm.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "bgm_boss": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. Slow crushing 72 BPM armored advance. Huge bass drum, metallic bowed bass resonances, lumbering contrabasses. Menacing brass swells over the slow heavy pulse then recedes.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "bgm_result": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. After battle, slow 64 bpm, calm ambivalent reflective cello, unresolved strings hover over a fading memory of soft military drums. Neither triumph nor defeat.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   }
 }
