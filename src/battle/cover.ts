@@ -115,6 +115,9 @@ const remove = (cs: Covers, gone: (c: Cover) => boolean): void => {
   })
 }
 
+// 새 땅으로 나아가며 모래주머니를 두고 온다
+export const leaveSandbags = (cs: Covers): void => remove(cs, (c) => c.kind === 'sandbag')
+
 export const sandbags = (cs: Covers): Cover[] => cs.list.filter((c) => c.kind === 'sandbag')
 export const rubble = (cs: Covers): Cover[] => cs.list.filter((c) => c.kind === 'rubble')
 export const sandbagAt = (cs: Covers, col: number, row: number): Cover | undefined => cs.list.find((c) => c.kind === 'sandbag' && c.col === col && c.row === row && c.hp > 0)

@@ -6,10 +6,12 @@ import { artKey, droneTarget, enemyAttackDamage, spotted } from '../rules'
 import { hasArt, moveMotion } from './art'
 import { floatText } from './fx'
 import { lob, rocket } from './fx-v2'
+import { postKey } from './advance'
 import { startAim, tightenAim, type Ctx, type Enemy, type Shown } from './enemies'
 
 // 이 적을 그릴 그림과 색. 아직 그림이 없는 새 적은 빌려 쓰거나 코드로 그린다. 파일이 들어오면 저절로 바뀐다
 export function foeArt(scene: Scene, type: EnemyType): { key: string | null; tint?: number; turret?: string } {
+  if (type === 'post') return { key: postKey(scene) }
   const heavy = type === 'boss' ? 'apc' : type === 'tank' ? 'tank' : null
   const turretOf = (who: string) => (hasArt(artKey('boss', who, 'turret')) ? artKey('boss', who, 'turret') : undefined)
   const key = heavy ? artKey('boss', heavy, 'hull') : artKey('enemy', type, 'move')

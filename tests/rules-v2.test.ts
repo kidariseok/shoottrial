@@ -80,7 +80,7 @@ describe('v2 조준 예고와 압박', () => {
       expect(engageRange(t, shot, false)).toBeCloseTo(at - AIM[t]! * ENEMY_COMBAT.pressRate)
     }
     expect(engageRange('mgteam', 12, true, 0)).toBe(mgteamRange(12, true)) // 기관총조는 자기 규칙을 쓴다
-    for (const t of Object.keys(ENEMIES) as EnemyType[]) expect(pressRange(t, 9999)).toBe(Math.min(ENEMIES[t].range, COMBAT.meleeReach))
+    for (const t of Object.keys(ENEMIES) as EnemyType[]) expect(pressRange(t, 9999)).toBe(ENEMIES[t].speed === 0 ? ENEMIES[t].range : Math.min(ENEMIES[t].range, COMBAT.meleeReach)) // 초소는 다가올 수 없다
   })
 })
 

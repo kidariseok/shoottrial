@@ -1,5 +1,5 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, LOB, UI, type EnemyType, type CardKey } from '../data'
+import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, POST, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, LOB, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
 import { isAir, isHeavy, laneWalk, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
@@ -72,7 +72,11 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   const bar = scene.add.graphics()
   const view = scene.add.container(pos.x, pos.y).setDepth(UI.fx.enemyDepth).setAlpha(0)
   const { key, tint, turret } = foeArt(scene, ev.type)
-  if (key) {
+  if (ev.type === 'post') {
+    // 프레임이 움직임이 아니라 상태(온전·부서짐)라서 동작 그림으로 재생하지 않는다
+    const s = scene.add.sprite(0, 0, key!, 0)
+    view.add(s).setAlpha(1).setPosition(pos.x, board.toScreen(ev.col, POST.y).y).setData('sprite', s)
+  } else if (key) {
     // 그림이 있는 종류만 스프라이트. 보스는 몸체 위에 포탑(회전 없음)
     const s = addSprite(scene, view, key, !isHeavy(ev.type))
     if (isAir(ev.type)) s.y -= AIR.lift // 그림자는 땅에 남는다
@@ -89,10 +93,10 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
     const label = scene.add.text(0, 0, ENEMIES[ev.type].name.slice(0, 2), { fontFamily: UI.text.fontFamily, fontSize: `${UI.card.namePx}px`, color: UI.text.color }).setOrigin(0.5)
     view.add(scene.add.container(0, 0, [body, label]))
   }
-  view.setData('base', key ?? '')
+  view.setData('base', ev.type === 'post' ? '' : key ?? '')
   const serial = (scene.data.get('motionSerial') as number | undefined) ?? 0
   scene.data.set('motionSerial', serial + 1)
-  setupMotion(view, key ?? '', motionPhase(debug.seed, serial), 1)
+  setupMotion(view, ev.type === 'post' ? '' : key ?? '', motionPhase(debug.seed, serial), 1)
   moveMotion(view, ENEMIES[ev.type].speed, true)
   // 취약 표식: 체력바 위 붉은 아래 화살표(코드 도형). 취약 시간 동안 깜빡인다
   const { w, h, color, gap } = FX.vuln
@@ -117,7 +121,7 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   view.add(bar)
   if (isAir(ev.type)) for (const o of [bar, mark, supp]) o.y -= AIR.lift
   scene.tweens.add({ targets: view, alpha: ev.type === 'infiltrator' ? HIDE.alpha : 1, duration: UI.fx.spawnFadeMs })
-  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, hidden: ev.type === 'infiltrator', held: 0, gone: false, view, bar }
+  return { type: ev.type, col: ev.col, y: ev.type === 'post' ? POST.y : 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, hidden: ev.type === 'infiltrator', held: 0, gone: false, view, bar }
 }
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다

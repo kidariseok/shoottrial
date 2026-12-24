@@ -47,7 +47,7 @@ export const BATTLE_AUDIO = {
   gust: 'sfx_wind', // 눈보라가 불기 시작할 때
   enemy: {
     infantry: 'sfx_enemy_rifle', assault: 'sfx_enemy_rifle', shield: 'sfx_enemy_rifle', sapper: 'sfx_enemy_rifle', commander: 'sfx_enemy_rifle',
-    mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog', drone: 'sfx_wind', infiltrator: 'sfx_enemy_rifle', mortarteam: 'sfx_mortar_fire', tank: 'sfx_mortar_fire',
+    mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog', drone: 'sfx_wind', infiltrator: 'sfx_enemy_rifle', mortarteam: 'sfx_mortar_fire', tank: 'sfx_mortar_fire', post: 'sfx_mortar_fire',
   },
   attack: {
     rifle: 'sfx_rifle', miner: 'sfx_rifle', chem: 'sfx_rifle', mg: 'sfx_mg', sniper: 'sfx_sniper', mortar: 'sfx_mortar_fire', antitank: 'sfx_at_fire',
@@ -479,7 +479,7 @@ export const FX = {
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
 export const ENEMY_COMBAT = { damageGrowth: 0.1, pressAfter: 9, pressRate: 0.25 }
-export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone', 'infiltrator', 'mortarteam', 'tank'] as const
+export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone', 'infiltrator', 'mortarteam', 'tank', 'post'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
   EnemyType,
@@ -518,11 +518,13 @@ export const ENEMIES: Record<
   mortarteam: { name: '박격포조', hp: 160, speed: 0.3, dmg: 40, interval: 5, knock: 1, range: 8, firstShot: 2.4, armor: 1, splash: 1, color: 0x6b7050, size: 0.6 },
   // 전차: 정면 장갑(TANK.front)과 미리 보이는 포탄(splash). 장갑차의 충격파는 없다
   tank: { name: '전차', hp: 3200, speed: 0.12, dmg: 60, interval: 4, knock: 0.15, range: 4, firstShot: 2, armor: 1, splash: 1.1, color: 0x4f5a45, size: 0.95 },
+  // T-147 적 초소: 맨 위(POST)에 버티고 서서 움직이지도 밀리지도 않는다. 어느 열이든 닿고, 부숴야 웨이브가 끝난다
+  post: { name: '적 초소', hp: 2400, speed: 0, dmg: 34, interval: 5, knock: 0, range: 10, firstShot: 2.5, armor: 1, splash: 1.1, color: 0x6d5b3a, size: 1.3 },
 }
 
 // 정찰 보고: 준비하는 동안 줄마다 무엇이 몇 명 오는지 보여 준다. danger는 위험한 순서(앞이 더 위험)
 export const SCOUT = {
-  danger: ['tank', 'boss', 'mortarteam', 'rpg', 'mgteam', 'marksman', 'commander', 'infiltrator', 'sapper', 'drone', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
+  danger: ['post', 'tank', 'boss', 'mortarteam', 'rpg', 'mgteam', 'marksman', 'commander', 'infiltrator', 'sapper', 'drone', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
   none: '없음',
   // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
   strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
@@ -562,6 +564,7 @@ export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; 
     drone: { act: '모래주머니 위로 날아와 병사에게 내리꽂힌다.', tips: [{ card: 'mg', text: '기관총사수의 총에 약합니다.' }, { card: 'rifle', text: '소총수의 총에 약합니다. 고리가 뜨면 누르세요.' }, { card: 'blower', text: '제설병의 바람에 멀리 밀려납니다.' }, { text: '붉은 고리가 뜨면 누르세요. 그 자리에서 멈춥니다.' }] },
     infiltrator: { act: '숨어서 앞줄을 지나 뒷줄을 노린다.', tips: [{ card: 'sniper', text: '저격수가 멀리서 찾아냅니다.' }, { card: 'signal', text: '통신병이 멀리서 찾아냅니다.' }, { text: '흐릿한 윤곽과 발자국을 누르면 드러납니다.' }, { text: '발자국 앞에 수류탄을 던지세요.' }] },
     tank: { act: '정면은 총알이 튕긴다. 포탄을 쏜다.', tips: [{ card: 'antitank', text: '대전차병은 정면도 뚫습니다.' }, { text: '병사를 옆 열에 세우세요. 옆은 뚫립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '전차가 있는 열에 포병대 지원을 쏘세요.' }] },
+    post: { act: '맨 위에서 버티며 포탄을 쏜다. 부숴야 나아간다.', tips: [{ card: 'antitank', text: '대전차병의 탄이 초소에 잘 듭니다.' }, { text: '붉은 고리가 뜨면 누르세요. 포격이 끊깁니다.' }] },
     mortarteam: { act: '맨 위에서 뒷줄에 포탄을 떨어뜨린다.', tips: [{ text: '붉은 고리가 뜨면 누르세요. 포격이 끊깁니다.' }, { card: 'sniper', text: '저격수를 앞쪽에 세워 먼저 쓰러뜨리세요.' }, { text: '박격포조가 있는 열에 포병대 지원을 쏘세요.' }] },
   },
 }
@@ -680,7 +683,7 @@ export const UNLOCK: { base: readonly CardKey[]; atWave: number } = {
 export const SQUAD = { min: 5, size: 8 } // 출전 편성: 한 판에 데려가는 병과 수(V2-DESIGN §6.4). 적게 데려가면 상점에 원하는 병과가 자주 나온다
 
 // 같은 페이지에서 "다시 투입"할 때마다 난수 시드에 더하는 간격(판마다 다른 출현 순서)
-export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
+export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5, surgeSeed: 7 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
 
 // GDD §10 보상형 광고 슬롯 횟수·양, 부활이 되살리는 저지선(열 번호, V2-DESIGN §6.6)
 export const REWARD = {
@@ -788,14 +791,30 @@ export const COVER = {
 }
 
 // §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
-export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2, drone: 1, mortarteam: 1.6, tank: 1.6 }
+export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2, drone: 1, mortarteam: 1.6, tank: 1.6, post: 1.8 }
 // 전차의 정면 장갑: 같은 열에서 guns로 쏘면 front배만 들어간다. 옆 열에서 쏘면 그대로 뚫린다. textSec: '튕김' 글자의 간격(초), plate: 앞 장갑 표시
 export const TANK = {
   front: 0.3, guns: ['rifle', 'mg', 'sniper', 'miner', 'chem', 'commando', 'shingung'] as readonly CardKey[],
   text: '튕김! 옆 열에서 쏘세요', textColor: '#e2f1fb', textSec: 3, textMs: 1300, textDy: 128, plate: { r: 74, y: 36, from: 40, to: 140, w: 7, color: 0xb9d3e6, alpha: 0.85 },
 }
 // 단단한 우두머리. 제압되지 않고, 지휘관의 영향을 받지 않고, 현궁이 어디서든 노린다
-export const HEAVY: readonly EnemyType[] = ['boss', 'tank']
+export const HEAVY = ['boss', 'tank'] as const
+// T-147 적 초소의 자리(열, 칸 단위 y). 초소만 남으면 전원 돌격: 사거리가 닿지 않는 병사도 쏘고, 우리 포가 every초마다 최대 HP의 share씩 깎는다(먼저 first초를 기다린다)
+export const POST = { col: 2, y: 0.62, siege: { first: 2.5, every: 3, share: 0.07 }, banner: '전원 돌격! 초소를 빼앗아라', down: '초소 점령! 깃발을 올린다' }
+// 한 땅에서 다음 땅으로 나아가는 초와, 나아갈 때마다 받는 것
+export const ADVANCE = {
+  sec: 1.5, to: '전진!',
+  reward: {
+    bags: { text: '모래주머니 2개 무료', bags: 2 },
+    support: { text: '포병대 지원 1회 추가', support: 1 },
+    supply: { text: '보급 6 도착', supply: 6 },
+  } as Record<'bags' | 'support' | 'supply', { text: string; bags?: number; support?: number; supply?: number }>,
+}
+// 완충지대의 마지막 총공세. gap: 다음 파도까지 숨 돌리는 초. 마지막 파도에 지원군이 온다: volleys는 우리 포격이 시작되는 초, step은 옆 열로 옮겨 가는 간격, at은 포탄이 떨어지는 y(우리 병사 앞에서 멈춘다)
+export const SURGE = {
+  gap: 2.5, text: '총공세', aid: '지원군 도착! 모두 일어나 밀어붙여라',
+  volleys: [6, 15] as readonly number[], cols: [2, 0, 4, 1, 3] as readonly number[], at: [0.6, 1.8, 3] as readonly number[], step: 0.45, damage: 0.5, winHoldSec: 4,
+}
 // 박격포조: 자리를 잡는 y(칸), 포탄이 나는 초(이 동안 떨어질 자리가 계속 보인다)
 export const LOB = { top: 0.6, flight: 0.9 }
 // T-145 하늘을 나는 적. guns의 총은 mult배로 아프다. hover: 아군 위 이만큼(칸) 앞에서 멈춰 겨눈다, fall: 내리꽂는 초, lift: 땅에서 뜬 높이(px)
@@ -821,7 +840,7 @@ export const SUPPRESS = {
   sec: 1.6,
   immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
   perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50, commando: 14, shingung: 20 } as Partial<Record<CardKey, number>>,
-  immune: ['boss', 'shield', 'tank'] as readonly EnemyType[],
+  immune: ['boss', 'shield', 'tank', 'post'] as readonly EnemyType[],
 }
 // 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다
 export const DOWN = { baseSec: 8, stepSec: 5, hpRatio: 0.4, medicMult: 0.6 }
