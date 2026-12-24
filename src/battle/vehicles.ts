@@ -1,9 +1,10 @@
 import type { GameObjects, Scene } from 'phaser'
-import { ART, type CardKey } from '../data'
+import { ART, ELITE, LAYOUT, UI, type CardKey } from '../data'
 import { ELITE_FX } from '../data-fx'
 import { turnTo } from '../rules'
 import { art, hasArt } from './art'
-import { burst } from './fx'
+import { burst, colBand, explosion, floatText, pulse, rich } from './fx'
+import { bullet, scorch } from './fx-v2'
 
 // 정예 차량을 코드로 그린다(T-149). 위에서 내려다본 192×192 한 장을 ally_<id>_* 자리에 구워 넣으므로 피격·쓰러짐·후퇴는 그림 파일과 똑같이 움직인다
 // 진짜 그림(ally_<id>_idle)이 목록에 있으면 굽지도, 도는 포탑을 붙이지도 않는다(그림에 포탑이 함께 그려져 온다)
@@ -151,8 +152,131 @@ function bake(scene: Scene, key: string, w: number, h: number, draw: (c: Pen) =>
 }
 const dim = (c: Pen, by: number) => { c.globalCompositeOperation = 'source-atop'; c.fillStyle = `rgba(12,14,18,${by})`; c.fillRect(0, 0, SIZE, SIZE); c.globalCompositeOperation = 'source-over' }
 
+// 공격헬기: 위를 보고 나는 좁은 몸, 짧은 날개와 로켓통, 긴 꼬리
+function heliBody(c: Pen, w: number): void {
+  const x = w / 2
+  shape(c, [[x - 11, 176], [x + 11, 176], [x + 5, 300], [x - 5, 300]], C.base) // 꼬리
+  shape(c, [[x - 30, 292], [x + 30, 292], [x + 24, 304], [x - 24, 304]], C.light)
+  box(c, x + 5, 280, 7, 34, C.dark, 3)
+  shape(c, [[x - 88, 138], [x + 88, 138], [x + 84, 156], [x - 84, 156]], C.base) // 날개
+  c.fillStyle = C.edge
+  c.fillRect(x - 84, 140, 168, 2)
+  for (const s of [-1, 1]) {
+    for (const [dx, len] of [[52, 44], [76, 38]] as const) { // 로켓통과 유도탄
+      box(c, x + s * dx - 9, 120, 18, len, C.dark, 5)
+      for (const k of [-4, 1]) { c.fillStyle = C.ink; c.fillRect(x + s * dx + k, 123, 4, 4) }
+      c.fillStyle = C.gold
+      c.fillRect(x + s * dx - 8, 134, 16, 3)
+    }
+    box(c, x + s * 27 - 8, 118, 16, 58, C.light, 6) // 엔진
+    box(c, x + s * 27 - 5, 168, 10, 12, C.ink, 3)
+  }
+  shape(c, [[x - 9, 34], [x + 9, 34], [x + 20, 62], [x + 24, 120], [x + 20, 184], [x - 20, 184], [x - 24, 120], [x - 20, 62]], C.base)
+  camo(c, [[x - 18, 126, 15, 16], [x + 4, 156, 14, 12]])
+  shape(c, [[x - 9, 58], [x + 9, 58], [x + 13, 78], [x - 13, 78]], '#2d5262') // 앞 조종석
+  shape(c, [[x - 14, 83], [x + 14, 83], [x + 16, 108], [x - 16, 108]], '#2d5262')
+  c.fillStyle = C.lens
+  c.fillRect(x - 6, 61, 4, 14)
+  c.fillRect(x - 10, 87, 5, 17)
+  box(c, x - 3, 14, 6, 24, C.steel, 1) // 기관포
+  disc(c, x, 40, 7, C.dark)
+  c.fillStyle = C.gold // 정예 표시
+  for (const y of [206, 214, 222]) c.fillRect(x - 8, y, 16, 3)
+  disc(c, x, 142, 11, C.steel)
+}
+// 도는 날개: 날개마다 지나온 자리가 흐려져 있어 천천히 돌려도 빠르게 보인다
+function heliRotor(c: Pen, w: number): void {
+  const r = w / 2
+  c.translate(r, r)
+  c.fillStyle = 'rgba(20,24,28,0.10)'
+  c.beginPath()
+  c.arc(0, 0, r - 2, 0, Math.PI * 2)
+  c.fill()
+  for (let k = 0; k < 4; k++) {
+    for (let i = 0; i < 9; i++) {
+      c.fillStyle = `rgba(24,28,32,${0.2 - i * 0.02})`
+      c.beginPath()
+      c.moveTo(0, 0)
+      c.arc(0, 0, r - 3, -0.075 * (i + 1), -0.075 * i)
+      c.fill()
+    }
+    c.fillStyle = 'rgba(28,32,36,0.8)'
+    c.fillRect(6, -4, r - 10, 8)
+    c.fillStyle = 'rgba(255,214,90,0.9)'
+    c.fillRect(r - 20, -4, 12, 8)
+    c.rotate(Math.PI / 2)
+  }
+  disc(c, 0, 0, 9, C.dark)
+}
+const HELI = 'code_heli'
+
+// 헬기 한 대가 방어선 뒤에서 앞으로 난다. 탄이 떨어지는 자리는 언제나 몸보다 lead만큼 앞이라 판정(elites.ts)과 같은 때에 지나간다. x는 화면 자리
+// armed가 아니면 쏘지 않고 지나가기만 한다(합류할 때)
+export function heliPass(scene: Scene, x: number, top: number, line: number, armed = true): void {
+  const h = ELITE_FX.heli
+  const { delay, sweep } = ELITE.heli
+  const speed = (line - top) / sweep // 초당 px
+  const at = (sec: number) => line - speed * (sec - delay) + h.lead
+  const total = delay + (line + h.lead + h.over) / speed
+  const shadow = scene.add.image(x, 0, HELI).setTint(0).setAlpha(h.shadow.alpha).setScale(h.scale * h.shadow.scale).setDepth(h.shadow.depth)
+  const body = scene.add.image(x, 0, HELI).setScale(h.scale).setDepth(h.depth)
+  const rotor = scene.add.image(x, 0, `${HELI}_rotor`).setScale(h.scale).setDepth(h.depth)
+  const hub = (142 - h.h / 2) * h.scale
+  const dust = h.wash.color[scene.data.get('ground') as string] ?? h.wash.color.gate!
+  if (armed) {
+    const band = colBand(scene, x, top, line, ELITE.heli.half * 2 * LAYOUT.cell, h.lane.color, h.lane.alpha)
+    scene.tweens.add({ targets: band, alpha: 0, delay: delay * UI.fx.msPerSec, duration: h.lane.ms, onComplete: () => band.destroy() })
+  }
+  let blown = -1
+  scene.tweens.addCounter({
+    from: 0, to: total, duration: total * UI.fx.msPerSec,
+    onUpdate: (t) => {
+      const sec = t.getValue() ?? 0, y = at(sec), sway = Math.sin(sec * 3.1) * h.sway
+      body.setPosition(x + sway, y).setRotation(sway * 0.004)
+      rotor.setPosition(x + sway, y + hub).setRotation(sec * h.spin)
+      shadow.setPosition(x + sway + h.shadow.dx, y + h.shadow.dy)
+      const n = Math.floor(sec / h.wash.gap)
+      if (n === blown || y > scene.scale.height + h.h) return
+      blown = n
+      const p = h.wash
+      for (const s of [-1, 1]) {
+        const o = { from: p.from, to: p.to, ms: p.ms, alpha: p.alpha, color: dust, solid: true, depth: h.shadow.depth, turn: n }
+        pulse(scene, 'big', 'puff', x + s * (p.dx + (n % 3) * p.push / 3), y + h.shadow.dy / 2 + (n % 2) * 30, o)
+      }
+      if (n % 4 === 0 && rich()) pulse(scene, 'big', 'ring', x, y, { ...p.ring, color: dust, solid: true, depth: h.shadow.depth })
+    },
+    onComplete: () => { for (const o of [shadow, body, rotor]) o.destroy() },
+  })
+}
+
+// 기관포 자국 한 쌍: 기수에서 예광탄이 나와 땅에 두 줄로 찍힌다. n은 몇 번째 자국인가
+export function heliShot(scene: Scene, x: number, y: number, n: number): void {
+  const h = ELITE_FX.heli, g = h.gun
+  const nose = y + h.lead + h.noseDy * h.scale
+  pulse(scene, 'shots', 'glow', x, nose, g.flash)
+  for (const s of [-1, 1]) {
+    const [px, py] = [x + s * g.dx + (((n * 7) % 5) - 2) * g.jitter / 2, y + (s > 0 ? g.jitter : -g.jitter)]
+    bullet(scene, x + s * 4, nose, px, py, { side: 'ally', kind: 'heavy', color: ELITE_FX.shot.heli })
+    pulse(scene, 'shots', 'star', px, py, g.star)
+    burst(scene, 'dirt', px, py, g.dirt)
+    if ((n + (s > 0 ? 1 : 0)) % 2) scorch(scene, px, py, g.scorch)
+  }
+}
+export const heliBoom = (scene: Scene, x: number, y: number): void => { explosion(scene, x, y, ELITE_FX.heli.gun.boom); burst(scene, 'spark', x, y) }
+
+// 관제관이 무전으로 부르는 순간
+export function heliCall(scene: Scene, x: number, y: number): void {
+  const { text, color, dy, ring } = ELITE_FX.heli.call
+  pulse(scene, 'big', 'ring', x, y, ring)
+  pulse(scene, 'big', 'ring', x, y, { ...ring, delay: 180 })
+  floatText(scene, x, y + dy, text, color, UI.fx.fxDepth, UI.fx.popupRise, UI.fx.popupMs * 1.6)
+}
+
 // create에서 그림을 읽은 뒤 한 번. 없는 차량 그림만 채운다
 export function bakeVehicles(scene: Scene): void {
+  const { w, h, rotor } = ELITE_FX.heli
+  bake(scene, HELI, w, h, (c) => heliBody(c, w))
+  bake(scene, `${HELI}_rotor`, rotor, rotor, (c) => heliRotor(c, rotor))
   for (const id of Object.keys(ELITE_FX.vehicle) as Vehicle[]) {
     if (hasArt(`ally_${id}_idle`)) continue
     const { hull, gun } = PAINT[id]

@@ -342,7 +342,7 @@ export const scorchAlpha = (i: number, n: number): number => {
 
 // 정예 병과의 모습(T-144). standIn: 전용 그림(ally_<정예>_*)이 없을 때 빌려 쓰는 병장 그림과 그 위에 입히는 금색
 export const ELITE_FX = {
-  standIn: { commando: 'rifle', shingung: 'sniper', k9: 'mortar', ugv: 'mg' },
+  standIn: { commando: 'rifle', shingung: 'sniper', k9: 'mortar', ugv: 'mg', heli: 'signal' },
   tint: 0xffd070,
   enterSec: 1.4, // 등장 장면의 길이(실제 초). enterGuard초 뒤부터 눌러서 넘긴다
   enterGuard: 0.3,
@@ -360,7 +360,7 @@ export const ELITE_FX = {
   bodyMin: 128, // 사람 그림의 높이
   bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
   // 총구와 탄 색: 특임대원 청백, 신궁 연두(붉은색은 적의 공격에만 쓴다)
-  shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0, ugv: 0xffe9a0 },
+  shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0, ugv: 0xffe9a0, heli: 0xffe6a8 },
   muzzle: { star: { from: 40, to: 104, ms: 110, alpha: 0.95 }, ring: { from: 16, to: 70, ms: 170, alpha: 0.8 } },
   // 코드로 그린 차량(battle/vehicles.ts). pivotY: 포탑 축의 그림 속 y, reach: 축에서 총구까지(px), swing: 좌우로 도는 한계(라디안), turn: 초당 도는 각, kick: 쏠 때 밀리는 px, track: 지나온 자국
   vehicle: {
@@ -369,6 +369,17 @@ export const ELITE_FX = {
   },
   paint: { ink: '#14170f', base: '#66733f', light: '#87965a', edge: '#b4c07f', dark: '#3a4227', camo: '#4c562f', tire: '#23262a', tread: '#43484d', steel: '#565c63', shine: '#a9b2b8', gold: '#ffcf4a', lamp: '#fff1b0', glass: '#8d9a78', lens: '#7fe3ff' },
   clank: { hit: { n: 5, spread: 26, y: -14 }, wreck: { cinder: 9, cloud: 6 } },
+  // 공격헬기: 그림자가 앞서가고, 몸은 조준 예고(fxDepth) 아래로 난다. lead: 탄이 떨어지는 자리보다 뒤에 있는 px, over: 화면 밖 여유
+  heli: {
+    w: 260, h: 330, rotor: 300, scale: 1.12, depth: 49, lead: 330, over: 230, sway: 12, spin: 17, noseDy: -128, gunDx: 0,
+    shadow: { dx: 46, dy: -200, scale: 0.92, alpha: 0.34, depth: 11 },
+    lane: { color: 0xffd76a, alpha: 0.13, ms: 700 },
+    call: { text: '공격헬기 진입!', color: '#ffe9a6', dy: -92, ring: { from: 30, to: 190, ms: 620, alpha: 0.9, color: 0xffe08a } },
+    // 바람: 땅에서 양옆으로 밀려나는 먼지·눈·물보라. gap은 초
+    wash: { gap: 0.075, dx: 62, push: 100, from: 46, to: 170, ms: 620, alpha: 0.62, color: { gate: 0xc9b68c, hill: 0xffffff, bridge: 0xcfeaff } as Record<string, number>, ring: { from: 120, to: 330, ms: 480, alpha: 0.32, flat: 0.6 } },
+    // 기관포: 두 줄로 찍히는 자국
+    gun: { dx: 40, jitter: 13, scorch: 26, star: { from: 30, to: 84, ms: 130, alpha: 0.95, color: 0xfff0b8 }, flash: { from: 50, to: 130, ms: 90, alpha: 0.85, color: 0xffe6a0 }, dirt: 3, boom: 0.62 },
+  },
   // 공중 격추: 꼬리 연기를 남기는 유도탄과 맞은 자리의 흰 고리
   sam: { scale: 1.1, tint: 0xeafff4, glowPx: 90, glowColor: 0xbfffe0, trailPx: 9, ring: { from: 30, to: 210, ms: 360, alpha: 0.95, color: 0xe8fff2 }, sparks: 12, blast: 0.7, text: '격추!', textDy: -70, textColor: '#d8ffe8' },
   // 자주포가 쏠 때: 포구(몸 중심에서)와 흙먼지, 내 포격과 헷갈리지 않게 옅은 예고선

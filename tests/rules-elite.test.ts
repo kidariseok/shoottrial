@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
 import { CARD_KEYS, CARDS, COMBAT, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, turnTo, unitInfoRows, waveHp } from '../src/rules'
+import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, strafed, strafeLane, suppressAmount, turnTo, unitInfoRows, waveHp } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -27,7 +27,7 @@ describe('병과 레벨', () => {
   })
 })
 
-const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9', 'ugv']
+const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9', 'ugv', 'heli']
 describe('정예 병과의 틀', () => {
   it('보통 병과 목록(상점·해금·시너지)에 섞이지 않는다', () => {
     expect(CARD_KEYS).toHaveLength(12)
@@ -110,5 +110,26 @@ describe('무인전투차', () => {
     expect(turnTo(0, 1, 0.4)).toBeCloseTo(0.4)
     expect(turnTo(0.9, 1, 0.4)).toBe(1)
     expect(turnTo(3, -3, 0.1)).toBeCloseTo(3.1)
+  })
+})
+
+describe('항공 관제관의 헬기', () => {
+  const foe = (col: number, y: number, o: { type?: 'infantry' | 'tank'; aiming?: boolean; hp?: number } = {}) => ({ col, y, hp: 10, gone: false, type: 'infantry' as 'infantry' | 'tank', aiming: false, ...o })
+  it('적이 가장 많은 두 열 사이로 지나가고, 적이 드물면 아껴 둔다', () => {
+    expect(strafeLane([foe(0, 1), foe(3, 1), foe(4, 2), foe(4, 3), foe(3, 3)])).toBe(3.5)
+    expect(strafeLane([foe(0, 1), foe(4, 2)])).toBeNull()
+    expect(strafeLane([])).toBeNull()
+  })
+  it('여럿이 조준하거나 우두머리가 있으면 적이 적어도 부른다', () => {
+    expect(strafeLane([foe(0, 1, { aiming: true }), foe(1, 2, { aiming: true })])).toBe(0.5)
+    expect(strafeLane([foe(0, 1, { aiming: true })])).toBeNull()
+    expect(strafeLane([foe(2, 1, { type: 'tank' })])).not.toBeNull()
+  })
+  it('한 번 지나갈 때 길 위의 적이 빠짐없이 한 번씩만 맞는다', () => {
+    const foes = [0.1, 1.3, 2.75, 4, 6.9].map((y) => foe(2, y)), off = foe(4, 3), done = new Set<(typeof foes)[number]>()
+    const hits: unknown[] = []
+    for (let y = 7; y >= 0; y -= ELITE.heli.step) for (const f of strafed([...foes, off], 1.5, y, done)) { done.add(f); hits.push(f) }
+    expect(hits).toHaveLength(foes.length)
+    expect(done.has(off)).toBe(false)
   })
 })

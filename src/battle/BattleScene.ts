@@ -19,7 +19,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
-import { bakeVehicles, gunMouth, kickGun } from './vehicles'
+import { bakeVehicles, gunMouth, heliPass, kickGun } from './vehicles'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
@@ -891,6 +891,7 @@ export class BattleScene extends Scene {
     this.supply -= CARDS[card].cost
     this.elite = null
     this.board.place('bench', free, { card, rank: ELITE.rank })
+    this.data.set('ground', this.stage.ground) // 헬기 바람이 일으키는 것: 먼지·눈·물보라
     this.log({ e: 'elite', card, wave: this.wave })
     this.syncShop()
     this.meeting = true
@@ -907,7 +908,9 @@ export class BattleScene extends Scene {
     ui.eliteEntrance(null)
     this.meeting = false
     if (!this.paused) this.tweens.resumeAll()
+    if (card === 'heli') heliPass(this, LAYOUT.width / 2, this.board.toScreen(0, 0).y, this.board.worldY(LAYOUT.lineY), false) // 합류하는 순간 헬기가 머리 위를 지나간다
     playSfx(BATTLE_AUDIO.elite.stamp)
+    if (card === 'heli' || card === 'k9' || card === 'ugv') playSfx(card === 'heli' ? BATTLE_AUDIO.elite.rotor : BATTLE_AUDIO.elite.engine)
     const view = this.children.list.find((o) => (o.getData?.('slot') as { unit?: Unit } | undefined)?.unit?.card === card) as GameObjects.Container | undefined
     if (view) promoteFx(this, view.x, view.y, ELITE.rank)
     this.introduce(card)
