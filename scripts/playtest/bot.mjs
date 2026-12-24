@@ -99,7 +99,7 @@ async function run(o) {
     if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
     if (aims.length >= 2 && s.rockets.length + aims.filter((e) => e.type === 'rpg').length >= 2) s.takeCover() }
   let called // 정예를 부른 웨이브
-  const spare = () => s.supply - (o.elite && !called ? Math.max(0, CARDS[o.elite].cost - D.ECONOMY.baseIncome - D.ECONOMY.earlyBonus) : 0) // 다음 준비 단계에 정예를 부를 몫은 남기고 쓴다
+  const spare = () => s.supply - (o.elite && !called && s.wave > 1 ? Math.max(0, CARDS[o.elite].cost - D.ECONOMY.baseIncome - D.ECONOMY.earlyBonus) : 0) // 첫 웨이브에는 다 쓰고, 둘째부터는 다음 준비 단계에 정예를 부를 몫을 남긴다
   const callElite = () => { // 사람처럼 첫 웨이브는 병사로 막고, 그 뒤 살 수 있게 되는 첫 준비 단계에 부른다. 등장 장면은 시간을 흘려 끝낸다
     if (!o.elite || !s.elite || s.wave < 2 || s.supply < CARDS[o.elite].cost) return
     called = s.wave

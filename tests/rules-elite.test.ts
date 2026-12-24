@@ -79,6 +79,7 @@ describe('신궁 사수의 표적', () => {
     expect(nextRocket([{ left: 0.3 }, { left: 0.1 }, { left: 0.2 }])).toBe(1)
     expect(nextRocket([{ left: 0 }, { left: 0.05, coverDmg: 200 }])).toBe(-1)
     expect(nextRocket([])).toBe(-1)
+    expect(nextRocket([{ left: 0.1, shown: { peak: 200 } }, { left: 0.3, shown: {} }])).toBe(1) // 박격포·초소의 포탄은 못 떨어뜨린다
   })
   it('드론은 방어선에 가까운 것부터 노리고, 땅의 적은 날아다니는 적으로 치지 않는다', () => {
     const at = (type: 'drone' | 'infantry', y: number, hp = 10) => ({ col: 1, y, hp, gone: false, type })
