@@ -559,6 +559,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
         const slot = active.getData('slot') as Slot
         scene.tweens.killTweensOf(active)
         active.setPosition(slot.x, slot.y).setDepth(0)
+        syncPlate(active) // 멈춘 동안에는 매 프레임 맞추지 않는다
       }
       active = null
       hover = null

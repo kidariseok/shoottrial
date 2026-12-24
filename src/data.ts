@@ -332,7 +332,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
+  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, warnLineW: 5, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
