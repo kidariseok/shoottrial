@@ -37,6 +37,7 @@ export type CardKey = (typeof CARD_KEYS)[number]
 export const BATTLE_AUDIO = {
   bgm: { prep: 'bgm_prep', 2: 'bgm_defcon2', 1: 'bgm_defcon1', boss: 'bgm_boss', result: 'bgm_result' },
   amb: 'amb_snow',
+  gust: 'sfx_wind', // 눈보라가 불기 시작할 때
   enemy: {
     infantry: 'sfx_enemy_rifle', assault: 'sfx_enemy_rifle', shield: 'sfx_enemy_rifle', sapper: 'sfx_enemy_rifle', commander: 'sfx_enemy_rifle',
     mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog',
@@ -487,6 +488,16 @@ export const SCOUT = {
   strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
 }
 
+// 눈보라 예보(V2-DESIGN §6.9 전선 2). 정찰 보고 바로 아래 붙는다. 배율은 stages.ts의 BLIZZARD
+export const FORECAST = {
+  text: {
+    next: { head: '다음 웨이브 눈보라', tip: 'K9 포격을 아껴 두세요' },
+    now: { head: '눈보라가 온다', tip: '모두 걸음과 사격이 느려져요. 수류탄·K9은 그대로!' },
+    storm: { head: '눈보라', tip: '' },
+  },
+  w: 640, h: 44, pad: 6, bg: 0x14202e, bgAlpha: 0.88, edge: 0x9fd4ff, headPx: 28, tipPx: 25, headColor: '#cfeaff', tipColor: '#ffffff', flake: 11,
+}
+
 // 조준·거치하는 적에게 누구나 할 수 있는 대응. 결과 화면(goals.waveAdvice)도 같은 말을 쓴다
 export const AIM_TIP = '조준하면 바로 누르세요. 공격이 끊깁니다.'
 
@@ -838,6 +849,11 @@ export const V2_FX = {
   },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
+  // 엄폐물 위의 눈: 온전·반파·파괴마다 [x, y, 폭, 두께](엄폐물 중심 기준 px)
+  snowCap: {
+    sandbag: [[[-46, -32, 34, 10], [-20, -38, 42, 12], [16, -32, 32, 10]], [[-42, -20, 28, 8], [6, -24, 30, 8]], [[-30, 4, 22, 6], [10, 6, 20, 6]]],
+    rubble: [[[-40, -22, 30, 11], [-14, -34, 38, 12], [20, -20, 26, 10]], [[-36, -12, 26, 9], [4, -18, 30, 9]], [[-28, 6, 24, 6], [8, 8, 22, 6]]],
+  } as Record<'sandbag' | 'rubble', readonly (readonly (readonly [number, number, number, number])[])[]>,
   bar: { w: 72, h: 5, gap: 22 },
   rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
   down: { text: '복귀', unit: '초', color: '#ffe9a8', background: '#141c26', padding: { x: 6, y: 3 }, fontPx: 24, dy: -4 },

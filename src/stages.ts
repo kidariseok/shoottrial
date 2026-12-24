@@ -25,9 +25,32 @@ export const WAVES: readonly WaveDef[] = [
 // v2 §2 적 잔해 [열, y칸]. 웨이브마다 새로 놓인다
 export const RUBBLE: readonly (readonly [number, number])[] = [[0, 2.4], [2, 1.9], [4, 2.4]]
 
+// 전선 2 눈마루 고지(T-141). 웨이브마다 성격이 하나씩 뚜렷하다. 새 적은 다음 티켓에서 넣는다
+const none: WaveDef = { infantry: 0, assault: 0, shield: 0, marksman: 0, dog: 0, dogPlus: 0, rpg: 0, boss: 0, convoys: 0, gas: 0, flag: false, mgteam: 0, sapper: 0, commander: 0 }
+export const HILL_WAVES: readonly WaveDef[] = [
+  { ...none, infantry: 4, assault: 1 }, // 척후
+  { ...none, infantry: 2, dog: 7 }, // 군견 떼
+  { ...none, infantry: 3, convoys: 2 }, // 종대 돌격
+  { ...none, infantry: 5, assault: 5, sapper: 1 }, // 눈보라 ①: 바람을 타고 오는 돌격병
+  { ...none, infantry: 7, shield: 3, rpg: 3, boss: 1, flag: true }, // 장갑차와 방패
+  { ...none, infantry: 6, shield: 8, mgteam: 2, commander: 1 }, // 방패 벽
+  { ...none, infantry: 4, assault: 5, dog: 10, sapper: 3, rpg: 3 }, // 눈보라 ②: 군견과 폭파조
+  { ...none, infantry: 3, assault: 9, marksman: 5, rpg: 5, commander: 1 }, // 저격 사이로 뛰어드는 돌격병
+  { ...none, infantry: 4, shield: 5, dogPlus: 5, rpg: 5, mgteam: 2, commander: 2, convoys: 3 }, // 눈보라 ③: 종대 총공세
+  { ...none, infantry: 5, assault: 5, shield: 5, marksman: 4, dogPlus: 6, rpg: 7, boss: 2, gas: 1, flag: true, mgteam: 3, sapper: 2, commander: 2 }, // 장갑차 둘
+]
+// 고지라 바위와 눈더미가 많다. 위병소(3개)와 다른 자리의 V자 다섯 개
+export const HILL_RUBBLE: readonly (readonly [number, number])[] = [[0, 1.5], [1, 2.6], [2, 1.6], [3, 2.6], [4, 1.5]]
+
+// 눈보라: 정해진 웨이브 동안 양쪽 모두의 걸음(walk)과 사격(fire)에 곱한다. 적의 사거리, 수류탄, K9, 지뢰, 엄폐는 그대로다
+export const BLIZZARD = { walk: 0.7, fire: 0.8 }
+export type Wind = { walk: number; fire: number }
+
 // 전선마다의 판(FRONTS 순서, V2-DESIGN §6.9). 아직 없는 전선은 위병소 표를 쓴다. 전선을 더하면 data-career.ts의 ready도 켠다
-export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain' }
+// ground: 배경과 하늘(data-fx.ts의 GROUNDS). blizzard: 눈보라가 부는 웨이브 번호
+export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain'; ground: 'gate' | 'hill'; blizzard: readonly number[] }
 export const STAGES: readonly StageDef[] = [
-  { waves: WAVES, rubble: RUBBLE, weather: 'none' },
+  { waves: WAVES, rubble: RUBBLE, weather: 'none', ground: 'gate', blizzard: [] },
+  { waves: HILL_WAVES, rubble: HILL_RUBBLE, weather: 'snow', ground: 'hill', blizzard: [4, 7, 9] },
 ]
 export const stageOf = (front: number): StageDef => STAGES[front] ?? STAGES[0]!

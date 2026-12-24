@@ -261,7 +261,7 @@ type Stage = {
   flashes: Map<string, number[]> // 넓은 번쩍임(wide)·총구 빛(muzzle)과, 계급으로 커진 빛의 자리별 시각
   focused: { x: number; y: number; at: number } | null // 마지막 집중 사격 자리와 시각. 같은 순간의 제압이 저지인지 가린다
   said: number // 제압 글자를 마지막으로 띄운 시각
-  weather: { kind: string; emitter: Emitter; lifeMs: number } | null
+  weather: { kind: string; emitter: Emitter; lifeMs: number; veil?: GameObjects.TileSprite } | null // veil: 눈보라의 바람 줄기
   born: number // 첫 프레임 시각(ms)
   since: number // 프레임을 세기 시작한 시각(ms)
   frames: number

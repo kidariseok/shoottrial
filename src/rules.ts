@@ -48,7 +48,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   ENEMY_KEYS,
 } from './data'
 import { FRONT_UNLOCKS } from './data-career'
-import { STAGE1, WAVES } from './stages'
+import { BLIZZARD, STAGE1, WAVES, type StageDef, type Wind } from './stages'
 
 export type Unit = { card: CardKey; rank: number; spec?: Specialty; copies?: number } // copies: 겹친 장수. 없으면 그 계급이 되는 데 드는 장수로 본다
 export type Cell = { x: number; y: number; free: boolean }
@@ -446,6 +446,13 @@ export function gasPlan(wave: number, plan: SpawnEvent[], rand: () => number, ex
     row: Math.floor(rand() * (LAYOUT.deployRows - GAS.size + 1)),
   })).sort((a, b) => a.t - b.t)
 }
+
+// 눈보라(전선 2): 부는 웨이브면 걸음·사격 배율, 아니면 1
+const CALM: Wind = { walk: 1, fire: 1 }
+export const windOf = (st: StageDef, wave: number): Wind => (st.blizzard.includes(wave) ? BLIZZARD : CALM)
+// 준비 단계의 예보: 이번 웨이브면 now, 다음 웨이브면 next(K9 포격을 아껴 둘 수 있게)
+export const blizzardSoon = (st: StageDef, wave: number): 'now' | 'next' | null =>
+  st.blizzard.includes(wave) ? 'now' : st.blizzard.includes(wave + 1) ? 'next' : null
 
 // GDD §5.3. 화학병 범위(칸): 상병 이상은 넓다
 export function chemReach(rank: number, spec?: Specialty): number {
