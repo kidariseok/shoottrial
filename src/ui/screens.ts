@@ -872,13 +872,7 @@ export function banner(text: string, kind: 'flag' | 'defcon' | 'info'): void {
 
   if (kind === 'defcon') {
     triggerHaptic(() => hapticNotification('error'))
-    const playOptionalSfx = playSfx as (key: string) => boolean
-    try {
-      playOptionalSfx('sfx_radio')
-      playOptionalSfx('sfx_siren')
-    } catch {
-      // sfx_radio·sfx_siren 파일이 없으면 조용히 넘어간다
-    }
+    playSfx('sfx_siren')
 
     if (defconFlashTimer !== null) {
       clearTimeout(defconFlashTimer)

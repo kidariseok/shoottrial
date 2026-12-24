@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { prefsSet } from '../src/platform'
-import { defaultSave, load, SAVE_KEY, save, type Save } from '../src/save'
+import { defaultSave, load, parseSave, SAVE_KEY, save, type Save } from '../src/save'
 
 describe('save.ts (TECH §5)', () => {
   it('저장된 값이 없으면 기본값을 반환한다', async () => {
@@ -45,5 +45,26 @@ describe('save.ts (TECH §5)', () => {
     await save(custom)
     const reloaded = await load()
     expect(reloaded).toEqual(custom)
+  })
+
+  it('편성이 없는 예전 저장은 그대로 읽힌다', () => {
+    const { squad: _none, ...old } = { ...defaultSave(), squad: undefined, name: '박일병', bestWave: 7, runs: 12, firstRun: false }
+    const loaded = parseSave(JSON.stringify(old))
+    expect(loaded).toEqual(old)
+    expect('squad' in loaded).toBe(false)
+  })
+
+  it('편성은 저장하고 다시 불러와도 같다', async () => {
+    const custom: Save = { ...defaultSave(), squad: ['rifle', 'signal'] }
+    await save(custom)
+    expect(await load()).toEqual(custom)
+  })
+
+  it('편성 형식이 틀리면 편성만 버리고 나머지 저장은 지킨다', () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const old = { ...defaultSave(), name: '박일병', bestWave: 7 }
+    for (const squad of ['x', [1], null, {}]) expect(parseSave(JSON.stringify({ ...old, squad }))).toEqual(old)
+    expect(warnSpy).not.toHaveBeenCalled()
+    warnSpy.mockRestore()
   })
 })

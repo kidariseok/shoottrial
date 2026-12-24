@@ -38,6 +38,11 @@ describe('debug 파라미터 파싱', () => {
     for (const value of ['', 'a', 'C']) expect(parseDebugParams('?spec=' + value).spec).toBeUndefined()
   })
 
+  it('squad는 쉼표로 나누고 빈 칸을 버린다', () => {
+    expect(parseDebugParams('').squad).toBeUndefined()
+    expect(parseDebugParams('?squad=rifle, mg,,cook').squad).toEqual(['rifle', 'mg', 'cook'])
+  })
+
   it('deck 파싱', () => {
     expect(parseDeck('')).toEqual([])
     expect(parseDeck('rifle:4,sniper:2,miner')).toEqual([

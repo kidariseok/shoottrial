@@ -9,20 +9,18 @@
   "support": true
  },
  {
-  "name": "숙련 10종",
+  "name": "숙련 8종(새 병과 포함)",
   "mode": "smart",
   "support": true,
   "unlocked": [
    "rifle",
-   "blower",
    "sniper",
+   "blower",
    "cook",
-   "miner",
-   "chem",
-   "medic",
-   "signal",
    "mortar",
-   "antitank"
+   "antitank",
+   "mg",
+   "engineer"
   ]
  }
 ]

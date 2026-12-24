@@ -11,6 +11,7 @@ import {
 import { GalleryScene } from './gallery'
 import { exitApp, init as initPlatform, isNative, onBack, safeRect } from './platform'
 import { load as loadSave } from './save'
+import { startSoundboard } from './soundboard'
 import { startUiDemo } from './ui/demo'
 import { bindDeploy, bindWalk, showLobby, showBriefing, startEntryFlow } from './ui/lobby'
 import { handleBack } from './ui/screens'
@@ -35,7 +36,8 @@ const isWalk = activeScene === 'walk' // T-109: 첫 실행·브리핑을 건너�
 const isLobby = activeScene === 'lobby' || isWalk
 const isUiDemo = activeScene === 'ui'
 const isDevice = activeScene === 'device'
-const isDomOnly = isUiDemo || isDevice
+const isSound = activeScene === 'sound' // T-135: 모든 소리를 눌러서 들어 본다
+const isDomOnly = isUiDemo || isDevice || isSound
 const isGallery = activeScene === 'gallery'
 const scenes = isGallery
   ? [GalleryScene, BattleScene]
@@ -292,6 +294,8 @@ async function boot(): Promise<void> {
     startUiDemo()
   } else if (isDevice) {
     await startDeviceScene()
+  } else if (isSound) {
+    startSoundboard()
   }
 
   initDebugOverlays(
