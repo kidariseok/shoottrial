@@ -105,7 +105,7 @@ export function parseDebugParams(search: string): DebugConfig {
 // 브라우저 런타임용 현재 설정
 export const debug: DebugConfig =
   typeof window !== 'undefined'
-    ? parseDebugParams(window.location.search)
+    ? parseDebugParams(window.location?.search ?? '')
     : { scene: 'battle', seed: 0 }
 
 export const rand = createRng(debug.seed)

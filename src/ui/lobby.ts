@@ -1,13 +1,17 @@
 import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
+import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
+import { debug } from '../debug'
 import { defaultSave, load, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
+import { squadPool } from '../squad'
 import { cardInfo, cardInfoDetail } from './screens'
 import {
   ALL_CARDS,
   formatBriefingText,
   getCardInitial,
   getCardName,
+  getCardRoleMeta,
   getCodexRows,
   loadAlarmFx,
   mergeUnlockedCards,
@@ -281,9 +285,28 @@ export function bindWalk(onWalk: () => void): void {
 export const getLobbySave = (): Save => currentSave
 export const isPanelOpen = (): boolean => panelOpen
 
-// 전투 투입: 걷는 화면 어디서나 같은 동작
+// 전투 투입: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
 export function deploy(): void {
+  const unlocked = squadUnlocked()
+  if (unlocked.length > SQUAD.size) openSquad(unlocked)
+  else void launch(squadPool(unlocked, currentSave.squad))
+}
+
+const squadUnlocked = (): CardKey[] => {
+  const keys = mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw())
+  return ALL_CARDS.filter((c) => debug.unlock === 'all' || keys.includes(c))
+}
+
+// 전투는 시작할 때 저장을 다시 읽는다. 편성 저장이 끝난 뒤에 넘어가야 방금 고른 편성이 쓰인다
+let launching = false
+async function launch(squad: CardKey[]): Promise<void> {
+  if (launching) return
+  launching = true
   if (currentSave.settings.haptic) void hapticImpact('heavy')
+  currentSave = { ...currentSave, squad }
+  debug.squad = undefined // 화면에서 고른 편성이 ?squad=보다 우선한다
+  await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
+  launching = false
   playBgm(null)
   closePanel()
   hideLobbyOverlay()
@@ -297,6 +320,10 @@ export async function showLobby(): Promise<void> {
   closePanel()
   hideLobbyOverlay()
   onWalkCallback?.()
+  if (debug.uiStep === 'squad') {
+    debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
+    deploy()
+  }
 }
 
 export function closePanel(): boolean {
@@ -316,6 +343,17 @@ const el = (tag: string, cls: string, text?: string): HTMLElement => {
   return e
 }
 
+// 카드 그림. 그림 파일이 없으면 머리글자가 남는다
+function cardIcon(card: CardKey): HTMLElement {
+  const icon = el('div', 'lobby-codex-icon', getCardInitial(card))
+  const image = document.createElement('img')
+  image.src = `/assets/card_${card}.png`
+  image.alt = ''
+  image.addEventListener('error', () => image.remove(), { once: true })
+  icon.appendChild(image)
+  return icon
+}
+
 function codexBody(): HTMLElement {
   const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
   const grid = el('div', 'lobby-codex-grid')
@@ -324,13 +362,8 @@ function codexBody(): HTMLElement {
     const item = el('button', `lobby-codex-card ${on ? 'unlocked' : 'locked'}`) as HTMLButtonElement
     item.type = 'button'
     item.disabled = !on
-    const icon = el('div', 'lobby-codex-icon', on ? getCardInitial(cardKey) : '🔒')
+    const icon = on ? cardIcon(cardKey) : el('div', 'lobby-codex-icon', '🔒')
     if (on) {
-      const image = document.createElement('img')
-      image.src = `/assets/card_${cardKey}.png`
-      image.alt = ''
-      image.addEventListener('error', () => image.remove(), { once: true })
-      icon.appendChild(image)
       item.addEventListener('click', () => cardInfoDetail(cardKey, 1, {
         name: cardKey === 'rifle' ? currentSave.name : undefined,
         rows: getCodexRows(cardKey),
@@ -427,7 +460,7 @@ function adminBody(): HTMLElement {
   const credits = el('footer', 'lobby-credits')
   credits.append(
     el('div', '', '이 게임은 허구이며 실제 인물·부대·사건과 관계없습니다.'),
-    el('div', '', '일부 그래픽은 생성형 AI로 제작되었습니다.'),
+    el('div', '', '일부 그래픽과 소리는 생성형 AI로 제작되었습니다.'),
     el('div', '', '오픈소스: Phaser (MIT) · Capacitor (MIT)')
   )
   box.append(grid, links, credits)
@@ -474,10 +507,13 @@ const PANELS: Record<PanelKind, { title: string; body: () => HTMLElement }> = {
 
 // 구역 앞에서 "열기"를 누르면 걷는 화면 위에 패널을 띄운다. 바깥을 누르거나 닫기를 누르면 닫힌다
 export function openPanel(kind: PanelKind): void {
+  showPanel(PANELS[kind].title, PANELS[kind].body())
+}
+
+function showPanel(title: string, ...body: HTMLElement[]): void {
   const wrap = ensureOverlay()
   if (!wrap) return
   if (currentSave.settings.haptic) void hapticSelection()
-  const def = PANELS[kind]
   wrap.innerHTML = ''
   wrap.className = 'ui-lobby-overlay mode-panel'
   const card = el('div', 'lobby-panel-card')
@@ -485,13 +521,61 @@ export function openPanel(kind: PanelKind): void {
   const close = el('button', 'mil-btn lobby-panel-close', '닫기') as HTMLButtonElement
   close.type = 'button'
   close.addEventListener('click', () => closePanel())
-  head.append(el('h2', 'lobby-section-title', def.title), close)
-  card.append(head, def.body())
+  head.append(el('h2', 'lobby-section-title', title), close)
+  card.append(head, ...body)
   wrap.addEventListener('click', (e) => {
     if (e.target === wrap) closePanel()
   })
   wrap.appendChild(card)
   panelOpen = true
+}
+
+// 출전 편성(V2-DESIGN §6.4): 지난 편성이 골라진 채로 열린다. 닫으면 고친 내용은 버린다
+function openSquad(unlocked: CardKey[]): void {
+  const picked = new Set<CardKey>(squadPool(unlocked, debug.squad ?? currentSave.squad))
+  const grid = el('div', 'lobby-codex-grid squad-grid')
+  const foot = el('div', 'squad-foot')
+  const count = el('strong', 'squad-count')
+  const note = el('p', 'squad-note')
+  note.setAttribute('role', 'status')
+  const go = el('button', 'mil-btn action-go squad-go', '이대로 출전') as HTMLButtonElement
+  go.type = 'button'
+  go.addEventListener('click', () => void launch(squadPool(unlocked, [...picked])))
+
+  const paint = (warning?: string): void => {
+    const left = SQUAD.size - picked.size
+    count.textContent = `${picked.size} / ${SQUAD.size}`
+    note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
+    note.classList.toggle('warn', warning !== undefined)
+    go.disabled = left > 0
+  }
+
+  for (const card of unlocked) {
+    const fixed = card === ROOKIE.card
+    const role = getCardRoleMeta(card)
+    const item = el('button', 'lobby-codex-card unlocked squad-card') as HTMLButtonElement
+    item.type = 'button'
+    item.setAttribute('aria-pressed', String(picked.has(card)))
+    item.append(
+      cardIcon(card),
+      el('div', 'lobby-codex-name', getCardName(card)),
+      el('div', 'lobby-codex-sub', `보급 ${CARDS[card].cost} · ${role.role}`),
+      el('div', 'lobby-codex-sub', fixed ? '고정 · 시작 신병' : role.summary)
+    )
+    item.addEventListener('click', () => {
+      if (fixed) return paint('소총수는 시작 신병과 합쳐야 해서 늘 함께 갑니다.')
+      if (!picked.has(card) && picked.size >= SQUAD.size) return paint(`${SQUAD.size}종이 찼습니다. 뺄 병과를 먼저 누르세요.`)
+      if (!picked.delete(card)) picked.add(card)
+      item.setAttribute('aria-pressed', String(picked.has(card)))
+      if (currentSave.settings.haptic) void hapticSelection()
+      paint()
+    })
+    grid.appendChild(item)
+  }
+
+  paint()
+  foot.append(count, note, go)
+  showPanel('출전 편성', grid, foot)
 }
 
 export async function startEntryFlow(initialSave?: Save): Promise<void> {

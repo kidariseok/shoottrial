@@ -1517,6 +1517,94 @@ body { height: 100dvh; }
   opacity: 0.5;
 }
 
+/* T-134 출전 편성: 제목과 출전 버튼은 고정하고 카드 목록만 스크롤한다 */
+.lobby-panel-card:has(.squad-grid) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.lobby-panel-card:has(.squad-grid) .lobby-panel-close {
+  min-width: 56px;
+  min-height: 44px;
+}
+
+.squad-grid {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  align-content: start;
+  padding: 3px;
+}
+
+.squad-card {
+  position: relative;
+}
+
+.squad-card[aria-pressed='false'] .lobby-codex-icon {
+  opacity: 0.5;
+}
+
+.squad-card[aria-pressed='true'] {
+  border-color: var(--gold-bright);
+  background: var(--olive-panel-light);
+}
+
+.squad-card[aria-pressed='true']::after {
+  content: '✓';
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--gold-bright);
+  color: var(--outline-dark);
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 20px;
+}
+
+.squad-card[aria-pressed='true'] .lobby-codex-sub {
+  color: var(--text-cream);
+}
+
+.squad-foot {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 8px 12px;
+  padding-top: 10px;
+}
+
+.squad-count {
+  font-size: 20px;
+  color: var(--gold-bright);
+  white-space: nowrap;
+}
+
+/* 두 줄 안내가 떠도 버튼이 움직이지 않게 자리를 잡아 둔다 */
+.squad-note {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  font-size: 13px;
+  line-height: 18px;
+  color: var(--text-cream);
+}
+
+.squad-note.warn {
+  color: var(--gold-bright);
+  font-weight: 700;
+}
+
+.squad-go {
+  grid-column: 1 / -1;
+  min-height: 52px;
+  font-size: 16px;
+}
+
 /* T-110 야간 작전(시안 A) 전투 화면: 금테 버튼·체력 막대·카드 그림 칸 */
 .mil-btn {
   border: 2px solid var(--gold);
