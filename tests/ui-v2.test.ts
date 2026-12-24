@@ -98,7 +98,7 @@ describe('결과 화면 한 줄', () => {
     expect(resultHighlight(false, { ...FIGHT, synergies: [], orders }, [lost(1), clear(1), shot(1)])).toBeNull()
     expect(resultHighlight(false, FIGHT, [lost(1), clear(1)])).toContain('소총수 4명')
     expect(resultHighlight(false, FIGHT, [lost(1), { e: 'merge', card: 'mg', rank: 3 }, { e: 'merge', card: 'sniper', rank: 4 }])).toBe('저격수 한 명을 병장까지 키움')
-    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), lost(3), clear(3)])).toBe('2웨이브까지 저지선을 하나도 잃지 않음')
+    expect(resultHighlight(false, FIGHT, [clear(1), clear(2), lost(3), clear(3)])).toBe('2웨이브까지 저지선을 모두 지킴')
     expect(resultHighlight(false, FIGHT, [clear(1), clear(2), shot(2), shot(6)])).toBe('K9 포격 한 번으로 적 6명 격퇴')
   })
 
@@ -354,7 +354,9 @@ describe('전투 화면 동작', () => {
     screens.result({ win: false, wave: 4, kills: 37 }, vi.fn(), vi.fn())
     expect(ui.all('result-num').map((n) => n.textContent)).toEqual(['4 / 10', '37명'])
     expect(ui.all('result-step').map((s) => s.className.replace('result-step', '').trim())).toEqual(['done', 'done', 'done', 'lost', '', '', '', '', '', ''])
-    expect(ui.one('result-best').textContent).toContain('소총수 4명')
+    expect(ui.all('result-best')).toHaveLength(0) // 판 기록이 없으면 내세울 것도 없다
+    screens.result({ win: true, wave: 10, kills: 37 }, vi.fn(), vi.fn())
+    expect(ui.one('result-best').textContent).toContain('하나도 잃지 않고')
     screens.result({ win: false, wave: 4, kills: 37, gaveUp: true }, vi.fn(), vi.fn())
     expect(ui.all('result-best')).toHaveLength(0)
     expect(ui.all('result-tip')).toHaveLength(0)

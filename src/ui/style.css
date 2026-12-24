@@ -1680,3 +1680,4 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
 .recent-run.win .recent-result { color: var(--gold-bright); }
 .recent-run:not(.win) .goal-bar span.on { background: var(--text-dim); }
 .recent-wave, .recent-time { text-align: right; font-variant-numeric: tabular-nums; }
+.recent-empty, .result-record, .result-best { word-break: keep-all; }

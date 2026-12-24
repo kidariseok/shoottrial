@@ -375,7 +375,7 @@ export function resultHighlight(win: boolean, last: Hud | null, events: readonly
   if (hit >= FEAT.supportKills) return `K9 포격 한 번으로 적 ${hit}명 격퇴`
   const firstLoss = Math.min(Infinity, ...events.map((e) => (e.e === 'line_lost' ? e.wave : Infinity)))
   const held = events.flatMap((e) => (e.e === 'wave_clear' && e.wave < firstLoss ? [e.wave] : []))
-  if (held.length >= FEAT.heldWaves) return `${Math.max(...held)}웨이브까지 저지선을 하나도 잃지 않음`
+  if (held.length >= FEAT.heldWaves) return `${Math.max(...held)}웨이브까지 저지선을 모두 지킴`
   const top = events.find((e) => e.e === 'merge' && e.rank === RANKS.max)
   if (top?.e === 'merge') return `${getCardName(top.card)} 한 명을 ${getRankName(RANKS.max)}까지 키움`
   // 연계는 켜기만 해서는 활약이 아니다. 그 편성으로 웨이브를 막아 냈을 때만
