@@ -4,8 +4,8 @@ import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
-import { awardMedals, frontOf, proveElite, recordHeld } from '../career'
-import { CAREER, FRONTS } from '../data-career'
+import { awardMedals, frontOf, levelOf, proveElite, recordHeld } from '../career'
+import { CAREER, FRONTS, LEVELS } from '../data-career'
 import { medalsEarned } from '../medals'
 import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
 import { stageOf, type StageDef } from '../stages'
@@ -24,7 +24,7 @@ import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
-import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies, type Ally } from './units'
+import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, powerOf, setPower, startWave, tickAllies, type Ally } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
@@ -147,6 +147,8 @@ export class BattleScene extends Scene {
   }
 
   // 클래스 필드 초기값은 생성자에서 한 번만 돈다. 씬 재시작은 create만 다시 부르므로 판 상태는 여기서 전부 되돌린다
+  private levels: (card: CardKey) => number = () => 1
+
   private resetRun() {
     clearAlliedActions(this)
     this.runGeneration += 1
@@ -342,6 +344,9 @@ export class BattleScene extends Scene {
     this.squad = this.training ? [ROOKIE.card] : squadPool(this.unlocked, debug.squad ?? sv.squad)
     if (!this.training && !debug.squad && debug.unlock !== 'all') sv.squad = this.squad // 디버그로 연 판은 저장된 편성을 바꾸지 않는다
 
+    const at = debug.level ? Math.min(LEVELS.max, debug.level) : 0 // ?level=3: 모든 병과. 훈련은 늘 레벨 1
+    const { levels } = sv
+    this.levels = this.training ? () => 1 : (card) => at || levelOf({ levels }, card) // 판을 시작할 때의 레벨이 끝까지 간다
     this.board = createBoard(this, {
       dy,
       ground: this.stage.ground,
@@ -360,7 +365,7 @@ export class BattleScene extends Scene {
         const signals = allies.filter((a) => a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row, alive: a.combat.alive }))
         const signalMult = entry ? signalIntervalMult(signals, entry.col, entry.row) : 1
         // 대기석 카드도 지금 배치된 병과를 기준으로 보여 준다
-        ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult, branchesOf(allies)) })
+        ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult, branchesOf(allies), powerOf(u.card)) })
       },
     })
     weather(this, this.stage.weather)
@@ -502,6 +507,7 @@ export class BattleScene extends Scene {
     playBgm(BATTLE_AUDIO.bgm.prep)
     playAmb(BATTLE_AUDIO.amb)
     this.phase = 'prep'
+    setPower(this.levels, this.wave)
     this.board.setPhase('prep')
     if (!this.supportOverride) this.supportBase = supportRefill(this.supportBase)
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)

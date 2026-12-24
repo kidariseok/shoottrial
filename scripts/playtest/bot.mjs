@@ -4,6 +4,7 @@
 // 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 한 장으로 진급하는 때는 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
 // "front": "hill"(그 전선에서 싸운다. 없으면 위병소 "gate"). 저장된 전선은 쓰지 않는다
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
+// "level": 3(모든 병과의 레벨. 없으면 1)
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(STAGES의 웨이브와 엄폐물은 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -150,6 +151,7 @@ const reset = async (o) => { const D = await import('/src/data.ts'); const dbg =
   back(D, JSON.parse(window.__O))
   window.__W ??= JSON.stringify(S.STAGES); JSON.parse(window.__W).forEach((st, i) => { st.waves.forEach((w, k) => Object.assign(S.STAGES[i].waves[k], w)); S.STAGES[i].rubble.splice(0, 99, ...st.rubble) })
   dbg.orders = o.orders
+  dbg.level = o.level // 없으면 저장된 레벨(매판 저장을 비우므로 1)
   dbg.front = o.front ?? 'gate' // 이긴 판의 저장이 다음 판의 전선을 바꾸지 않게 매판 정한다
   if (o.patch) new Function('D', 'S', o.patch)(D, S)
   localStorage.clear(); const s = window.__S; window.__N = (window.__N ?? 0) + 1; dbg.seed = o.seed * 100003 - window.__N * D.RUN.reseedStep; /* 씬이 재시작 횟수만큼 시드를 옮기므로 되돌린다: 같은 시드면 어느 페이지에서든 같은 판이다 */ s.ready = false; s.scene.resume(); s.scene.restart()

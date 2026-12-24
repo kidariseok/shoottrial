@@ -47,6 +47,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   type Mods,
   ENEMY_KEYS,
 } from './data'
+import { levelMult } from './career'
 import { FRONT_UNLOCKS } from './data-career'
 import { BLIZZARD, STAGE1, WAVES, type StageDef, type Wind } from './stages'
 
@@ -75,9 +76,12 @@ export function merge(a: Unit, b: Unit): { copies: number; rank: number } | null
   return { copies, rank: rankOf(copies) }
 }
 
-// 이등병 수치 x 1.5^(계급-1). 반올림하지 않는다
-export function stats(card: CardKey, rank: number, spec?: Specialty): { hp: number; atk: number } {
-  const m = RANKS.mult ** (clampRank(rank) - 1)
+// 그 판의 병과 레벨과 지금 웨이브. 레벨은 판을 시작할 때 정해져 바뀌지 않는다
+export type Power = { level: number; wave: number }
+export const BASE_POWER: Power = { level: 1, wave: 1 }
+// 이등병 수치 x 1.5^(계급-1) x 병과 레벨. 반올림하지 않는다. 레벨은 여기서만 곱한다
+export function stats(card: CardKey, rank: number, spec?: Specialty, level = 1): { hp: number; atk: number } {
+  const m = RANKS.mult ** (clampRank(rank) - 1) * levelMult(level)
   return { hp: CARDS[card].hp * m * (card === 'blower' && spec === 'A' ? SPECIALTIES.blower.A.hp : 1), atk: CARDS[card].atk * m }
 }
 
@@ -838,15 +842,16 @@ export function reachCells(card: CardKey, row: number): { cells: boolean[][]; at
   return { cells, at, label: aura !== undefined ? `둘레 ${aura}칸` : min ? `${min}~${max}칸` : whole ? '판 전체' : `${max}칸` }
 }
 
-export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[]): [string, string][] {
+export const num = (n: number): string => Number(n.toFixed(3)).toString()
+export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[], power = BASE_POWER): [string, string][] {
   const { card, rank, spec } = unit
-  const value = stats(card, rank, spec)
-  const num = (n: number) => Number(n.toFixed(3)).toString()
+  const value = stats(card, rank, spec, power.level)
   const rows: [string, string][] = [['최대 HP', num(value.hp)], ['직접 공격', num(value.atk)], ['공격 간격', card === 'signal' ? '직접 공격 없음' : `${num(interval(card, rank, synergyCount, defcon1, false, spec, signalMult) * branchInterval(card, branches ?? []))}초`]]
   // 전투 정보창은 지금 켜졌는지까지, 도감·상점은 조건과 효과만 보여 준다
   const branch = branchOf(card)
   const mates = BRANCHES[branch].cards.filter((c) => c !== card).map((c) => CARDS[c].name)
   rows.push([`병과 · ${BRANCHES[branch].name}`, `${branches ? (branches.includes(branch) ? '켜짐 · ' : '꺼짐 · ') : ''}짝 ${mates.join(', ')} · ${BRANCHES[branch].effect}`])
+  if (power.level > 1) rows.unshift(['병과 레벨', `Lv ${power.level} · 공격력·HP +${Math.round((levelMult(power.level) - 1) * 100)}%`])
   if (unit.copies !== undefined) rows.unshift(['겹친 장수', `${unit.copies}장 · ${stackText(unit.copies)}`])
   if (spec) rows.push(['특기', `${SPECIALTIES[card][spec].name} · ${SPECIALTIES[card][spec].description}`])
   if (card === 'cook') {

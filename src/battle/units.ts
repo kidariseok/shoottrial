@@ -1,7 +1,7 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
 import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
-import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
 import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
@@ -16,6 +16,16 @@ export type Combat = { hp: number; maxHp: number; alive: boolean; stun: number; 
 // alive는 combat.alive의 사본(rules.engageTarget이 alive 필드를 읽는다). collectAllies가 매번 채운다
 // taunt: 제설병은 살아 있는 동안 늘 도발 중이다(GDD §5.2)
 export type Ally = { unit: Unit; combat: Combat; col: number; row: number; alive: boolean; y: number; taunt: boolean; tauntReach: number; view: GameObjects.Container }
+
+// 이 판의 힘. 판을 시작할 때와 웨이브가 바뀔 때 BattleScene이 정한다. 전투와 정보창이 같은 값을 읽는다
+let levels: (card: CardKey) => number = () => 1
+let wave = 1
+export function setPower(level: (card: CardKey) => number, at: number): void {
+  levels = level
+  wave = at
+}
+export const powerOf = (card: CardKey): Power => ({ level: levels(card), wave })
+export const statsOf = (u: Unit) => stats(u.card, u.rank, u.spec, levels(u.card))
 
 const states = new WeakMap<Unit, Combat>()
 const alliesByScene = new WeakMap<Scene, Ally[]>()
@@ -53,7 +63,7 @@ function combatOf(unit: Unit): Combat {
   let c = states.get(unit)
   if (!c) {
     // ponytail: 전투 중 합성하면 새 카드는 전체 HP로 시작
-    const hp = stats(unit.card, unit.rank, unit.spec).hp
+    const hp = statsOf(unit).hp
     c = { hp, maxHp: hp, alive: true, stun: 0, cd: 0, reviveUsed: 0, protection: 0, protectionMult: 1, revived: false, downs: 0, downLeft: 0, hold: 0, pinned: 0 }
     states.set(unit, c)
   }
@@ -206,7 +216,7 @@ export function startWave(allies: Ally[], mods: Mods = orderMods([])): void {
     a.combat.downs = 0
     a.combat.hold = 0
     a.combat.pinned = 0
-    a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + mods.maxHp)
+    a.combat.maxHp = statsOf(a.unit).hp * (1 + mods.maxHp)
     a.combat.hp = a.combat.maxHp
     drawBar(a)
   }
@@ -215,7 +225,7 @@ export function startWave(allies: Ally[], mods: Mods = orderMods([])): void {
     for (const a of allies) {
       if (a === cook || !withinReach(a.col - cook.col, a.row - cook.row, CARDS.cook.range)) continue
       // ponytail: 인접 취사병 중복은 효과 한 번(add가 아니라 set)
-      a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + mods.maxHp) * (1 + ABILITY.cookBuff)
+      a.combat.maxHp = statsOf(a.unit).hp * (1 + mods.maxHp) * (1 + ABILITY.cookBuff)
       a.combat.hp = a.combat.maxHp
       drawBar(a)
     }
@@ -228,7 +238,7 @@ export function endWave(allies: Ally[]): void {
   if (scene) clearAlliedActions(scene)
   for (const a of allies) {
     const c = a.combat
-    c.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp
+    c.maxHp = statsOf(a.unit).hp
     c.hp = c.maxHp
     c.alive = true
     a.alive = true
@@ -430,7 +440,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const point = { col: target.col, y: target.y }
         const radius = mortarRadius(rank, spec)
         const screen = ctx.board.toScreen(point.col, point.y)
-        for (const offset of mortarShotOffsets(rank)) pending.shells.push({ source: a.unit, wave: ctx.wave, launchLeft: offset, ...point, left: mortarDelay(rank) + offset, radius, atk: stats(card, rank, spec).atk, vuln: spec === 'B' ? SPECIALTIES.mortar.B.vulnSec : 0, mark: mortarWarning(scene, screen.x, screen.y, radius).setVisible(offset === 0) })
+        for (const offset of mortarShotOffsets(rank)) pending.shells.push({ source: a.unit, wave: ctx.wave, launchLeft: offset, ...point, left: mortarDelay(rank) + offset, radius, atk: statsOf(a.unit).atk, vuln: spec === 'B' ? SPECIALTIES.mortar.B.vulnSec : 0, mark: mortarWarning(scene, screen.x, screen.y, radius).setVisible(offset === 0) })
         playAt(BATTLE_AUDIO.attack.mortar, a.col)
         muzzle(scene, mx, my, rank)
         act()
@@ -441,7 +451,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const first = hunterTarget('antitank', rank, a, enemies, focus)
         if (!first) break
         playAt(BATTLE_AUDIO.attack.antitank, a.col)
-        const damage = antitankDamage(stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row), first.type, counts.antitank, spec, rank)
+        const damage = antitankDamage(statsOf(a.unit).atk * chemDamageMult(chems, a.col, a.row), first.type, counts.antitank, spec, rank)
         muzzle(scene, mx, my, rank)
         if (rank >= NEW_CARDS.antitank.missileRank) {
           pending.missiles.push({ from: a, target: first, wave: ctx.wave, left: NEW_CARDS.antitank.flight, damage })
@@ -463,7 +473,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const target = seek(a, attackRange(card, spec))
         if (!target) break
         playAt(BATTLE_AUDIO.attack[a.unit.card], a.col)
-        const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
+        const atk = statsOf(a.unit).atk * chemDamageMult(chems, a.col, a.row)
         const shots = card === 'rifle' && rank >= ABILITY.corporal ? ABILITY.burstCount : 1
         muzzle(scene, mx, my, rank)
         act()
@@ -487,7 +497,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
           .sort((p, q) => dist(a, p) - dist(a, q))
         const targets = [first, ...behind]
         const tier = synergyTier('sniper', counts.sniper)
-        const atk = stats('sniper', rank).atk * chemDamageMult(chems, a.col, a.row)
+        const atk = statsOf(a.unit).atk * chemDamageMult(chems, a.col, a.row)
         targets.forEach((e, k) => {
           const dmg = sniperDamage(atk, k, rank, tier, spec)
           if (dmg <= 0) return
@@ -507,7 +517,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const targets = blowerCone(a, enemies, blowerRange(counts.blower))
         if (targets.length === 0) break
         playAt(BATTLE_AUDIO.attack.blower, a.col)
-        const atk = stats('blower', rank, spec).atk
+        const atk = statsOf(a.unit).atk
         for (const e of targets) {
           if (!e.knocked) {
             e.knocked = true
