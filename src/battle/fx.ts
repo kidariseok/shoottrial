@@ -598,7 +598,7 @@ export function flame(scene: Scene, x: number, y: number): void {
 
 // 아군 박격포의 고정 탄착점. 게임 dt 예약이 지우므로 트윈·실시간 타이머를 쓰지 않는다.
 export function mortarWarning(scene: Scene, x: number, y: number, radius: number): GameObjects.Ellipse {
-  return scene.add.ellipse(x, y, radius * LAYOUT.cell * 2, radius * LAYOUT.cell * 2, NEW_CARD_FX.mortar.color, NEW_CARD_FX.mortar.alpha)
+  return scene.add.ellipse(x, y, radius * LAYOUT.cell * 2, radius * LAYOUT.cell * 2, NEW_CARD_FX.mortar.color, NEW_CARD_FX.mortar.fill)
     .setStrokeStyle(NEW_CARD_FX.mortar.lineW, NEW_CARD_FX.mortar.color, NEW_CARD_FX.mortar.alpha).setDepth(UI.fx.fxDepth)
 }
 

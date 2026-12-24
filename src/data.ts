@@ -599,7 +599,7 @@ export const NEW_CARDS = {
 
 // 새4종 예고/소생 연출 보정값. 전투 판정에는 NEW_CARDS를 쓴다.
 export const NEW_CARD_FX = {
-  mortar: { color: 0xffe066, alpha: 0.6, lineW: 3, blastMs: 420, blastAlpha: 0.8 },
+  mortar: { color: 0xffe066, alpha: 0.6, fill: 0.1, lineW: 3 }, // fill: 원 안쪽은 옅게 칠해 밑의 적을 가리지 않는다
   medic: { color: 0x66ff99, lineW: 3, alpha: 0.75 },
 } as const
 

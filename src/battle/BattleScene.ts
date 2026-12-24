@@ -772,7 +772,9 @@ export class BattleScene extends Scene {
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
     this.tickCoach(real)
-    const dt = stopping(real) ? 0 : real * this.speed * (this.coaching === 'counter' && this.coachSlow > 0 ? COACH.slow : 1) // 히트스톱 중에는 전투 시간이 흐르지 않는다
+    const pace = this.speed * (this.coaching === 'counter' && this.coachSlow > 0 ? COACH.slow : 1)
+    this.tweens.timeScale = pace // 날아가는 그림과 판정이 같은 빠르기로 흐른다
+    const dt = stopping(real) ? 0 : real * pace // 히트스톱 중에는 전투 시간이 흐르지 않는다
     // 새 카드(도형 포함)를 기존 보드 함수 변경 없이 찾아 몸 모션만 연결한다.
     // 유닛·적은 컨테이너뿐이다. 글자·도형·파티클 수백 개를 매 프레임 복사해 훑지 않는다
     for (const child of this.children.list.filter((c) => c.type === 'Container')) {
