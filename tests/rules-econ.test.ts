@@ -56,16 +56,16 @@ describe('buyOutcome', () => {
 })
 
 describe('nextUnlock', () => {
-  it('기본 해금이면 기관총사수, 그다음은 취사병', () => {
+  it('위병소에서는 기관총사수, 대전차병, 취사병 순으로 열리고 거기서 멈춘다', () => {
     expect(nextUnlock(['rifle', 'sniper', 'blower'])).toBe('mg')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg'])).toBe('cook')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg'])).toBe('antitank')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank'])).toBe('cook')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook'])).toBeNull()
   })
-  it('취사병까지 해금이면 공병, 그다음은 지뢰설치병', () => {
-    expect(nextUnlock(['cook', 'mg', 'blower', 'rifle', 'sniper'])).toBe('engineer')
-    expect(nextUnlock(['cook', 'mg', 'engineer', 'blower', 'rifle', 'sniper'])).toBe('miner')
-  })
-  it('지뢰설치병까지 해금이면 화학병', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'cook', 'engineer', 'miner'])).toBe('chem')
+  it('다음 전선에서 이어서 열린다. 앞 전선에서 못 연 것이 먼저다', () => {
+    expect(nextUnlock(['cook', 'mg', 'antitank', 'blower', 'rifle', 'sniper'], 1)).toBe('engineer')
+    expect(nextUnlock(['cook', 'mg', 'blower', 'rifle', 'sniper'], 1)).toBe('antitank')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic'], 2)).toBe('signal')
   })
   it('모두 해금이면 null', () => {
     expect(nextUnlock([...CARD_KEYS])).toBeNull()
@@ -97,7 +97,6 @@ describe('parseUnlocked', () => {
 describe('GDD 수치 고정 (3단계)', () => {
   it('§7 해금', () => {
     expect([...UNLOCK.base].sort()).toEqual(['blower', 'rifle', 'sniper'])
-    expect(UNLOCK.order.slice(0, 5)).toEqual(['mg', 'cook', 'engineer', 'miner', 'chem'])
     expect(UNLOCK.atWave).toBe(5)
   })
   it('§10·§4.2 보상', () => {

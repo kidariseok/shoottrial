@@ -617,10 +617,9 @@ export const MINES = {
   blast: 1,
 }
 
-// GDD §7. base = 첫 판 해금, order = 웨이브 atWave 도달 때마다 하나씩 여는 순서
-export const UNLOCK: { base: readonly CardKey[]; order: readonly CardKey[]; atWave: number } = {
+// base = 첫 판 해금. 웨이브 atWave에 도달할 때마다 하나씩 연다. 여는 순서는 전선마다 다르다(data-career.ts의 FRONT_UNLOCKS)
+export const UNLOCK: { base: readonly CardKey[]; atWave: number } = {
   base: ['rifle', 'blower', 'sniper'],
-  order: ['mg', 'cook', 'engineer', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'],
   atWave: 5,
 }
 export const SQUAD = { size: 8 } // 출전 편성: 한 판에 데려가는 병과 수(V2-DESIGN §6.4)

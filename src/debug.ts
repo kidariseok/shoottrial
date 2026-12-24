@@ -23,6 +23,8 @@ export interface DebugConfig {
   training?: boolean // ?scene=battle&training=1: 훈련을 바로 연다
   step?: number // &step=1~10: 훈련의 그 단계부터(V2-DESIGN §6.7의 번호)
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
+  front?: string // ?front=hill: 그 전선에서 싸운다(열리지 않았어도). FRONTS의 id
+  held?: number[] // ?held=10,3: 전선마다 막아 낸 웨이브. 보통 저장과 따로 적는 확인용 저장을 쓴다
   squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다. &uiStep=card:mortar: 그 병사의 소개 카드를 바로 연다
 }
 
@@ -87,8 +89,13 @@ export function parseDebugParams(search: string): DebugConfig {
   const orders = params.get('orders')?.split(',').filter(Boolean)
   const squad = params.get('squad')?.split(',').map((s) => s.trim()).filter(Boolean)
 
+  const front = params.get('front') ?? undefined
+  const held = params.get('held')?.split(',').map((n) => Number(n) || 0)
+
   return {
     scene,
+    front,
+    held,
     rank,
     spec,
     wave,

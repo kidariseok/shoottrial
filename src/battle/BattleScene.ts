@@ -4,6 +4,9 @@ import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { awardMedals, frontOf, proveElite, recordHeld } from '../career'
+import { FRONTS } from '../data-career'
+import { medalsEarned } from '../medals'
 import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -83,6 +86,9 @@ export class BattleScene extends Scene {
   private trainMarks: GameObjects.Graphics | null = null
   private markClock = 0
   public countered = false // 이번 판에 조준을 끊어 봤는가
+  public counters = 0 // 이번 판에 조준을 끊은 횟수(훈장)
+  public armorDowns = 0 // 이번 판에 부순 장갑차(훈장)
+  public front = 0 // 지금 싸우는 전선(FRONTS 순서)
   public focus: Enemy | null = null
   public focusLeft = 0
   public focusCd = 0
@@ -187,6 +193,8 @@ export class BattleScene extends Scene {
     this.guideWave = 0
     this.coachSlow = COACH.slowSec
     this.countered = false
+    this.counters = 0
+    this.armorDowns = 0
     this.focus = null
     this.focusLeft = 0
     this.focusCd = 0
@@ -321,6 +329,7 @@ export class BattleScene extends Scene {
       removeKey(LOG.unlockedKey)
       void save(sv).catch(() => {})
     }
+    this.front = this.training ? 0 : Math.max(0, debug.front ? FRONTS.findIndex((f) => f.id === debug.front) : frontOf(sv))
     this.unlocked = debug.unlock === 'all' ? [...CARD_KEYS] : merged
     this.squad = this.training ? [ROOKIE.card] : squadPool(this.unlocked, debug.squad ?? sv.squad)
     if (!this.training && !debug.squad && debug.unlock !== 'all') sv.squad = this.squad // 디버그로 연 판은 저장된 편성을 바꾸지 않는다
@@ -580,6 +589,7 @@ export class BattleScene extends Scene {
     if (counter(this, e)) {
       this.did = true
       this.countered = true
+      this.counters += 1
       this.command = Math.min(COMMAND.max, this.command + COMMAND.counterGain)
     }
     this.log({ e: 'command', wave: this.wave, kind: 'focus' })
@@ -743,7 +753,7 @@ export class BattleScene extends Scene {
 
   // 웨이브 5 도달 해금. unlocked를 새 배열로 바꾸므로 pool(이번 단계 스냅샷)은 그대로다
   private unlockNext() {
-    const next = nextUnlock(this.unlocked)
+    const next = nextUnlock(this.unlocked, this.front)
     if (!next) return
     this.unlocked = CARD_KEYS.filter((k) => this.unlocked.includes(k) || k === next)
     this.sv.unlocked = this.unlocked
@@ -1080,6 +1090,7 @@ export class BattleScene extends Scene {
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
           this.bossDowns += 1
+          this.armorDowns += 1
           const of = this.plan.filter((ev) => ev.type === 'boss').length
           this.noticeAt = this.clock + FX.noticeHoldSec
           this.noticeText = '' // 다음 알림을 그때까지 미룬다
@@ -1196,10 +1207,19 @@ export class BattleScene extends Scene {
     const kind: RunResult = this.gaveUp ? 'quit' : win ? 'win' : 'lose'
     const sec = Math.round(this.wallSec)
     this.log({ e: 'run_end', result: kind, wave: this.wave, sec })
-    saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents })
-    Object.assign(this.sv, afterRun(this.sv, this.wave))
+    const { front } = this
+    const lines = this.lineUsed.filter((u) => !u).length
+    const fellBefore = loadRuns().some((r) => (r.front ?? 0) === front && r.result === 'lose')
+    saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents, front })
+    // 막아 낸 웨이브는 최고 웨이브·승리보다 먼저 적는다. 예전 저장은 그 둘에서 막아 낸 웨이브를 계산하므로, 뒤에 적으면 이번 판이 이미 한 것으로 보인다
+    const held = win ? WAVES.length : this.wave - 1
+    const { save: next, gain } = recordHeld(this.sv, front, held)
+    Object.assign(this.sv, next, afterRun(this.sv, this.wave))
     // 결과 창은 1.5초 뒤에 열린다. 그 사이 앱이 꺼져도 승리가 남도록 여기서 적는다
-    if (win) Object.assign(this.sv, recordWin(this.sv, this.lineUsed.filter((u) => !u).length, this.squad))
+    const proof = win ? proveElite(this.sv, front, lines) : null
+    if (proof) Object.assign(this.sv, recordWin(proof.save, lines, this.squad))
+    const medals = medalsEarned(this.sv, { front, win, held, lines, squad: this.squad, fellBefore, counters: this.counters, armor: this.armorDowns, events: this.runEvents })
+    Object.assign(this.sv, awardMedals(this.sv, medals))
     if (this.sv.training === 'skipped' && (this.countered || this.wave > COACH.doneWave)) this.sv.training = 'done'
     this.showCoach(null)
     void save(this.sv).catch(() => {})
@@ -1208,7 +1228,7 @@ export class BattleScene extends Scene {
     this.syncHud()
     ui.bindBattle(null)
     const show = () => ui.result(
-      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf([...this.killers, ...this.board.units().map((u) => u.unit)]) },
+      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, career: { front, gain, medals, elite: proof?.elite ?? null }, ace: aceOf([...this.killers, ...this.board.units().map((u) => u.unit)]) },
       () => this.scene.restart(),
       () => {
         this.scene.stop()

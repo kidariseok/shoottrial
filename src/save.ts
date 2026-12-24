@@ -1,6 +1,7 @@
 // docs/TECH.md §5 세이브
 import { loadRuns } from './battle/persist'
 import { ROOKIE } from './data'
+import { debug } from './debug'
 import { prefsGet, prefsSet } from './platform'
 import type { PlayRun } from './rules'
 
@@ -18,6 +19,18 @@ export type Save = {
   wins?: number                // 10웨이브를 막아 낸 횟수. 없으면 0
   bestLines?: number           // 이긴 판에서 남긴 저지선의 최고치
   wonWith?: string[]           // 이긴 판에 데려간 병과 카드 id
+  // ---- 전역까지의 성장(V2-DESIGN §6.9). 읽을 때는 career.ts의 함수를 쓴다 ----
+  held?: number[]              // 전선마다 막아 낸 웨이브의 최고치(FRONTS 순서). 없으면 bestWave·wins에서 계산한다
+  front?: number               // 고른 전선. 없으면 갈 수 있는 가장 먼 곳
+  merit?: number               // 쓸 수 있는 유공
+  levels?: Record<string, number> // 병과 레벨. 없으면 1
+  medals?: Record<string, number> // 받은 훈장 → 받은 날의 남은 날수
+  badge?: string               // 호칭으로 단 훈장 id
+  elites?: string[]            // 증명해서 얻은 정예 병과 id
+  owned?: string[]             // 관물대에 놓을 수 있는 물건 id
+  locker?: Record<string, string> // 관물대 자리 → 놓은 훈장이나 물건 id
+  heard?: string[]             // 들은 이야기 id
+  discharged?: number          // 전역한 횟수
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 
@@ -25,7 +38,8 @@ export type Save = {
 const TRAINING = ['offered', 'skipped', 'done'] as const
 export type Training = (typeof TRAINING)[number]
 
-export const SAVE_KEY = 'd2_save_v1'
+// ?held= 로 연 화면은 보통 저장을 건드리지 않는다
+export const SAVE_KEY = debug.held ? 'd2_save_held' : 'd2_save_v1'
 const INITIAL_UNLOCKED = ['rifle', 'blower', 'sniper'] as const
 
 export function defaultSave(): Save {
@@ -69,12 +83,20 @@ function isValidSave(obj: unknown): obj is Save {
 }
 
 // 편성·안내한 적·소개한 병사는 틀려도 저장 전체를 버리지 않는다. 그 값만 없던 것으로 읽는다
-function readList<K extends 'squad' | 'seen' | 'met' | 'wonWith'>(key: K, raw: unknown): Pick<Save, K> | object {
+function readList<K extends 'squad' | 'seen' | 'met' | 'wonWith' | 'elites' | 'owned' | 'heard'>(key: K, raw: unknown): Pick<Save, K> | object {
   return Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? { [key]: [...raw] } : {}
 }
 
-const readCount = (key: 'wins' | 'bestLines', raw: unknown): Partial<Save> =>
-  typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? { [key]: raw } : {}
+const readCount = (key: 'wins' | 'bestLines' | 'front' | 'merit' | 'discharged', raw: unknown): Partial<Save> =>
+  isCount(raw) ? { [key]: raw } : {}
+
+const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0
+// 값이 하나라도 틀리면 그 칸만 버린다
+function readMap<K extends 'levels' | 'medals' | 'locker'>(key: K, raw: unknown, ok: (x: unknown) => boolean): Partial<Save> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {}
+  return { [key]: Object.fromEntries(Object.entries(raw).filter(([, v]) => ok(v))) }
+}
+const readHeld = (raw: unknown): Partial<Save> => (Array.isArray(raw) && raw.every(isCount) ? { held: [...raw] } : {})
 
 export function parseSave(raw: string): Save {
   try {
@@ -96,6 +118,17 @@ export function parseSave(raw: string): Save {
       ...readCount('wins', parsed.wins),
       ...readCount('bestLines', parsed.bestLines),
       ...readList('wonWith', parsed.wonWith),
+      ...readHeld(parsed.held),
+      ...readCount('front', parsed.front),
+      ...readCount('merit', parsed.merit),
+      ...readMap('levels', parsed.levels, isCount),
+      ...readMap('medals', parsed.medals, isCount),
+      ...(typeof parsed.badge === 'string' ? { badge: parsed.badge } : {}),
+      ...readList('elites', parsed.elites),
+      ...readList('owned', parsed.owned),
+      ...readMap('locker', parsed.locker, (x) => typeof x === 'string'),
+      ...readList('heard', parsed.heard),
+      ...readCount('discharged', parsed.discharged),
       ...(TRAINING.some((t) => t === parsed.training) ? { training: parsed.training } : {}),
       settings: { ...parsed.settings },
     }
@@ -116,7 +149,7 @@ export async function load(): Promise<Save> {
 async function read(): Promise<Save> {
   const raw = await prefsGet(SAVE_KEY)
   if (raw === null || raw === '') {
-    return defaultSave()
+    return debug.held ? { ...defaultSave(), firstRun: false, training: 'done', bestWave: Math.min(10, (debug.held[0] ?? 0) + 1), runs: 1, held: debug.held } : defaultSave()
   }
   return fillWins(parseSave(raw), loadRuns())
 }

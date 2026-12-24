@@ -47,6 +47,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   type Mods,
   ENEMY_KEYS,
 } from './data'
+import { FRONT_UNLOCKS } from './data-career'
 import { STAGE1, WAVES } from './stages'
 
 export type Unit = { card: CardKey; rank: number; spec?: Specialty; copies?: number } // copies: 겹친 장수. 없으면 그 계급이 되는 데 드는 장수로 본다
@@ -528,9 +529,9 @@ export function buyOutcome(card: CardKey, supply: number, benchOpen: boolean, un
   return spot ? { kind: 'merge', at: { zone: spot.zone, i: spot.i } } : { kind: 'full' }
 }
 
-// 해금 순서의 다음 잠긴 카드
-export function nextUnlock(unlocked: readonly CardKey[]): CardKey | null {
-  return UNLOCK.order.find((c) => !unlocked.includes(c)) ?? null
+// 이 전선에서 다음에 열릴 카드. 앞 전선에서 못 연 것이 먼저다
+export function nextUnlock(unlocked: readonly CardKey[], front = 0): CardKey | null {
+  return FRONT_UNLOCKS.slice(0, front + 1).flat().find((c) => !unlocked.includes(c)) ?? null
 }
 
 // 저장 문자열 -> 해금 목록. 깨져 있으면 기본만. 결과는 항상 CARD_KEYS 순서
@@ -611,7 +612,7 @@ export type LogEvent =
   | { e: 'order'; wave: number; id: string } // v2 작전 카드 선택
   | { e: 'command'; wave: number; kind: 'focus' | 'cover' | 'grenade' | 'build' } // v2 전술 명령 사용
   | { e: 'vuln_kill'; wave: number; n: number } // 그 웨이브에 취약 상태로 죽은 적 수
-export type PlayRun = { t: number; result: RunResult; wave: number; sec: number; events: LogEvent[] }
+export type PlayRun = { t: number; result: RunResult; wave: number; sec: number; events: LogEvent[]; front?: number } // front: 싸운 전선(없으면 위병소)
 export type LogSummary = {
   runs: number
   winRate: number
@@ -687,8 +688,8 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
 }
 
 // 이 웨이브에 처음 나오는 적. 이미 안내한 적(seen)은 뺀다
-export function newEnemies(wave: number, seen: readonly string[] = []): EnemyType[] {
-  return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
+export function newEnemies(wave: number, seen: readonly string[] = [], waves = WAVES): EnemyType[] {
+  return ENEMY_KEYS.filter((k) => waves.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
 }
 
 // 처음 만나는 적에게 이번 판 편성으로 할 수 있는 첫 번째 대응

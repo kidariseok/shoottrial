@@ -187,15 +187,14 @@ describe('통신 오라와 판당 지원 출처', () => {
 })
 
 describe('해금 저장·균등 상점·정보창', () => {
-  it('구6종 저장 다음 기관총→공병→의무→통신→박격포→대전차, 기본3종과 웨이브5 유지다', () => {
+  it('구6종 저장은 기관총→대전차→공병→의무→통신→박격포로 이어지고, 기본3종과 웨이브5 유지다', () => {
     const unlocked: CardKey[] = [...CARD_KEYS.slice(0, 6)]
-    expect(UNLOCK.order).toEqual(['mg', 'cook', 'engineer', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'])
     expect(UNLOCK.base).toEqual(['rifle', 'blower', 'sniper'])
     expect(UNLOCK.atWave).toBe(5)
-    for (const next of ['mg', 'engineer', 'medic', 'signal', 'mortar', 'antitank'] as const) {
-      expect(nextUnlock(unlocked)).toBe(next); unlocked.push(next)
+    for (const next of ['mg', 'antitank', 'engineer', 'medic', 'signal', 'mortar'] as const) {
+      expect(nextUnlock(unlocked, 4)).toBe(next); unlocked.push(next)
     }
-    expect(nextUnlock(unlocked)).toBeNull()
+    expect(nextUnlock(unlocked, 4)).toBeNull()
     expect(parseUnlocked(JSON.stringify(CARD_KEYS.slice(0, 6)))).toEqual(CARD_KEYS.slice(0, 6))
     expect(mergeUnlocked(['signal', 'mortar', 'unknown'], '["chem"]')).toEqual(['rifle', 'sniper', 'blower', 'chem', 'mortar', 'signal'])
   })

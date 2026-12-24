@@ -24,3 +24,10 @@ export const WAVES: readonly WaveDef[] = [
 
 // v2 §2 적 잔해 [열, y칸]. 웨이브마다 새로 놓인다
 export const RUBBLE: readonly (readonly [number, number])[] = [[0, 2.4], [2, 1.9], [4, 2.4]]
+
+// 전선마다의 판(FRONTS 순서, V2-DESIGN §6.9). 아직 없는 전선은 위병소 표를 쓴다. 전선을 더하면 data-career.ts의 ready도 켠다
+export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain' }
+export const STAGES: readonly StageDef[] = [
+  { waves: WAVES, rubble: RUBBLE, weather: 'none' },
+]
+export const stageOf = (front: number): StageDef => STAGES[front] ?? STAGES[0]!

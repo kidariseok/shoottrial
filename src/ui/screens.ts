@@ -32,6 +32,10 @@ import { betterText, goalLabel, lossText, nextGoal, recordText, waveAdvice, wors
 import { squadPool } from '../squad'
 import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
+import './barracks.css'
+import './career.css'
+import type { Gain } from '../career'
+import type { EliteId, MedalId } from '../data-career'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
 // ponytail: 첫 상점이 열리기 전에 목록이 안 왔으면 그 판 첫 상점만 그림 없이 열린다, 그 뒤 렌더부터 적용
@@ -1003,7 +1007,7 @@ export function banner(text: string, kind: 'flag' | 'defcon' | 'info'): void {
 }
 
 export function result(
-  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean; ace?: { name: string; card: CardKey; kills: number } },
+  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean; ace?: { name: string; card: CardKey; kills: number }; career?: { front: number; gain: Gain; medals: MedalId[]; elite: EliteId | null } },
   onAgain: () => void,
   onLobby: () => void
 ): void {
