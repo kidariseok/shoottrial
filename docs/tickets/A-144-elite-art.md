@@ -1,6 +1,6 @@
 # A-144 정예 병과 다섯, 새 적 넷, 전선 배경 셋
 
-상태: 진행
+상태: 진행 중
 담당: Codex gpt-6.3-astra
 
 ## 목표
@@ -86,3 +86,20 @@
 없음. 2026-12-25 사용자가 7차 계획을 승인했다(생성 횟수는 총괄이 정했다).
 
 ## 진행 기록
+
+- 브랜치: kidariseok/a-144
+- 기준 커밋: 529e9db13db8
+- 세션: orca_session_id:c84e0be7-4bb7-47b9-ada1-9acd8b8858e6, Codex, 2026-12-25
+- [x] AGENTS·HANDOFF 최신 절·V2-DESIGN §6.9·ART·A-133·A-136·T-145 자리 규칙 확인.
+- [x] npm ci 및 기준 verify 통과: 55파일 768테스트, 197키, 타입·빌드 성공. 기존 청크 경고와 npm 취약점 집계(12개) 확인, 의존성 미변경.
+
+### 승인된 작업 계획
+
+1. 내장 이미지 생성으로 특임대원 초상과 동작표를 제작하고 기존 처리 도구로 정렬한다. 병장과 실제 크기 비교 후 진행한다.
+2. 티켓 순서로 정예·적·배경·초소를 최대 24회 안에 만든다. 원본은 art/source/_a144/, 지시문·횟수는 이 기록에 남긴다.
+3. public/assets·index·장부·키별 meta를 갱신한다. 필요 시 소유한 처리 도구만 보완하고 기존 PNG가 달라지지 않았는지 검사한다.
+4. docs/shots/A-144-*에 비교·검은 실루엣·안개천 배치·실제 화면 증빙을 기록한다. verify와 git status 확인 후 로컬 커밋으로 인계한다.
+5. 디버그: ?scene=battle&coach=0&supply=30&elite=commando, ?scene=ui&uiStep=elite-squad, ?scene=battle&coach=0&front=bridge, front=fence&wave=3, front=buffer&wave=10.
+
+### 생성 기록
+
