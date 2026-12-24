@@ -1,7 +1,8 @@
 import { BlendModes, type GameObjects, type Scene, type Types } from 'phaser'
 import { UI } from '../data'
+import { gunTip } from './art'
 import { arcHeight, FX2, scorchAlpha } from '../data-fx'
-import { amount, burst, dmgNumbersOn, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
+import { amount, burst, dmgNumbersOn, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
 
 // v2 연출(docs/V2-DESIGN.md §7). 전투 코드는 이 함수들만 부른다
 // 규칙: 피해 판정은 부르는 쪽이 이미 끝냈거나 게임 dt로 따로 잰다. 여기서 콜백으로 판정하지 않는다
@@ -11,8 +12,9 @@ type Image = GameObjects.Image
 const ms = (sec: number) => sec * UI.fx.msPerSec
 
 // 날아가 맞는 탄. 아군 금색, 적 붉은색. mg는 가늘고 흩어지며, heavy는 굵고 맞은 자리에 고리가 퍼진다
+// rank는 아군만 쓴다. 병장은 rifle이면 연속 예광탄, mg면 굵은 탄줄기, heavy면 굵은 빛과 큰 고리
 export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number; rank?: number }): void {
-  shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec)
+  shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec, o.rank)
 }
 
 // 지난 자리마다 일정한 간격으로 연기를 남긴다. 프레임이 튀어도 간격이 고르다(여유가 없으면 성기게)
@@ -31,7 +33,7 @@ function trail(scene: Scene, px: number): (x: number, y: number) => void {
 }
 
 // 진행도 0~1을 sec초 동안 고르게 흘린다. 끝나면 그림을 돌려준다(씬이 닫히면 Phaser가 지운다)
-function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: number) => void): void {
+function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: number) => void, land?: () => void): void {
   step(0)
   scene.tweens.addCounter({
     from: 0,
@@ -40,9 +42,11 @@ function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: numbe
     onUpdate: (tween) => step(tween.getValue() ?? 0),
     onComplete: () => {
       for (const p of parts) if (p) free(scene, p)
+      land?.()
     },
   })
 }
+const mix = (a: number, b: number, t: number) => a + (b - a) * t
 
 // 로켓이 sec초 동안 날아간다. 꼬리 불빛, 이어지는 연기, 땅 위 그림자. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
 export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
@@ -65,33 +69,102 @@ export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: num
 }
 
 // 현궁: 솟아올랐다가 표적 위에서 내리꽂는 대전차 미사일. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
-// T-137이 채운다. 그때까지는 곧게 나는 로켓으로 보인다
+// 땅 위 그림자는 엄폐물을 지나 곧게 가고 몸체는 그 위로 높이 떠 있다. 적 로켓(주황)과 달리 금빛·흰빛이다
 export function missile(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
-  rocket(scene, x0, y0, x1, y1, sec)
+  const c = FX2.missile
+  ;({ x: x0, y: y0 } = gunTip(scene, x0, y0)) // 현궁은 병장만 쏜다
+  const room = y1 - scene.cameras.main.scrollY - c.topPad
+  const peak = Math.max(c.min, Math.min(c.max, Math.hypot(x1 - x0, y1 - y0) * c.ratio, room))
+  const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha) ?? null
+  const marks = [-1, 1].map((side) => sprite(scene, 'big', 'chevron', x1 + side * c.mark.from, y1)?.setRotation((side * Math.PI) / 2).setScale(c.mark.scale).setTint(c.mark.color).setAlpha(0) ?? null)
+  const beam = rich() ? (sprite(scene, 'big', 'streak', x1, y1)?.setOrigin(1, 0.5).setRotation(Math.PI / 2).setTint(c.beam.color).setAlpha(0).setBlendMode(BlendModes.ADD) ?? null) : null
+  const glow = rich() ? (sprite(scene, 'big', 'glow', x0, y0)?.setTint(c.glowColor).setAlpha(c.glowAlpha).setBlendMode(BlendModes.ADD).setDisplaySize(c.glowPx, c.glowPx) ?? null) : null
+  const body = sprite(scene, 'big', 'rocket', x0, y0)?.setTint(c.tint) ?? null
+  const smoke = trail(scene, c.trailPx)
+  burst(scene, 'dustRing', x0, y0, c.blast)
+  let [px, py, angle] = [x0, y0, -Math.PI / 2]
+  fly(scene, sec, [shadow, ...marks, beam, glow, body], (t) => {
+    const up = Math.min(1, t / c.climb)
+    const dive = Math.max(0, (t - c.climb) / (1 - c.climb))
+    const go = 1 - (1 - up) ** 2 // 표적 위에 가까울수록 느려져 잠깐 멈춘 듯하다가 꽂힌다
+    const high = dive > 0 ? 1 - dive ** 2 : Math.sin((up * Math.PI) / 2)
+    const x = mix(x0, x1, go)
+    const ground = mix(y0, y1, go)
+    const y = ground - high * peak
+    if (x !== px || y !== py) angle = Math.atan2(y - py, x - px)
+    const [tx, ty] = [Math.cos(angle) * c.tail, Math.sin(angle) * c.tail]
+    const size = c.scale * (1 + high * c.grow)
+    body?.setPosition(x, y).setRotation(angle).setScale(size, size * c.slim)
+    glow?.setPosition(x - tx, y - ty)
+    shadow?.setPosition(x, ground).setScale(mix(c.shadowScale[0], c.shadowScale[1], go))
+    if (dive > 0) beam?.setPosition(x1, y).setAlpha(c.beam.alpha * dive).setScale((dive * dive * peak) / FX2.sheet.frames.streak[2], c.beam.thick)
+    const lock = Math.min(1, t / c.mark.lock)
+    marks.forEach((m, i) => m?.setPosition(x1 + (i ? 1 : -1) * mix(c.mark.from, c.mark.to, lock), y1).setAlpha(lock))
+    smoke(x - tx, y - ty)
+    ;[px, py] = [x, y]
+  })
 }
 
 // K9 포격 한 발: 화면 아래(아군 뒤쪽)에서 쏜 포탄이 sec초 뒤 (x, y)에 떨어진다. 닿는 순간의 폭발은 부르는 쪽이 낸다
-// T-137이 채운다. 그때까지는 포물선 포탄으로 보인다
+// 발사 섬광 → 화면 위로 솟음 → 떨어질 자리의 그림자가 커짐 → 곧게 떨어짐 → 땅이 울리는 먼지 고리
 export function howitzer(scene: Scene, x: number, y: number, sec: number): void {
-  lob(scene, x, scene.scale.height, x, y, sec, 'shell')
+  const c = FX2.howitzer
+  const cam = scene.cameras.main
+  const gunX = x + (Math.random() * 2 - 1) * c.jitter
+  const gunY = cam.scrollY + scene.scale.height - c.bottomPad
+  const top = cam.scrollY - c.over
+  // 발사 빛은 1초에 한 번만 낸다. 3발이 이어져도 떨어질 때의 폭발 빛이 남는다(넓은 번쩍임은 모두 합쳐 1초 3번)
+  if (rich() && flashOk(scene, 'howitzer', 1) && flashOk(scene)) {
+    pulse(scene, 'big', 'glow', gunX, gunY, c.flash)
+    pulse(scene, 'big', 'star', gunX, gunY, c.star)
+  }
+  burst(scene, 'cloud', gunX, gunY, c.smoke.cloud)
+  burst(scene, 'dustRing', gunX, gunY, c.smoke.dust)
+  burst(scene, 'cinder', gunX, gunY, c.smoke.sparks)
+  const shadow = sprite(scene, 'big', 'shadow', x, y, FX2.depth.shadow)?.setAlpha(0) ?? null
+  const beam = rich() ? (sprite(scene, 'big', 'streak', gunX, gunY)?.setOrigin(1, 0.5).setTint(c.beam.color).setBlendMode(BlendModes.ADD) ?? null) : null
+  const body = sprite(scene, 'big', 'shell', gunX, gunY)
+  const smoke = trail(scene, c.trailPx)
+  fly(scene, sec, [shadow, beam, body], (t) => {
+    const rising = t < c.rise
+    const falling = t >= c.fall
+    const u = rising ? t / c.rise : Math.max(0, (t - c.fall) / (1 - c.fall))
+    const bx = rising ? gunX : x
+    const by = rising ? mix(gunY, top, u) : mix(top, y, u ** 1.5)
+    const size = rising ? mix(c.riseScale[0], c.riseScale[1], u) : mix(c.fallScale[0], c.fallScale[1], u)
+    // 그림은 위를 본다. 떨어질 때는 뒤집는다. 빛줄기는 늘 지나온 쪽으로 늘어진다
+    body?.setVisible(rising || falling).setPosition(bx, by).setScale(size).setRotation(rising ? 0 : Math.PI)
+    beam?.setVisible(rising || falling).setPosition(bx, by).setRotation(rising ? -Math.PI / 2 : Math.PI / 2).setScale(c.beam.len, c.beam.thick).setAlpha(c.beam.alpha * Math.min(1, u * 4))
+    shadow?.setScale(mix(c.shadow.from, c.shadow.to, t * t)).setAlpha(mix(c.shadow.alphaFrom, c.shadow.alphaTo, t))
+    if (rising) smoke(bx, by)
+  }, () => {
+    pulse(scene, 'big', 'ring', x, y, c.quake)
+    burst(scene, 'dirt', x, y, c.land.dirt)
+    burst(scene, 'dustRing', x, y, c.land.dust)
+  })
 }
 
+// rank: 병장 박격포탄은 크고 금빛을 두른다
 // 포물선으로 떨어지는 수류탄·포탄. 그림자는 땅을 따라가고, 높이 오를수록 물체는 커지고 그림자는 작아진다
-export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell'): void {
+export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell', rank = 1): void {
   const c = FX2.lob
+  if (rank >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const k = c[kind]
   const peak = Math.min(k.max, Math.max(k.min, Math.hypot(x1 - x0, y1 - y0) * k.ratio))
   const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha) ?? null
+  const vet = rank >= FX2.vetRank ? FX2.vetShell : null
+  const glow = vet && extraOk(scene) ? (sprite(scene, 'big', 'glow', x0, y0)?.setTint(vet.glowColor).setAlpha(vet.glowAlpha).setBlendMode(BlendModes.ADD).setDisplaySize(vet.glowPx, vet.glowPx) ?? null) : null
   const body = sprite(scene, 'big', k.frame, x0, y0)
   const smoke = k.trailPx > 0 ? trail(scene, k.trailPx) : null
   let [px, py] = [x0, y0]
-  fly(scene, sec, [shadow, body], (t) => {
+  fly(scene, sec, [shadow, glow, body], (t) => {
     const high = arcHeight(t, 1)
     const x = x0 + (x1 - x0) * t
     const ground = y0 + (y1 - y0) * t
     const y = ground - high * peak
     shadow?.setPosition(x, ground).setScale(c.shadowScale * (1 - high * c.shadowMin))
-    body?.setPosition(x, y).setScale(k.scale * (1 + high * k.grow))
+    body?.setPosition(x, y).setScale(k.scale * (vet?.scale ?? 1) * (1 + high * k.grow))
+    glow?.setPosition(x, y)
     // 수류탄은 돌고, 포탄은 날아가는 쪽을 본다(그림이 위를 보므로 90도 더한다)
     if (k.spin > 0) body?.setRotation(t * k.spin)
     else if (x !== px || y !== py) body?.setRotation(Math.atan2(y - py, x - px) + Math.PI / 2)

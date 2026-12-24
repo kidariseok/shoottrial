@@ -1,6 +1,7 @@
 import { Math as PMath, TintModes, type GameObjects, type Scene } from 'phaser'
 import { ASSET_CONTRACTS } from '../assets'
 import { ART, DOG, UI, LAYOUT, CHARACTERS, RANK_VISUAL, type CardKey } from '../data'
+import { FX2, gunOffset, rankKey, turnPose } from '../data-fx'
 import { artLoops, frameCount, clipFps, motionEnabled, walkFps } from '../rules'
 
 // 실제 그림이 있는 키 모음. 없는 키는 도형이 그대로 쓰인다.
@@ -9,6 +10,9 @@ export const art = new Set<string>()
 export const hasArt = (key: string): boolean => art.has(key)
 
 const spriteOf = (view: GameObjects.Container) => view.data?.get('sprite') as GameObjects.Sprite | undefined
+// 전투 코드와 view에는 늘 보통 키(ally_<카드>_*)를 둔다. 그리기 직전에만 계급에 맞는 키로 바꾼다(병장이면 _vet_, 그 그림이 없으면 보통 그림)
+const keyFor = (view: GameObjects.Container, key: string): string => rankKey(key, (view.getData('rankLevel') as number | undefined) ?? 1, hasArt)
+const baseOf = (view: GameObjects.Container): string => keyFor(view, view.getData('base') as string)
 
 // preload: 그림 목록을 글자로 받고(깨진 JSON이 로더 예외가 되지 않게 직접 해석), 끝나면 계약에 있는 키만 이미지로 이어서 받는다. 목록이 없거나 깨져도 조용히 빈 목록이다
 // ponytail: ?art=0 은 게이트 때 debug.ts로
@@ -72,8 +76,9 @@ export function playAct(view: GameObjects.Container, actKey: string, interval: n
     return
   }
   const s = spriteOf(view)
-  if (!s || !hasArt(actKey)) return
-  s.play(actKey).chain(view.getData('base') as string)
+  const key = keyFor(view, actKey)
+  if (!s || !hasArt(key)) return
+  s.play(key).chain(baseOf(view))
 }
 
 // 피격: 스프라이트면 ART.hitMs 동안 흰색으로 채우고 true. 끝내는 건 tickHit(시간은 update dt로만 줄인다)
@@ -81,7 +86,8 @@ export function hitSprite(view: GameObjects.Container): boolean {
   const base = view.getData('base') as string | undefined
   if (base) {
     const key = base.replace(/_(idle|walk|run|hull)$/, '_hit')
-    beginAct(view, 'hit', key, hasArt(key) ? (view.scene.anims.get(key)?.frames.length ?? 1) / ART.fps.once : ART.motion.hitSec)
+    const drawn = keyFor(view, key)
+    beginAct(view, 'hit', key, hasArt(drawn) ? (view.scene.anims.get(drawn)?.frames.length ?? 1) / ART.fps.once : ART.motion.hitSec)
   }
   const s = spriteOf(view)
   if (!s) return false
@@ -104,9 +110,9 @@ export function tickHit(view: GameObjects.Container, dt: number): void {
 }
 
 // 이펙트 그림 1회(반복 키면 계속) 재생. 그림이 없으면 false를 돌려 도형 경로가 이어지게 한다
-export function playFx(scene: Scene, key: string, x: number, y: number): boolean {
+export function playFx(scene: Scene, key: string, x: number, y: number, scale = 1): boolean {
   if (!hasArt(key)) return false
-  const s = scene.add.sprite(x, y, key, 0).setDepth(UI.fx.fxDepth)
+  const s = scene.add.sprite(x, y, key, 0).setDepth(UI.fx.fxDepth).setScale(scale)
   s.play(key)
   if (!artLoops(key)) s.once('animationcomplete', () => s.destroy())
   return true
@@ -190,7 +196,7 @@ export function promoteMotion(view: GameObjects.Container, rank: number): void {
     view.setData('rankBubble', bubble).setData('quoteLeft', RANK_VISUAL.quoteMs / UI.fx.msPerSec)
   }
   const base = view.getData('base') as string | undefined
-  if (rank > 1 && base && hasArt(base.replace(/_idle$/, '_promote'))) beginAct(view, 'promote', base.replace(/_idle$/, '_promote'), ART.motion.promoteSec)
+  if (rank > 1 && base && hasArt(keyFor(view, base.replace(/_idle$/, '_promote')))) beginAct(view, 'promote', base.replace(/_idle$/, '_promote'), ART.motion.promoteSec)
 }
 
 export function downMotion(view: GameObjects.Container, keep = false): boolean {
@@ -200,7 +206,8 @@ export function downMotion(view: GameObjects.Container, keep = false): boolean {
   m.stillFrame = Number(spriteOf(view)?.frame.name) || 0
   m.key = (view.getData('base') as string).replace(/_(idle|walk|run|hull)$/, '_down')
   m.elapsed = 0
-  m.seconds = hasArt(m.key) ? (view.scene.anims.get(m.key)?.frames.length ?? 1) / ART.fps.once : UI.fx.fallMs / UI.fx.msPerSec
+  const drawn = keyFor(view, m.key)
+  m.seconds = hasArt(drawn) ? (view.scene.anims.get(drawn)?.frames.length ?? 1) / ART.fps.once : UI.fx.fallMs / UI.fx.msPerSec
   m.keep = keep
   return true
 }
@@ -233,10 +240,10 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
   if (m.moving) m.walkTime += dt * walkFps(m.speed)
   m.entered += dt
   m.elapsed += dt
-  const base = view.getData('base') as string
+  const base = baseOf(view)
   if (m.act !== 'idle' && m.act !== 'down' && m.elapsed >= m.seconds) {
     m.act = 'idle'
-    m.key = base
+    m.key = view.getData('base') as string
     m.elapsed = 0
   }
   const breath = Math.sin((m.age / p.idleSec + m.phase) * Math.PI * 2)
@@ -257,7 +264,7 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
   } else if (m.act === 'down') {
     sy = 1
     const t = Math.min(1, m.elapsed / m.seconds)
-    if (!hasArt(m.key)) angle = ART.fallAngle * t
+    if (!hasArt(keyFor(view, m.key))) angle = ART.fallAngle * t
     if (m.keep) view.setAlpha(1 - (1 - UI.fx.fallenAlpha) * t)
     else {
       const fade = Math.max(0, (m.elapsed - m.seconds) / (UI.fx.fallMs / UI.fx.msPerSec))
@@ -268,12 +275,14 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
     sy += Math.sin((m.age * Math.max(ART.fps.minWalk, m.speed * ART.fps.walkPerSpeed) / ART.fps.loop + m.phase) * Math.PI * 2) * p.walkBob
   }
   const growth = (view.getData('rankScale') as number | undefined) ?? 1
-  m.body.setPosition(0, ART.footY + y).setScale(scale * growth, scale * sy * growth).setAngle(angle)
+  const turn = m.act === 'promote' && base !== view.getData('base') && FX2.vetTurn.cards.includes(view.getData('rankCard') as string) ? turnPose(m.seconds - m.elapsed) : null
+  m.body.setPosition(0, ART.footY + y).setScale(scale * growth * (turn?.width ?? 1), scale * sy * growth).setAngle(angle)
   const shadow = view.getData('shadow') as GameObjects.Ellipse | undefined
   shadow?.setScale(1 - breath * p.shadowScale, 1)
   const s = spriteOf(view)
   if (!s) return
-  const key = hasArt(m.key) ? m.key : base
+  const act = keyFor(view, m.key)
+  const key = hasArt(act) && !turn?.back ? act : base
   if (!hasArt(key)) return
   const n = (view.scene.anims.get(key)?.frames.length ?? 1)
   let frame: number
@@ -289,7 +298,9 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
 // 몸만 발끝 기준으로 키운다. 바깥 컨테이너 크기와 드래그 영역은 그대로다.
 export function applyRankArt(view: GameObjects.Container, card: string, rank: number, name?: string): void {
   const p = RANK_VISUAL
-  view.setData('rankCard', card).setData('rankName', name)
+  view.setData('rankCard', card).setData('rankName', name).setData('rankLevel', rank)
+  redress(view)
+  gunners.add(view)
   const growth = p.scale[rank - 1] ?? 1
   view.setData('rankScale', growth)
   let body = motionOf(view)?.body ?? view.getData('rankBody') as GameObjects.Container | undefined
@@ -311,23 +322,46 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
   const decoration = view.scene.add.container(0, 0)
   view.addAt(decoration, 0)
   view.setData('rankDecoration', decoration)
-  if (rank >= 2) {
-    const r = p.ringShape
-    decoration.add(view.scene.add.ellipse(0, ART.footY, r.w, r.h).setStrokeStyle(r.lineW, p.ring, r.alpha))
-  }
-  if (rank >= 3) {
-    const h = p.halo
-    decoration.add(view.scene.add.ellipse(0, h.y, h.w, h.h, p.aura, h.alpha))
+  // 계급 장식: 낮은 계급에서 높은 계급으로 갈수록 겹이 늘고 밝아진다. 맨 뒤에 깔리므로 몸·체력바·이름·작대기를 가리지 않는다
+  for (const d of FX2.rankDeco[rank - 1] ?? []) {
+    const shape = 'points' in d
+      ? view.scene.add.star(0, d.y, d.points, d.inner, d.outer, d.color, d.alpha)
+      : view.scene.add.ellipse(0, d.y, d.w, d.h, d.color, d.line ? 0 : d.alpha)
+    if ('line' in d && d.line) shape.setStrokeStyle(d.line, d.color, d.alpha)
+    decoration.add(shape)
   }
   ;(view.getData('rankTitle') as GameObjects.Text | undefined)?.destroy()
   view.setData('rankTitle', undefined)
-  if (rank >= 4) {
-    const a = p.star
-    decoration.add(view.scene.add.star(0, a.y, a.points, a.innerRadius, a.outerRadius, p.aura, a.alpha))
-    const title = view.scene.add.text(0, p.title.y, p.veteran, {
-      fontFamily: UI.text.fontFamily, fontSize: `${p.title.fontPx}px`, color: UI.text.popupColor,
+  if (rank >= FX2.vetRank) {
+    const t = FX2.vetTitle
+    const title = view.scene.add.text(t.x, t.y, p.veteran, {
+      fontFamily: UI.text.fontFamily, fontSize: `${t.fontPx}px`, fontStyle: 'bold', color: t.color, stroke: t.stroke, strokeThickness: t.strokeW,
     }).setOrigin(0.5)
     view.add(title)
     view.setData('rankTitle', title)
   }
+}
+
+// 병장 그림은 총구가 가운데가 아니다. 전투 코드가 준 발사 자리(카드 중심, 또는 그 위 muzzleDy)에 서 있는 병장을 찾아 그림 속 총구 끝을 돌려준다
+// ponytail: 발사마다 카드 15장 남짓을 훑는다, 전투 코드가 보직을 넘기게 되면 지운다
+const gunners = new Set<GameObjects.Container>()
+export function gunTip(scene: Scene, x: number, y: number): { x: number; y: number } {
+  for (const v of gunners) {
+    if (!v.scene) gunners.delete(v) // 팔리거나 합쳐져 사라진 카드
+    else if (v.scene === scene && Math.abs(v.x - x) < 1 && (Math.abs(v.y - y) < 1 || Math.abs(v.y - UI.fx.muzzleDy - y) < 1) && v.getData('base') !== baseOf(v)) {
+      const o = gunOffset(v.getData('rankCard') as string, ((v.getData('rankScale') as number | undefined) ?? 1) * v.scaleX, ART.footY)
+      return o ? { x: v.x + o.x, y: v.y + o.y } : { x, y }
+    }
+  }
+  return { x, y }
+}
+
+// 계급이 바뀐 순간 바로 새 그림을 입힌다. 특기를 고르는 동안에는 tickMotion이 돌지 않으므로 여기서 직접 바꾼다
+function redress(view: GameObjects.Container): void {
+  const s = spriteOf(view)
+  if (!s) return
+  const key = keyFor(view, s.texture.key)
+  if (key === s.texture.key || !hasArt(key)) return
+  if (motionOf(view)) s.setTexture(key, 0)
+  else s.play(baseOf(view)) // ?motion=0 은 Phaser 애니메이션이 돈다
 }

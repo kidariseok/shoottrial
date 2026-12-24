@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { arcHeight, autoStart, bulletMs, flashGate, FX2, scorchAlpha, stepAuto } from '../src/data-fx'
+import { arcHeight, autoStart, bulletMs, flashGate, FX2, gunOffset, rankKey, scorchAlpha, stepAuto, turnPose } from '../src/data-fx'
 import { FX, LAYOUT, UI } from '../src/data'
 
 // Phaser는 DOM이 필요해 node에서 못 띄운다. 연출 코드가 쓰는 만큼만 흉내 낸 가짜 씬으로 개수·정리·시간을 센다
@@ -89,6 +89,7 @@ function fakeScene() {
       layer: () => ({ add: () => {} }),
       image: (x: number, y: number) => keep(fakeObj('Image', x, y)),
       sprite: (x: number, y: number) => keep(fakeObj('Sprite', x, y)),
+      line: (x: number, y: number) => keep(fakeObj('Line', x, y)),
       rectangle: (x: number, y: number) => keep(fakeObj('Rectangle', x, y)),
       text: (x: number, y: number, str: string) => {
         const o = keep(fakeObj('Text', x, y))
@@ -163,6 +164,14 @@ function everything(v2: V2, fx: Fx, scene: never, i: number): void {
   for (const kind of ['focus', 'cover', 'grenade'] as const) v2.commandFx(scene, kind, x, y)
   fx.explosion(scene, x, y)
   fx.muzzle(scene, x, y)
+  // 병장 전용(T-137)
+  for (const kind of ['rifle', 'mg', 'heavy'] as const) v2.bullet(scene, x, 900, y, 200, { side: 'ally', kind, rank: 4 })
+  fx.muzzle(scene, x, y, 4)
+  fx.promoteFx(scene, x, y, 4)
+  fx.windWave(scene, x, y, 200, true, 4)
+  v2.lob(scene, x, 990, x, y, 0.8, 'shell', 4)
+  v2.missile(scene, x, 990, y, 300, 0.6)
+  v2.howitzer(scene, x, y, 1)
 }
 
 describe('v2 연출 계산', () => {
@@ -236,7 +245,7 @@ describe('v2 연출 상한과 정리', () => {
     expect(live[0]?.maxAliveParticles).toBeLessThanOrEqual(FX2.max.weather)
     // 지우지 않은 화면 오브젝트 전체: 재사용 묶음 + 그을음 + 큰 글자 + 떠오르는 글자
     const max = FX2.max.shots + FX2.max.big + FX2.max.scorch + 4 + FX.maxTexts
-    expect(s.made.filter((o) => o.alive).length).toBeLessThanOrEqual(max)
+    expect(s.made.filter((o) => o.alive && o.type !== 'Rectangle').length).toBeLessThanOrEqual(max) // 사각형은 그림 없는 송풍의 대체 도형이다
   })
 
   it('트윈이 모두 끝나면 그을음만 남고 재사용 묶음은 빈다', async () => {
@@ -432,5 +441,117 @@ describe('v2 연출 시간과 단계', () => {
     const dark = Math.min(...tweens)
     expect(tweens.filter((n) => n === dark + 2).length).toBe(FX2.flash.max)
     expect(tweens.filter((n) => n === dark).length).toBe(10 - FX2.flash.max)
+  })
+})
+
+describe('계급 연출(T-137)', () => {
+  beforeEach(() => void vi.unstubAllGlobals())
+  const active = (s: ReturnType<typeof fakeScene>) => s.groups.flatMap((g) => g.list.filter((o) => o.active))
+
+  it('rankKey: 병장이고 그림이 있을 때만 병장 키로 바꾸고, 적·보스 키는 건드리지 않는다', () => {
+    const has = (k: string) => k !== 'ally_rifle_vet_hit'
+    expect(rankKey('ally_rifle_idle', 4, has)).toBe('ally_rifle_vet_idle')
+    expect(rankKey('ally_rifle_hit', 4, has)).toBe('ally_rifle_hit') // 그 동작만 그림이 없다
+    expect(rankKey('ally_rifle_idle', 3, has)).toBe('ally_rifle_idle')
+    expect(rankKey('ally_rifle_vet_idle', 4, has)).toBe('ally_rifle_vet_idle') // 두 번 바꿔도 같다
+    expect(rankKey('ally_rifle_vet_attack', 3, has)).toBe('ally_rifle_attack')
+    expect(rankKey('enemy_inf_walk', 4, has)).toBe('enemy_inf_walk')
+    expect(rankKey('boss_apc_hull', 4, has)).toBe('boss_apc_hull')
+  })
+
+  it('병장 총구: 커진 몸에 맞춰 발끝을 중심으로 멀어지고, 총이 없는 보직은 자리를 바꾸지 않는다', () => {
+    expect(gunOffset('sniper', 1, 52)).toEqual({ x: -33, y: -53 })
+    expect(gunOffset('sniper', 1.2, 52)?.x).toBeCloseTo(-39.6)
+    expect(gunOffset('sniper', 1.2, 52)?.y).toBeCloseTo(-74)
+    expect(gunOffset('cook', 1.2, 52)).toBeNull()
+  })
+
+  it('진급 자세는 끝에서 폭이 줄었다가, 돌아선 뒤 대기 그림으로 다 펴지며 끝난다', () => {
+    const s = FX2.vetTurn.sec
+    expect(turnPose(s * 3)).toEqual({ width: 1, back: false })
+    expect(turnPose(s)).toEqual({ width: FX2.vetTurn.min, back: false })
+    expect(turnPose(s / 2).back).toBe(true)
+    expect(turnPose(0)).toEqual({ width: 1, back: true })
+  })
+
+  it('계급을 넣지 않은 것은 이등병과 같고, 적은 계급을 넣어도 커지지 않는다', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    const run = (f: (s: never) => void) => {
+      const s = fakeScene()
+      f(s.scene)
+      return [active(s).map((o) => [o.scaleX, o.alpha]), fx.aliveParticles(s.scene)]
+    }
+    for (const kind of ['rifle', 'mg', 'heavy'] as const) {
+      expect(run((s) => v2.bullet(s, 0, 900, 0, 300, { side: 'ally', kind }))).toEqual(run((s) => v2.bullet(s, 0, 900, 0, 300, { side: 'ally', kind, rank: 1 })))
+      expect(run((s) => v2.bullet(s, 0, 900, 0, 300, { side: 'enemy', kind, rank: 4 }))).toEqual(run((s) => v2.bullet(s, 0, 900, 0, 300, { side: 'enemy', kind })))
+    }
+    const n = (rank: number) => (run((s) => v2.bullet(s, 0, 900, 0, 300, { side: 'ally', kind: 'rifle', rank }))[0] as unknown[]).length
+    expect([n(1), n(2), n(3)]).toEqual([1, 1, 1])
+    expect(n(4)).toBeGreaterThan(1)
+  })
+
+  it('병장 15명이 한순간에 점사해도 적 탄이 그림을 받는다', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    const s = fakeScene()
+    for (let i = 0; i < 15; i++) {
+      const x = 104 + (i % 5) * 128
+      const y = 700 + Math.floor(i / 5) * 128
+      fx.muzzle(s.scene, x, y, 4)
+      for (let k = 0; k < 3; k++) v2.bullet(s.scene, x, y, x, 300, { side: 'ally', kind: 'rifle', rank: 4, delaySec: k * 0.08 })
+    }
+    const before = active(s).length
+    v2.bullet(s.scene, 300, 300, 300, 900, { side: 'enemy', kind: 'rifle' })
+    expect(active(s).length).toBe(before + 1)
+  })
+
+  it('현궁과 K9은 받은 시간에 정확히 끝나고 쓴 그림을 모두 돌려준다', async () => {
+    const { v2 } = await load('?fx=high')
+    for (const sec of [0.35, 1]) for (const run of [(s: never) => v2.missile(s, 100, 900, 300, 400, sec), (s: never) => v2.howitzer(s, 300, 400, sec)]) {
+      const s = fakeScene()
+      run(s.scene)
+      expect(s.tweens.map((t) => t.duration)).toContain(sec * 1000)
+      s.finish()
+      expect(active(s).length).toBe(0)
+    }
+  })
+
+  it('K9 3발을 이어 쏴도 발사 빛은 한 번이라, 떨어질 때 폭발 빛의 자리가 남는다', async () => {
+    const { fx, v2 } = await load('?fx=high')
+    const s = fakeScene()
+    for (const t of [0, 150, 300]) { // 2배속으로 0.3초 간격
+      s.raw.game.loop.time = t
+      v2.howitzer(s.scene, 300, 400, 1)
+    }
+    expect(fx.stageOf(s.scene).flashes.get('wide')).toEqual([0])
+  })
+
+  it('한 자리에서 빠르게 쏴도 커진 총구 화염은 실제 시간 1초에 3번까지다', async () => {
+    const { fx } = await load('?fx=high')
+    const s = fakeScene()
+    for (let t = 0; t < 1000; t += 100) {
+      s.raw.game.loop.time = t
+      fx.muzzle(s.scene, 300, 700, 4)
+      s.finish()
+    }
+    const [gun] = [...fx.stageOf(s.scene).flashes].filter(([k]) => k.startsWith('gun'))
+    expect(gun?.[1].length).toBe(FX2.flash.max)
+  })
+
+  it('진급 멈춤은 계급이 높아도 길어지지 않는다(전투 시간을 바꾸지 않는다)', async () => {
+    const { fx } = await load('?fx=high')
+    const left = (rank: number) => {
+      fx.resetStop()
+      fx.promoteFx(fakeScene().scene, 300, 700, rank)
+      let n = 0
+      while (fx.stopping(0.001) && n < 1000) n++
+      return n
+    }
+    expect(left(4)).toBe(left(2))
+  })
+
+  it('상병이 이등병보다, 병장이 상병보다 장식이 많다', () => {
+    const n = FX2.rankDeco.map((d) => d.length)
+    expect(n).toEqual([...n].sort((a, b) => a - b))
+    expect(new Set(n).size).toBe(4)
   })
 })
