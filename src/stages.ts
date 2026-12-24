@@ -33,11 +33,11 @@ export const HILL_WAVES: readonly WaveDef[] = [
   { ...none, infantry: 3, convoys: 2 }, // 종대 돌격
   { ...none, infantry: 5, assault: 5, sapper: 1 }, // 눈보라 ①: 바람을 타고 오는 돌격병
   { ...none, infantry: 7, shield: 3, rpg: 3, boss: 1, flag: true }, // 장갑차와 방패
-  { ...none, infantry: 6, shield: 8, mgteam: 2, commander: 1 }, // 방패 벽
-  { ...none, infantry: 4, assault: 5, dog: 10, sapper: 3, rpg: 3 }, // 눈보라 ②: 군견과 폭파조
-  { ...none, infantry: 3, assault: 9, marksman: 5, rpg: 5, commander: 1 }, // 저격 사이로 뛰어드는 돌격병
-  { ...none, infantry: 4, shield: 5, dogPlus: 5, rpg: 5, mgteam: 2, commander: 2, convoys: 3 }, // 눈보라 ③: 종대 총공세
-  { ...none, infantry: 5, assault: 5, shield: 5, marksman: 4, dogPlus: 6, rpg: 7, boss: 2, gas: 1, flag: true, mgteam: 3, sapper: 2, commander: 2 }, // 장갑차 둘
+  { ...none, infantry: 7, shield: 9, mgteam: 3, rpg: 2, commander: 1 }, // 방패 벽
+  { ...none, infantry: 4, assault: 7, dog: 15, sapper: 4, rpg: 5 }, // 눈보라 ②: 군견과 폭파조
+  { ...none, infantry: 5, assault: 14, marksman: 8, rpg: 7, gas: 1, commander: 3 }, // 저격 사이로 뛰어드는 돌격병. 화학병이 열린 뒤부터 화학탄이 온다
+  { ...none, infantry: 8, shield: 8, dogPlus: 10, rpg: 9, gas: 1, mgteam: 5, commander: 3, convoys: 3 }, // 눈보라 ③: 종대 총공세
+  { ...none, infantry: 6, assault: 7, shield: 8, marksman: 5, dogPlus: 9, rpg: 7, boss: 3, gas: 3, flag: true, mgteam: 4, sapper: 3, commander: 2 }, // 장갑차 셋
 ]
 // 고지라 바위와 눈더미가 많다. 위병소(3개)와 다른 자리의 V자 다섯 개
 export const HILL_RUBBLE: readonly (readonly [number, number])[] = [[0, 1.5], [1, 2.6], [2, 1.6], [3, 2.6], [4, 1.5]]
