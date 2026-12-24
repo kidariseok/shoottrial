@@ -851,7 +851,7 @@ export function rankPerks(card: CardKey): { corporal: string; sergeant: string }
     mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
     // 정예는 진급하지 않는다. 앞 칸은 스스로 하는 일, 뒤 칸은 웨이브마다의 성장
     commando: [`${ELITE.commando.flash}초마다 섬광탄 · ${ELITE.commando.radius}칸 안의 조준을 끊고 ${ELITE.commando.stun}초 정지`, eliteGrowth],
-    shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 날아오는 것을 격추`, eliteGrowth],
+    shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 로켓이나 드론을 격추`, eliteGrowth],
     k9: [`${CARDS.k9.interval}초마다 적이 가장 많은 열에 포탄 ${SUPPORT.at.length}발`, eliteGrowth],
     ugv: [`${ELITE.ugv.taunt}칸 안의 적을 도발 · 공병만 고칠 수 있음`, eliteGrowth],
     heli: [`${ELITE.heli.every}초마다 공격헬기가 ${ELITE.heli.half * 2}줄을 쓸고 지나감`, eliteGrowth],
