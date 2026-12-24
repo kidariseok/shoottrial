@@ -44,7 +44,8 @@ export async function page({ port, chromePort, path, w = 393, h = 852, dpr = 1, 
     if (r.exceptionDetails) throw new Error(r.exceptionDetails.exception?.description ?? r.exceptionDetails.text)
     return r.result.value
   }
-  const grab = `const u=performance.getEntriesByType('resource').map(e=>e.name).find(n=>n.includes('/src/main.ts'))||'/src/main.ts';const m=await import(u);window.__G=m.game;`
+  // 다 열리기 전에 main.ts를 먼저 부르면 게임이 엉켜 답이 오지 않는다(컴퓨터가 바쁠 때)
+  const grab = `if(document.readyState!=='complete')return false;const u=performance.getEntriesByType('resource').map(e=>e.name).find(n=>n.includes('/src/main.ts'))||'/src/main.ts';const m=await import(u);window.__G=m.game;`
   let ok = false
   for (let k = 0; k < 200 && !ok; k++) {
     try { ok = await ev(grab + (waitBattle ? `const s=m.game&&m.game.scene.getScene('battle');window.__S=s;return !!(s&&s.ready&&s.board)` : `return !!m.game||!!document.querySelector('#ui')`)) } catch {}
