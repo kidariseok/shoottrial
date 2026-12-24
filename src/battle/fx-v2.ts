@@ -2,7 +2,7 @@ import { BlendModes, type GameObjects, type Scene, type Types } from 'phaser'
 import { UI } from '../data'
 import { createRng } from '../debug'
 import { gunTip } from './art'
-import { arcHeight, FX2, scorchAlpha } from '../data-fx'
+import { arcHeight, ELITE_FX, FX2, scorchAlpha } from '../data-fx'
 import { amount, burst, dmgNumbersOn, extraOk, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
 
 // v2 연출(docs/V2-DESIGN.md §7). 전투 코드는 이 함수들만 부른다
@@ -16,6 +16,17 @@ const ms = (sec: number) => sec * UI.fx.msPerSec
 // rank는 아군만 쓴다. 병장은 rifle이면 연속 예광탄, mg면 굵은 탄줄기, heavy면 굵은 빛과 큰 고리
 export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number; rank?: number }): void {
   shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec, o.rank)
+}
+
+// 섬광탄: 하얀 빛이 한 번 퍼지고 고리가 닿는 범위를 그린다. 넓은 번쩍임은 다른 폭발과 합쳐 1초 3번까지
+export function flashbang(scene: Scene, x: number, y: number): void {
+  const f = ELITE_FX.flash
+  if (flashOk(scene)) {
+    pulse(scene, 'big', 'glow', x, y, f.glow)
+    pulse(scene, 'big', 'star', x, y, f.star)
+  }
+  pulse(scene, 'big', 'ring', x, y, f.ring)
+  burst(scene, 'spark', x, y, f.sparks)
 }
 
 // 지난 자리마다 일정한 간격으로 연기를 남긴다. 프레임이 튀어도 간격이 고르다(여유가 없으면 성기게)

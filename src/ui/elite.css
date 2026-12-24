@@ -1,0 +1,92 @@
+/* 정예 병과의 전투 화면(T-144): 부르는 금색 칸, 등장 장면, 소개 카드 */
+
+/* 금색 칸: 상점 카드 다섯 장 왼쪽에 한 칸 더 선다. 정예가 없으면 has-elite가 없어 상점은 그대로다 */
+.ui-shop.has-elite .shop-cards { margin-left: calc(19% + 5px); width: auto; }
+.elite-call {
+  position: absolute;
+  left: 6px;
+  bottom: 5px;
+  top: 56px;
+  width: 19%;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 2px 4px;
+  overflow: hidden;
+  border: 2px solid #ffe08a;
+  border-radius: 8px;
+  background: radial-gradient(90% 60% at 50% 38%, #a87f22 0%, #4a3610 62%, #1d1507 100%);
+  box-shadow: 0 0 0 1px #2a1d05, 0 0 12px rgba(255, 205, 90, 0.6), inset 0 1px 0 #fff3c4;
+  color: #fff6d6;
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.elite-call:active { transform: translateY(1px); }
+.elite-call.poor { filter: brightness(0.62) saturate(0.7); }
+.elite-call::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 38%, rgba(255, 246, 214, 0.4) 50%, transparent 62%); transform: translateX(-120%); animation: elite-sheen 3.6s ease-in-out infinite; pointer-events: none; }
+.elite-call.poor::after { display: none; }
+.elite-call-pic { flex: 1; min-height: 0; display: grid; place-items: center; }
+.elite-call-pic .elite-figure { width: 62px; }
+.elite-call-pic .elite-portrait img { height: 100%; max-height: 82px; }
+.elite-call-text { display: flex; flex-direction: column; gap: 1px; text-align: center; word-break: keep-all; line-height: 1.15; }
+.elite-call-text strong { font-size: 13px; font-weight: 900; text-shadow: 0 1px 0 #2a1d05; }
+.elite-call-text small { display: none; }
+.elite-call-cost { margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: #ffe08a; color: #2a1d05; font-size: 12px; font-weight: 900; white-space: nowrap; }
+@keyframes elite-sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
+
+/* 등장 장면. 길이는 전투가 정한다(ELITE_FX.enterSec) */
+.elite-enter { position: absolute; inset: 0; z-index: 60; display: flex; align-items: center; background: rgba(4, 5, 8, 0.78); animation: elite-dim 0.16s ease-out both; cursor: pointer; touch-action: none; }
+.elite-enter-band {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  height: min(250px, 34vh);
+  margin-bottom: 12vh;
+  padding: 0 calc(var(--sa-right) + 12px) 0 calc(var(--sa-left) + 8px);
+  overflow: hidden;
+  background: linear-gradient(180deg, #6b4c10 0%, #c8962b 14%, #7a5815 32%, #3a290a 100%);
+  border-block: 3px solid #ffe08a;
+  box-shadow: 0 0 44px rgba(255, 205, 90, 0.55), inset 0 0 0 2px #3b2a08;
+  clip-path: polygon(0 9%, 100% 0, 100% 91%, 0 100%);
+  animation: elite-band 0.22s 0.06s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+.elite-enter-shine { position: absolute; inset: 0; background: linear-gradient(105deg, transparent 30%, rgba(255, 250, 225, 0.55) 48%, transparent 62%); animation: elite-shine 0.7s 0.3s ease-out both; }
+.elite-enter-pic { position: relative; flex: none; animation: elite-from-left 0.34s 0.12s cubic-bezier(0.15, 0.9, 0.3, 1.1) both; }
+.elite-enter-pic .elite-figure { width: min(180px, 44vw); filter: drop-shadow(0 0 2px #fff3c4) drop-shadow(0 8px 12px rgba(0, 0, 0, 0.6)); }
+.elite-enter-pic .elite-portrait img { height: min(270px, 37vh); }
+.elite-enter-words { position: relative; display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 200px; text-align: left; word-break: keep-all; animation: elite-stamp 0.26s 0.3s cubic-bezier(0.2, 1.4, 0.4, 1) both; }
+.elite-enter-words small { font-size: 14px; font-weight: 800; letter-spacing: 3px; color: #ffe08a; }
+.elite-enter-words strong { font-size: 31px; font-weight: 900; line-height: 1.1; color: #fffaf0; text-shadow: 0 3px 0 #3b2a08, 0 0 20px rgba(255, 224, 138, 0.6); }
+.elite-enter-words span { font-size: 15px; font-weight: 700; line-height: 1.4; color: #fff3d0; text-shadow: 0 1px 2px #241804; }
+@keyframes elite-dim { from { opacity: 0; } }
+@keyframes elite-band { from { transform: scaleY(0.04); } }
+@keyframes elite-shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+@keyframes elite-from-left { from { opacity: 0; transform: translateX(-60%); } }
+@keyframes elite-stamp { from { opacity: 0; transform: scale(1.7); } }
+
+/* 소개 카드 */
+.elite-soldier { border-color: #ffe08a; box-shadow: 0 0 0 1px #3b2a08, 0 0 30px rgba(255, 205, 90, 0.45); }
+.elite-soldier .soldier-name { color: #ffe9a6; }
+.elite-soldier .soldier-act { background: radial-gradient(80% 70% at 50% 50%, rgba(255, 214, 110, 0.4), transparent); display: grid; place-items: center; }
+.elite-soldier .soldier-act .elite-figure { width: 120px; }
+.elite-soldier .soldier-ranks { grid-template-columns: 1fr; }
+
+@media (max-width: 374px) {
+  .elite-call-text strong { font-size: 12px; }
+  .elite-call-pic .elite-figure { width: 50px; }
+  .elite-enter-words strong { font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elite-call::after, .elite-enter, .elite-enter * { animation: none; }
+  .elite-call::after, .elite-enter-shine { display: none; }
+}
+/* 칸이 하나 늘어 카드가 좁다. ⓘ를 모서리로 옮겨 값(보급 N)을 가리지 않게 한다. 누르는 넓이 44px은 그대로다 */
+.ui-shop.has-elite .shop-card-info-btn { top: -15px; right: -12px; font-size: 14px; }
+.ui-shop.has-elite .shop-card-info-btn::before { inset: 12px; }
+.ui-shop.has-elite .shop-card:has(.shop-card-up) .shop-card-role { display: none; }

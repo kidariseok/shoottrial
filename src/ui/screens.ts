@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, ENEMIES, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
+import { isElite, CARDS, ENEMIES, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey, type EliteKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -35,9 +35,11 @@ import { afterBattle, cardLevel, closeEliteStage, closePanel, getLobbySave, show
 import './battle-v2.css'
 import './barracks.css'
 import './career.css'
+import './elite.css'
 import { dDay, proveElite, recordHeld, servedRatio, type Gain } from '../career'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, MEDALS, type EliteId, type MedalId } from '../data-career'
 import { stageOf } from '../stages'
+import { eliteAt } from './elite'
 import { elitePortrait, medalIcon } from './medal'
 import { frontScene } from './front-map'
 
@@ -103,6 +105,9 @@ function emitShopVisibility(open: boolean): void {
 function isKnownCardKey(card: string): card is CardKey {
   return Object.prototype.hasOwnProperty.call(CARDS, card)
 }
+
+// 특기가 있는 병과(보통 12종)의 두 특기
+const specialty = (card: string) => (isKnownCardKey(card) && !isElite(card) ? SPECIALTIES[card] : null)
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, text?: string): HTMLElementTagNameMap[K] {
   const node = document.createElement(tag)
@@ -858,6 +863,49 @@ export function shop(
   }
 }
 
+// 정예를 부르는 금색 칸(T-144). 상점 카드 앞에 선다. null이면 치워서 상점이 정예 없는 판과 똑같아진다
+export function eliteCall(offer: { card: EliteKey; cost: number; poor: boolean } | null, onCall?: () => void): void {
+  const r = ensureRefs()
+  if (!r) return
+  r.shopEl.querySelector('.elite-call')?.remove()
+  r.shopEl.classList.toggle('has-elite', !!offer)
+  if (!offer) return
+  const name = getCardName(offer.card)
+  const btn = el('button', `elite-call${offer.poor ? ' poor' : ''}`)
+  btn.type = 'button'
+  btn.setAttribute('aria-label', `정예 ${name} 부르기, 보급 ${offer.cost}, 판에 한 번`)
+  const pic = el('span', 'elite-call-pic')
+  pic.append(elitePortrait(offer.card, true))
+  const text = el('span', 'elite-call-text')
+  text.append(el('strong', '', name), el('small', '', '정예 · 판에 한 번'))
+  btn.append(pic, text, el('b', 'elite-call-cost', `보급 ${offer.cost}`))
+  btn.addEventListener('click', () => {
+    triggerHaptic(() => hapticImpact(offer.poor ? 'light' : 'heavy'))
+    onCall?.()
+  })
+  r.shopEl.prepend(btn)
+}
+
+// 정예의 등장: 어두워진 화면을 금빛 띠가 가르고 이름이 찍힌다. 끝나는 때는 전투가 정한다(null). 누르면 onSkip
+export function eliteEntrance(card: EliteKey | null, onSkip?: () => void): void {
+  const r = ensureRefs()
+  if (!r) return
+  r.root.querySelector('.elite-enter')?.remove()
+  if (!card) return
+  const layer = el('div', 'elite-enter')
+  layer.setAttribute('role', 'status')
+  const pic = el('div', 'elite-enter-pic')
+  pic.append(elitePortrait(card, true))
+  const words = el('div', 'elite-enter-words')
+  words.append(el('small', '', '정예 합류'), el('strong', '', getCardName(card)), el('span', '', eliteAt(card).lure))
+  const band = el('div', 'elite-enter-band')
+  band.append(el('i', 'elite-enter-shine'), pic, words)
+  layer.append(band)
+  layer.addEventListener('pointerdown', () => onSkip?.())
+  r.root.append(layer)
+  triggerHaptic(() => hapticImpact('heavy'))
+}
+
 export function cardInfo(card: string | null, rank?: number): void {
   cardInfoDetail(card, rank)
 }
@@ -873,13 +921,13 @@ function tapInfoClosed(): void {
 }
 
 // 병사 소개(V2-DESIGN §6.7). onClose가 있으면 사는 순간 뜬 것이라 연달아 누른 탭으로 바로 닫히지 않게 한다
-export function soldierCard(card: CardKey, opts: { name?: string; onClose?: () => void; growth?: Growth } = {}): void {
+export function soldierCard(card: CardKey, opts: { name?: string; onClose?: () => void; growth?: Growth; wave?: number } = {}): void {
   const r = ensureRefs()
   if (!r) return
   cardInfo(null)
   onInfoClose = opts.onClose
   infoGuardUntil = opts.onClose ? Date.now() + 350 : 0
-  r.cardInfoBackdrop.appendChild(soldierSheet(card, getCharacterName(card, 1, opts.name), tapInfoClosed, cardLevel(card), opts.growth))
+  r.cardInfoBackdrop.appendChild(soldierSheet(card, getCharacterName(card, 1, opts.name), tapInfoClosed, isElite(card) ? 1 : cardLevel(card), opts.growth, opts.wave))
   r.cardInfoBackdrop.classList.remove('hidden')
 }
 
@@ -950,8 +998,8 @@ export function cardInfoDetail(card: string | null, rank?: number, detail?: Card
     ['소개', getCharacterIntro(card)],
     ['보직명', getCardName(card)],
     ['계급(짬)', getRankName(rank)],
-    ['특기', detail?.spec ? `${detail.spec} · ${SPECIALTIES[card as CardKey]?.[detail.spec]?.name ?? '—'}` : '미선택'],
-    ...(detail?.spec ? [['특기 효과', SPECIALTIES[card as CardKey]?.[detail.spec]?.description ?? '—'] as [string, string]] : []),
+    ['특기', detail?.spec ? `${detail.spec} · ${specialty(card)?.[detail.spec].name ?? '—'}` : '미선택'],
+    ...(detail?.spec ? [['특기 효과', specialty(card)?.[detail.spec].description ?? '—'] as [string, string]] : []),
     ...(detail?.rows ?? []),
   ]
 
@@ -1574,7 +1622,7 @@ export function chooseSpecialty(
   r.specialtyBackdrop.classList.add('hidden')
   if (!request) return
   cardInfo(null)
-  const choices = SPECIALTIES[request.card as CardKey]
+  const choices = specialty(request.card)
   if (!choices) return
   triggerHaptic(() => hapticImpact('medium'))
   specialtyPick = onPick

@@ -1,7 +1,7 @@
 // T-140 작전 카드가 지금 편성에 얼마나 듣는지. 적는 숫자가 전투 규칙과 같은지 본다
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CARD_KEYS, ORDERS, type CardKey } from '../src/data'
+import { CARD_KEYS, isElite, ORDERS, type CardKey } from '../src/data'
 import { AIMED, CRIT_CARDS, NO_INTERVAL, SMALL_ARMS, orderNow, type OrderState, type OrderUnit } from '../src/orders'
 import { grenadeCost, orderMods } from '../src/rules'
 
@@ -17,10 +17,16 @@ const cardsWith = (hit: (body: string) => boolean) => blocks.filter((b) => hit(b
 describe('작전 카드가 듣는 병사', () => {
   it('병과 목록이 전투 코드와 같다', () => {
     expect(blocks.flatMap((b) => b.cards).sort()).toEqual([...CARD_KEYS].sort())
-    expect([...SMALL_ARMS].sort()).toEqual(cardsWith((b) => b.includes('small: true')))
-    expect([...CRIT_CARDS].sort()).toEqual(cardsWith((b) => b.includes('crit: true')))
-    expect([...AIMED].sort()).toEqual(cardsWith((b) => b.includes('shoot(a,')))
-    expect([...NO_INTERVAL].sort()).toEqual(cardsWith((b) => !b.includes('c.cd = iv')))
+    const soldiers = (list: readonly CardKey[]) => list.filter((c) => !isElite(c)).sort()
+    expect(soldiers(SMALL_ARMS)).toEqual(cardsWith((b) => b.includes('small: true')))
+    expect(soldiers(CRIT_CARDS)).toEqual(cardsWith((b) => b.includes('crit: true')))
+    expect(soldiers(AIMED)).toEqual(cardsWith((b) => b.includes('shoot(a,')))
+    expect(soldiers(NO_INTERVAL)).toEqual(cardsWith((b) => !b.includes('c.cd = iv')))
+  })
+
+  it('정예도 소총을 쏘면 철갑탄·급소 사격을 받고, 자주포는 포탄이라 빠진다', () => {
+    for (const list of [SMALL_ARMS, CRIT_CARDS, AIMED]) expect(list.filter(isElite).sort()).toEqual(['commando', 'shingung'])
+    expect(orderNow('promote', state([unit('commando', { rank: 4 })]))).toBe('지금은 적용되는 병사가 없습니다')
   })
 
   it('모든 작전 카드에 지금 값이 있다', () => {

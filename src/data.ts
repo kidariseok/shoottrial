@@ -1,5 +1,7 @@
 // 모든 게임 수치의 단일 출처. GDD §3·§5.2~§5.4·§6과 1:1이다. 코드 안에 숫자를 박지 않는다.
 
+import type { EliteId } from './data-career'
+
 // 아트 배율. 원본 스프라이트 크기와 화면 크기의 비율이다.
 export const SPRITE_SCALE = 1
 
@@ -28,9 +30,14 @@ export const LAYOUT = {
   shopY: 1160,
 } as const
 
-// 이 순서가 시너지 목록 정렬 순서다
+// 이 순서가 시너지 목록 정렬 순서다. 정예는 들지 않는다
 export const CARD_KEYS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
-export type CardKey = (typeof CARD_KEYS)[number]
+export type SoldierKey = (typeof CARD_KEYS)[number]
+// 싸울 수 있는 정예. 무인전투차와 항공 관제관은 아직 싸우지 못해 판에 나올 수 없다
+export type EliteKey = Exclude<EliteId, 'ugv' | 'heli'>
+export type CardKey = SoldierKey | EliteKey
+const ELITE_KEYS = ['commando', 'shingung', 'k9'] as const satisfies readonly EliteKey[]
+export const isElite = (card: string): card is EliteKey => ELITE_KEYS.some((k) => k === card)
 
 // 어떤 일에 어떤 소리가 나는가. 크기·간격·우선순위는 src/data-audio.ts에 있다
 // 공격 준비가 아니라 행동이 성립한 순간 한 번 요청한다. 날아가는 것은 발사음(attack·enemy)과 착탄음(explosion)이 따로다
@@ -46,6 +53,8 @@ export const BATTLE_AUDIO = {
     rifle: 'sfx_rifle', miner: 'sfx_rifle', chem: 'sfx_rifle', mg: 'sfx_mg', sniper: 'sfx_sniper', mortar: 'sfx_mortar_fire', antitank: 'sfx_at_fire',
     blower: 'sfx_wind', cook: 'sfx_heal', medic: 'sfx_heal', engineer: 'sfx_build', signal: null,
   },
+  // 정예: 등장, 사격, 섬광탄, 유도탄 발사와 격추, 자주포 발사
+  elite: { enter: 'sfx_mortar_fire', stamp: 'sfx_order', commando: 'sfx_rifle', shingung: 'sfx_rifle', flash: 'sfx_grenade', launch: 'sfx_rpg_fire', intercept: 'sfx_boom', k9: 'sfx_mortar_fire' },
   explosion: 'sfx_boom', mine: 'sfx_mine', grenade: 'sfx_grenade', // 포탄·로켓·폭약의 착탄, 지뢰, 수류탄
   supportCall: 'sfx_radio', supportFall: 'sfx_support_whistle', supportBlast: 'sfx_support_blast',
   hit: 'sfx_hit', down: 'sfx_down', coverHit: 'sfx_cover_hit', coverBreak: 'sfx_cover_break', build: 'sfx_build',
@@ -71,7 +80,22 @@ export const CARDS: Record<
   signal: { name: '통신병', initial: '통', color: 0x4c9c9a, cost: 2, hp: 80, atk: 0, interval: 0, range: 1 },
   mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 150, atk: 7, interval: 0.35, range: 5 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
   engineer: { name: '공병', initial: '공', color: 0x7a8a4e, cost: 2, hp: 110, atk: 0, interval: 2, range: 1 }, // interval마다 모래주머니 수리(ENGINEER)
+  // 정예(V2-DESIGN §6.9). 다른 병과처럼 이등병 기준이다. 실제로는 늘 ELITE.rank로 서고 웨이브마다 ELITE.perWave씩 세진다
+  commando: { name: '특임대원', initial: '특', color: 0x3a4650, cost: 5, hp: 130, atk: 14, interval: 1.3, range: 5 }, // 한 번에 ELITE.commando.burst발
+  shingung: { name: '신궁 사수', initial: '신', color: 0x5a7a66, cost: 5, hp: 90, atk: 16, interval: 0.8, range: 4.5 }, // 날아오는 것이 없을 때의 소총
+  k9: { name: 'K9 자주포반', initial: 'K9', color: 0x66724a, cost: 5, hp: 200, atk: 40, interval: 10, range: 12 }, // atk는 포탄 한 발. 판 전체에 닿는다
 }
+
+// 정예 병과(V2-DESIGN §6.9). 판에 한 번 보급 cost(CARDS)로 부른다. 겹치지 않고 팔 수 없고 특기도 없다
+// perWave: 웨이브마다 더하는 공격력·HP의 비율. 적 HP는 웨이브마다 +70%씩 오르지만 보통 병사는 진급으로 따라가므로 그보다 작다
+export const ELITE = {
+  rank: 4,
+  perWave: 0.15,
+  // flash: 던지는 간격(초), radius: 터지는 반지름(칸), stun: 멈추는 초, crowd: 조준하는 적이 없어도 던지는 수, reach: 던지는 거리(칸), flight: 날아가는 초
+  commando: { burst: 3, flash: 12, radius: 1.6, stun: 1.5, crowd: 3, reach: 6, flight: 0.35 },
+  // sam: 유도탄 간격(초), flight: 날아가 맞기까지(초), airMult: 날아다니는 적에게 주는 피해 배율(소총 한 발 기준)
+  shingung: { sam: 4, flight: 0.14, airMult: 6 },
+} as const
 
 // GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
 export type Specialty = 'A' | 'B'
@@ -92,6 +116,9 @@ export const SPECIALTIES = {
 // 병사 소개 카드(V2-DESIGN §6.7). row는 칸 그림에서 설 배치 줄(0이 맨 앞). 사거리·능력 숫자는 rules가 계산하므로 여기 적지 않는다
 // helper: 적을 직접 쏘지 않는 병과. "잘 잡는 적" 대신 "이럴 때 좋다"로 보여 준다
 export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: string; row: number; helper?: true }> = {
+  commando: { does: '세 발씩 끊어 쏘고, 때가 되면 스스로 섬광탄을 던집니다.', good: '조준하는 적, 뭉쳐 있는 적', spot: '모래주머니 바로 뒤', row: 0 },
+  shingung: { does: '날아오는 로켓을 공중에서 떨어뜨립니다. 없을 때는 소총을 쏩니다.', good: 'RPG병이 많이 올 때', spot: '가운뎃줄', row: 1 },
+  k9: { does: '적이 가장 많은 줄에 포탄 세 발을 스스로 쏩니다.', good: '한 줄로 몰려오는 적', spot: '맨 뒷줄', row: 2 },
   rifle: { does: '가까운 적을 쉬지 않고 쏩니다.', good: '보병, 군견', spot: '모래주머니 바로 뒤', row: 0 },
   sniper: { does: '멀리 있는 적을 한 발에 꿰뚫습니다.', good: '지휘관, 한 줄로 선 적', spot: '맨 뒷줄', row: 2 },
   blower: { does: '다가온 적을 밀어내고 대신 맞아 줍니다.', good: '군견, 돌격병', spot: '맨 앞줄', row: 0 },
@@ -117,6 +144,9 @@ export const CHARACTERS = {
   antitank: { name: '남전차', intro: '큰 것만 노리는 대전차 사수', quotes: ['큰 건 제 몫입니다.', '장갑도 뚫립니다.', '보스는 제게 맡기세요.'] },
   signal: { name: '송통신', intro: '무전기를 끼고 사는 통신반', quotes: ['무전 감도 양호.', '화력 지원 요청, 즉시 연결.', '전 부대, 제 목소리를 들으십시오.'] },
   mg: { name: '문기관', intro: '방패병도 묶어 세우는 기관총 사수', quotes: ['고개 못 들게 하겠습니다.', '탄띠는 넉넉합니다.', '이 앞으로는 아무도 못 옵니다.'] },
+  commando: { name: '흑표범', intro: '소리 없이 먼저 들어가는 특임대원', quotes: [] },
+  shingung: { name: '매의눈', intro: '하늘을 가장 먼저 보는 신궁 사수', quotes: [] },
+  k9: { name: '큰천둥', intro: '맨 뒤에서 전장을 울리는 자주포반', quotes: [] },
   engineer: { name: '백공병', intro: '무너진 곳부터 살피는 야전 공병', quotes: ['무너지면 다시 쌓습니다.', '모래 한 포대도 허투루 안 씁니다.', '제가 있는 한 여긴 안 무너집니다.'] },
 } as const
 export const RANK_VISUAL = {
@@ -137,7 +167,7 @@ export const RANKS = {
 }
 
 // GDD §5.4. 단계가 켜지는 인원 수(계급 무관). 목록에 없는 단계는 없다
-export const SYNERGY: Record<CardKey, readonly number[]> = {
+export const SYNERGY: Record<SoldierKey, readonly number[]> = {
   rifle: [2, 4],
   sniper: [2],
   blower: [2, 4],
@@ -745,7 +775,7 @@ export const SUPPRESS = {
   decay: 8, // 초당 감소
   sec: 1.6,
   immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
-  perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50 } as Partial<Record<CardKey, number>>,
+  perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50, commando: 14, shingung: 20 } as Partial<Record<CardKey, number>>,
   immune: ['boss', 'shield'] as readonly EnemyType[],
 }
 // 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다

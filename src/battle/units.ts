@@ -1,11 +1,12 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, isElite, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey, type SoldierKey } from '../data'
 import { playAt } from '../audio'
 import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem, type Power } from '../rules'
 import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
+import { tickElite, type EliteCtx } from './elites'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, missile, scorch } from './fx-v2'
 import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
@@ -25,7 +26,7 @@ export function setPower(level: (card: CardKey) => number, at: number): void {
   wave = at
 }
 export const powerOf = (card: CardKey): Power => ({ level: levels(card), wave })
-export const statsOf = (u: Unit) => stats(u.card, u.rank, u.spec, levels(u.card))
+export const statsOf = (u: Unit) => stats(u.card, u.rank, u.spec, levels(u.card), wave)
 
 const states = new WeakMap<Unit, Combat>()
 const alliesByScene = new WeakMap<Scene, Ally[]>()
@@ -33,12 +34,13 @@ type Channel = { source: Unit; target: Unit; left: number; protect: number; prot
 type Shell = { source: Unit; wave: number | undefined; launchLeft: number; col: number; y: number; left: number; radius: number; atk: number; vuln: number; mark: GameObjects.Ellipse }
 // 날아가는 현궁. 표적을 따라가고, 닿기 전에 표적이 사라지면 빈 땅에 터진다
 type Missile = { from: Ally; target: Enemy; wave: number | undefined; left: number; damage: number }
-const actions = new WeakMap<Scene, { channels: Channel[]; shells: Shell[]; missiles: Missile[] }>()
+type Fuse = { left: number; go: () => void } // 정예가 던지거나 쏜 것이 닿는 순간
+const actions = new WeakMap<Scene, { channels: Channel[]; shells: Shell[]; missiles: Missile[]; fuses: Fuse[] }>()
 
 function actionsOf(scene: Scene) {
   let pending = actions.get(scene)
   if (!pending) {
-    pending = { channels: [], shells: [], missiles: [] }
+    pending = { channels: [], shells: [], missiles: [], fuses: [] }
     actions.set(scene, pending)
     scene.events.once('shutdown', () => {
       clearAlliedActions(scene)
@@ -57,6 +59,7 @@ export function clearAlliedActions(scene: Scene): void {
   pending.channels.length = 0
   pending.shells.length = 0
   pending.missiles.length = 0
+  pending.fuses.length = 0
 }
 
 function combatOf(unit: Unit): Combat {
@@ -263,10 +266,10 @@ export function endWave(allies: Ally[]): void {
   }
 }
 
-// 배치 구역 인원(쓰러졌든 아니든, 계급 무관). 시너지 기준(GDD §5.4)
-export function synergyCounts(allies: Ally[]): Record<CardKey, number> {
-  const counts = Object.fromEntries(CARD_KEYS.map((k) => [k, 0])) as Record<CardKey, number>
-  for (const a of allies) counts[a.unit.card] += 1
+// 배치 구역 인원(쓰러졌든 아니든, 계급 무관). 시너지 기준(GDD §5.4). 정예는 세지 않는다
+export function synergyCounts(allies: Ally[]): Record<SoldierKey, number> {
+  const counts = Object.fromEntries(CARD_KEYS.map((k) => [k, 0])) as Record<SoldierKey, number>
+  for (const { unit: { card } } of allies) if (!isElite(card)) counts[card] += 1
   return counts
 }
 
@@ -379,6 +382,13 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     }
     return false
   })
+  pending.fuses = pending.fuses.filter((f) => {
+    f.left -= dt
+    if (f.left > COMBAT.tieEps) return true
+    f.go()
+    return false
+  })
+  const elite: EliteCtx = { scene, board: ctx.board, enemies, focus, shoot, later: (left, go) => { pending.fuses.push({ left, go }) } }
   const busy = new Set<Cover>() // 이번 틱에 공병이 다시 세우고 있는 모래주머니
   for (const a of allies) {
     const c = a.combat
@@ -391,12 +401,16 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     c.cd = Math.max(0, c.cd - dt)
     const { card, rank, spec } = a.unit
     const covered = mods.coverHaste > 0 && behindSandbag(sandbags(covers), a)
-    const iv = branchInterval(card, branches) * (c.pinned > 0 ? PIN.mult : 1) * (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row)) / (CARDS[card].atk > 0 ? ctx.wind.fire : 1) // 눈보라는 치료·수리를 늦추지 않는다
+    const iv = branchInterval(card, branches) * (c.pinned > 0 ? PIN.mult : 1) * (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, isElite(card) ? 0 : counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row)) / (CARDS[card].atk > 0 ? ctx.wind.fire : 1) // 눈보라는 치료·수리를 늦추지 않는다
     anticipateMotion(a.view, c.cd, iv)
     // 전원 엄폐 중에는 쏘는 병과만 멈춘다(치료는 계속)
     if (c.hold > 0) {
       c.hold -= dt
       if (CARDS[card].atk > 0) continue
+    }
+    if (isElite(card)) {
+      tickElite(elite, a, iv, statsOf(a.unit).atk * chemDamageMult(chems, a.col, a.row), dt)
+      continue
     }
     // 공병: 부서진 것은 쉬지 않고 다시 세우고, 상한 것은 간격마다 고친다
     const bag = card === 'engineer' ? engineerTarget(sandbags(covers), a, engineerReach(rank), busy) : null

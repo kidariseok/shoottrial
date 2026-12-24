@@ -340,6 +340,32 @@ export const scorchAlpha = (i: number, n: number): number => {
   return alphaNew - ((alphaNew - alphaOld) * (n - 1 - i)) / (FX2.max.scorch - 1)
 }
 
+// 정예 병과의 모습(T-144). standIn: 전용 그림(ally_<정예>_*)이 없을 때 빌려 쓰는 병장 그림과 그 위에 입히는 금색
+export const ELITE_FX = {
+  standIn: { commando: 'rifle', shingung: 'sniper', k9: 'mortar' },
+  tint: 0xffd070,
+  enterSec: 1.4, // 등장 장면의 길이(실제 초). enterGuard초 뒤부터 눌러서 넘긴다
+  enterGuard: 0.3,
+  burstGap: 0.07, // 점사 탄 사이(초). 보이기만 한다
+  title: '정예',
+  name: { color: '#ffe9a6', stroke: '#3b2a08', w: 118, h: 24, y: 44, fill: 0x2a1f08, alpha: 0.88, line: 2, edge: 0xffd766 },
+  // 발밑: 넓은 금빛 웅덩이와 두 겹 고리, 몸 뒤의 빛기둥
+  deco: [
+    { y: 46, w: 150, h: 48, line: 0, color: 0xffc83a, alpha: 0.35 },
+    { y: -14, w: 104, h: 128, line: 0, color: 0xffe9a8, alpha: 0.14 },
+    { y: 50, w: 132, h: 36, line: 0, color: 0xffd23a, alpha: 0.5 },
+    { y: 50, w: 140, h: 40, line: 3, color: 0xffc23a, alpha: 0.9 },
+    { y: 50, w: 118, h: 30, line: 3, color: 0xfff3c4, alpha: 1 },
+  ],
+  bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
+  flash: {
+    glow: { from: 120, to: 420, ms: 260, alpha: 0.75, color: 0xfff6d8 },
+    ring: { from: 60, to: 410, ms: 420, alpha: 0.95, color: 0xfff3c4 },
+    star: { from: 260, to: 90, ms: 220, alpha: 0.9, color: 0xffffff },
+    sparks: 10,
+  },
+} as const
+
 // 계급에 맞는 그림 키. 병장이면 ally_<카드>_vet_<동작>, 그 그림이 없거나 병장이 아니면 보통 키. 적과 보스 키는 그대로 돌려준다
 export function rankKey(key: string, rank: number, has: (key: string) => boolean): string {
   const plain = key.replace(/^(ally_[a-z]+)_vet_/, '$1_')

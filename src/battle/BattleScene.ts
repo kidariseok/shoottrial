@@ -1,25 +1,25 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
 import { forecastStrip, type Forecast, guideBottom, hudBottom, scoutStrip } from './scout'
-import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, ELITE, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, isElite, type EliteKey, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
-import { awardMedals, frontOf, levelOf, proveElite, recordHeld } from '../career'
+import { awardMedals, eliteOf, frontOf, levelOf, proveElite, recordHeld } from '../career'
 import { CAREER, FRONTS, LEVELS } from '../data-career'
 import { medalsEarned } from '../medals'
 import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
 import { stageOf, type StageDef } from '../stages'
 import * as ui from '../ui/screens'
-import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
+import { art, bodyCard, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
-import { GROUNDS } from '../data-fx'
+import { ELITE_FX, GROUNDS } from '../data-fx'
 import { lowFpsStreak } from './budget'
-import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
+import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
@@ -148,6 +148,14 @@ export class BattleScene extends Scene {
 
   // 클래스 필드 초기값은 생성자에서 한 번만 돈다. 씬 재시작은 create만 다시 부르므로 판 상태는 여기서 전부 되돌린다
   private levels: (card: CardKey) => number = () => 1
+  public elite: EliteKey | null = null // 이 판에 부를 수 있는 정예. 부르면 null
+  private entering = 0 // 정예 등장 장면이 떠 있을 남은 실제 초
+  private sandbox = false // ?elite=로 연 판. 저장을 바꾸지 않는다
+  private callKey = ''
+
+  private keep(job: () => unknown) {
+    if (!this.sandbox) job()
+  }
 
   private resetRun() {
     clearAlliedActions(this)
@@ -219,6 +227,11 @@ export class BattleScene extends Scene {
     this.nextIdx = 0
     this.paused = false
     this.meeting = false
+    this.elite = null
+    this.entering = 0
+    this.callKey = ''
+    ui.eliteCall(null)
+    ui.eliteEntrance(null)
     this.modal = false
     this.reviveUsed = false
     this.gaveUp = false
@@ -321,6 +334,8 @@ export class BattleScene extends Scene {
       ui.chooseOrder(null)
       ui.bindBattle(null)
       ui.cardInfo(null)
+      ui.eliteCall(null)
+      ui.eliteEntrance(null)
     })
     // 로드가 끝나기 전에는 판을 만들지 않는다. 실패해도 기본 저장으로 진행한다
     load()
@@ -331,13 +346,18 @@ export class BattleScene extends Scene {
   // 저장을 읽은 뒤 판 만들기(보드·신병·덱·첫 상점)
   private begin(sv: Save, dy: number) {
     this.sv = sv
+    const want = this.training ? null : (debug.elite ?? eliteOf(sv)) // ?elite=none: 데려가지 않는다
+    this.elite = want && isElite(want) ? want : null
+    this.sandbox = !!debug.elite && !!this.elite
     setFxOptions({ dmgNumbers: sv.settings.dmgNumbers }) // 설정의 "데미지 숫자"가 전투 연출에 닿는다(이전에는 저장만 되고 쓰이지 않았다)
     const legacy = readKey(LOG.unlockedKey) // 예전 d2_unlocked: 처음 한 번 save로 옮기고 지운다
     const merged = mergeUnlocked(sv.unlocked, legacy)
     sv.unlocked = merged
     if (legacy !== null) {
-      removeKey(LOG.unlockedKey)
-      void save(sv).catch(() => {})
+      this.keep(() => {
+        removeKey(LOG.unlockedKey)
+        void save(sv).catch(() => {})
+      })
     }
     this.front = this.training ? 0 : Math.max(0, debug.front ? FRONTS.findIndex((f) => f.id === debug.front) : frontOf(sv))
     this.unlocked = debug.unlock === 'all' ? [...CARD_KEYS] : merged
@@ -789,7 +809,7 @@ export class BattleScene extends Scene {
     this.unlocked = CARD_KEYS.filter((k) => this.unlocked.includes(k) || k === next)
     this.sv.unlocked = this.unlocked
     if (this.sv.squad && this.sv.squad.length < SQUAD.size) this.sv.squad = [...this.sv.squad, next] // 다음 판에 빠뜨리지 않게 빈자리에 넣는다
-    void save(this.sv).catch(() => {})
+    this.keep(() => save(this.sv).catch(() => {}))
     this.newUnlock = next
     this.log({ e: 'unlock', card: next, via: 'wave5' })
     ui.banner(`${UI.text.bannerUnlock}: ${CARDS[next].name}`, 'info')
@@ -838,10 +858,53 @@ export class BattleScene extends Scene {
   syncShop() {
     const open = this.phase === 'prep' && !this.busy() // 소개 뒤에서는 상점을 열어 두어 화면이 출렁이지 않는다. 사기는 buy가 막는다
     const offers = toOffers(this.store, this.board.units()) // 겹치거나 팔면 진급 표시도 바뀐다
+    this.syncElite(open)
     const key = JSON.stringify([open, this.supply, offers])
     if (key === this.shopKey) return
     this.shopKey = key
     ui.shop(open, offers, this.supply, (i) => this.buy(i), () => this.reroll(), () => this.go())
+  }
+
+  // 정예를 부르는 금색 칸. 데려가지 않은 판과 이미 부른 뒤에는 없다
+  private syncElite(open: boolean) {
+    const offer = open && this.elite ? { card: this.elite, cost: CARDS[this.elite].cost, poor: this.supply < CARDS[this.elite].cost } : null
+    const key = JSON.stringify(offer)
+    if (key === this.callKey) return
+    this.callKey = key
+    ui.eliteCall(offer, () => this.callElite())
+  }
+
+  // 정예를 부른다: 판에 한 번. 대기석 빈칸에 서고, 등장 장면이 끝날 때까지 준비 시간이 멈춘다
+  callElite() {
+    const card = this.elite
+    if (!card || this.inputBlocked() || this.phase !== 'prep') return
+    if (this.supply < CARDS[card].cost) return ui.banner(UI.text.bannerPoor, 'info')
+    const free = this.board.benchFree()
+    if (free === null) return ui.banner(UI.text.bannerBenchFull, 'info')
+    this.supply -= CARDS[card].cost
+    this.elite = null
+    this.board.place('bench', free, { card, rank: ELITE.rank })
+    this.log({ e: 'elite', card, wave: this.wave })
+    this.syncShop()
+    this.meeting = true
+    this.entering = ELITE_FX.enterSec
+    this.tweens.pauseAll()
+    this.syncLock()
+    playSfx(BATTLE_AUDIO.elite.enter)
+    ui.eliteEntrance(card, () => { if (this.entering < ELITE_FX.enterSec - ELITE_FX.enterGuard) this.entered(card) })
+  }
+
+  private entered(card: EliteKey) {
+    if (this.entering <= 0) return
+    this.entering = 0
+    ui.eliteEntrance(null)
+    this.meeting = false
+    if (!this.paused) this.tweens.resumeAll()
+    playSfx(BATTLE_AUDIO.elite.stamp)
+    const view = this.children.list.find((o) => (o.getData?.('slot') as { unit?: Unit } | undefined)?.unit?.card === card) as GameObjects.Container | undefined
+    if (view) promoteFx(this, view.x, view.y, ELITE.rank)
+    this.introduce(card)
+    this.syncLock()
   }
 
   buy(i: number) {
@@ -876,12 +939,13 @@ export class BattleScene extends Scene {
     if (this.training || debug.coach === false || this.sv.met?.includes(card)) return
     const met = [...(this.sv.met ?? []), card]
     this.sv.met = met
-    void load().then((sv) => save({ ...sv, met })).catch(() => {})
+    this.keep(() => load().then((sv) => save({ ...sv, met })).catch(() => {}))
     const generation = this.runGeneration
     this.meeting = true
     this.tweens.pauseAll()
     ui.soldierCard(card, {
       name: card === 'rifle' ? this.sv.name : undefined,
+      wave: this.wave,
       onClose: () => {
         if (generation !== this.runGeneration) return
         this.meeting = false
@@ -1024,6 +1088,13 @@ export class BattleScene extends Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.entering > 0 && !this.paused) {
+      const left = this.entering - Math.min(delta / 1000, BATTLE.maxDt)
+      const card = this.board.units().find((u) => isElite(u.unit.card))?.unit.card
+      if (left > 0) this.entering = left
+      else if (card && isElite(card)) this.entered(card)
+      return
+    }
     if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying || this.ordering || this.meeting) return
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
@@ -1040,7 +1111,7 @@ export class BattleScene extends Scene {
       if (slot?.unit && !view.getData('motionReady')) {
         const serial = this.data.get('motionSerial') as number
         this.data.set('motionSerial', serial + 1)
-        const key = artKey('ally', slot.unit.card, 'idle')
+        const key = artKey('ally', bodyCard(slot.unit.card), 'idle')
         view.setData('base', key).setData('motionReady', true)
         setupMotion(view, key, motionPhase(debug.seed, serial))
         promoteMotion(view, slot.unit.rank)
@@ -1256,7 +1327,7 @@ export class BattleScene extends Scene {
     const { front } = this
     const lines = this.lineUsed.filter((u) => !u).length
     const fellBefore = loadRuns().some((r) => (r.front ?? 0) === front && r.result === 'lose')
-    saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents, front })
+    this.keep(() => saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents, front }))
     // 막아 낸 웨이브는 최고 웨이브·승리보다 먼저 적는다. 예전 저장은 그 둘에서 막아 낸 웨이브를 계산하므로, 뒤에 적으면 이번 판이 이미 한 것으로 보인다
     const held = win ? this.stage.waves.length : this.wave - 1
     const { save: next, gain } = recordHeld(this.sv, front, held)
@@ -1268,7 +1339,7 @@ export class BattleScene extends Scene {
     Object.assign(this.sv, awardMedals(this.sv, medals))
     if (this.sv.training === 'skipped' && (this.countered || this.wave > COACH.doneWave)) this.sv.training = 'done'
     this.showCoach(null)
-    void save(this.sv).catch(() => {})
+    this.keep(() => save(this.sv).catch(() => {}))
     this.board.setPhase('settle')
     this.syncShop()
     this.syncHud()
@@ -1323,7 +1394,7 @@ export class BattleScene extends Scene {
     this.guideLeft = k ? ENEMY_GUIDE.sec : 0
     if (k && !this.sv.seen?.includes(k)) { // 실제로 띄운 것만 본 것으로 적는다. 못 본 종류는 다음 판에 나온다
       this.sv.seen = [...(this.sv.seen ?? []), k]
-      void save(this.sv).catch(() => {})
+      this.keep(() => save(this.sv).catch(() => {}))
     }
     ui.enemyGuide(k ? [{
       id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),

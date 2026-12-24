@@ -1,9 +1,9 @@
 // T-144 병과 레벨과 정예 병과의 순수 계산
 import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
-import { CARD_KEYS, CARDS } from '../src/data'
+import { CARD_KEYS, CARDS, ELITE, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { stats, unitInfoRows } from '../src/rules'
+import { flashSpot, rankPerks, stats, suppressAmount, unitInfoRows } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -24,5 +24,52 @@ describe('병과 레벨', () => {
     expect(Number(rows.get('직접 공격'))).toBeCloseTo(stats('rifle', 3, undefined, 3).atk, 3)
     expect(rows.get('병과 레벨')).toBe('Lv 3 · 공격력·HP +10%')
     expect(unitInfoRows(unit).some(([k]) => k === '병과 레벨')).toBe(false)
+  })
+})
+
+const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9']
+describe('정예 병과의 틀', () => {
+  it('보통 병과 목록(상점·해금·시너지)에 섞이지 않는다', () => {
+    expect(CARD_KEYS).toHaveLength(12)
+    expect(CARD_KEYS.some(isElite)).toBe(false)
+    expect(ELITES.every(isElite)).toBe(true)
+  })
+  it('겹쳐 크지 않는 대신 웨이브마다 HP와 공격이 는다. 보통 병과는 웨이브로 자라지 않는다', () => {
+    for (const card of ELITES) {
+      const first = stats(card, ELITE.rank)
+      expect(first.hp).toBeGreaterThanOrEqual(CARDS[card].hp)
+      expect(stats(card, ELITE.rank, undefined, 1, 5).atk).toBeCloseTo(first.atk * (1 + ELITE.perWave * 4), 8)
+      expect(stats(card, ELITE.rank, undefined, 1, 5).hp).toBeCloseTo(first.hp * (1 + ELITE.perWave * 4), 8)
+    }
+    expect(stats('rifle', 3, undefined, 1, 9)).toEqual(stats('rifle', 3))
+  })
+  it('정보창이 전투와 같은 숫자를 보여 주고 레벨·특기 줄이 없다', () => {
+    for (const card of ELITES) {
+      const rows = new Map(unitInfoRows({ card, rank: ELITE.rank }, 1, false, 1, undefined, { level: 1, wave: 4 }))
+      const now = stats(card, ELITE.rank, undefined, 1, 4)
+      expect(Math.abs(Number(rows.get('최대 HP')) - now.hp)).toBeLessThan(0.1)
+      expect(Math.abs(Number(rows.get(card === 'k9' ? '포탄 한 발' : '직접 공격')) - now.atk)).toBeLessThan(0.1)
+      expect(rows.has('병과 레벨')).toBe(false)
+      expect(rankPerks(card).corporal).not.toBe('')
+    }
+  })
+  it('보병 병과 연계의 제압 보너스를 받지 않는다', () => {
+    expect(suppressAmount('commando', { branches: ['infantry'] })).toBe(suppressAmount('commando'))
+  })
+})
+
+describe('특임대원의 섬광탄', () => {
+  const foe = (col: number, y: number, aiming = false, hp = 10) => ({ col, y, hp, gone: false, aiming })
+  const me = { col: 2, y: 7 }
+  it('조준하는 적이 가장 많이 모인 곳을 고른다', () => {
+    expect(flashSpot(me, [foe(0, 4), foe(0, 4.2), foe(0, 4.4), foe(3, 4, true)])).toMatchObject({ col: 3, y: 4 })
+  })
+  it('조준이 없으면 적이 모였을 때만 던진다', () => {
+    expect(flashSpot(me, [foe(2, 4), foe(2, 4.5)])).toBeNull()
+    expect(flashSpot(me, [foe(2, 4), foe(2, 4.5), foe(2, 5)])).not.toBeNull()
+  })
+  it('멀리 있거나 쓰러진 적은 세지 않는다', () => {
+    expect(flashSpot(me, [foe(2, 7 - ELITE.commando.reach - 1, true)])).toBeNull()
+    expect(flashSpot(me, [foe(2, 4, true, 0)])).toBeNull()
   })
 })

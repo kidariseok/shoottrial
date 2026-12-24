@@ -1,4 +1,4 @@
-import { CARDS, CARD_KEYS, CHARACTERS, RANKS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
+import { ELITE, isElite, CARDS, CARD_KEYS, CHARACTERS, RANKS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
 import { num, stats, unitInfoRows, type LogEvent } from '../rules'
 import { josa } from '../goals'
 import type { Hud, Phase } from './screens'
@@ -68,7 +68,7 @@ export function cloneHud(h: Hud): Hud {
 export const ALL_CARDS = CARD_KEYS
 
 // 도감은 시너지 없는 이등병 기준. 전투 정보창은 배치 상태로 계산한 행을 받는다.
-export const getCodexRows = (card: CardKey, level = 1): [string, string][] => unitInfoRows({ card, rank: 1 }, 1, false, 1, undefined, { level, wave: 1 })
+export const getCodexRows = (card: CardKey, level = 1, wave = 1): [string, string][] => unitInfoRows({ card, rank: isElite(card) ? ELITE.rank : 1 }, 1, false, 1, undefined, { level, wave })
 
 export function sanitizeRookieName(raw: string, fallback = '김신병'): string {
   const trimmed = raw.trim().slice(0, 6)
@@ -201,7 +201,7 @@ export function saveAlarmFx(on: boolean): void {
 export function getCharacterName(card: string, rank?: number, name?: string): string {
   const person = CHARACTERS[card as CardKey]
   const base = name || (card === 'rifle' ? ROOKIE.name : person?.name) || getCardName(card)
-  return rank === 4 ? `${RANK_VISUAL.veteran} ${base}` : base
+  return rank === 4 && !isElite(card) ? `${RANK_VISUAL.veteran} ${base}` : base
 }
 
 export function getCharacterIntro(card: string): string {
@@ -283,6 +283,24 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     tone: 'dps',
     summary: '방패병도 제압',
     tip: '방패병도 묶는 유일한 총. 쉬지 않고 쏴 적을 멈춰 세운다. 모래주머니 뒤에 두면 좋다.',
+  },
+  commando: {
+    role: '정예',
+    tone: 'heavy',
+    summary: '섬광탄',
+    tip: '조준하는 적이 자주 나오는 줄 가까이에 두면 섬광탄이 스스로 끊어 준다.',
+  },
+  shingung: {
+    role: '정예',
+    tone: 'heavy',
+    summary: '로켓 격추',
+    tip: '어느 줄에 있어도 날아오는 로켓을 떨어뜨린다. 맞지 않을 안쪽에 두면 좋다.',
+  },
+  k9: {
+    role: '정예',
+    tone: 'heavy',
+    summary: '자동 포격',
+    tip: '판 어디든 닿으니 맨 뒷줄에 둔다. 포병대 지원 단추와는 따로 쏜다.',
   },
   engineer: {
     role: '수리',
@@ -401,12 +419,12 @@ export function resultTip(last: Hud | null): string | null {
 export const levelStats = (card: CardKey, level: number): { atk: number; hp: number } => stats(card, 1, undefined, level)
 export const statText = num
 
-export function getShopCardInfoRows(card: CardKey, level = 1): [string, string][] {
-  const base = CARDS[card]
+export function getShopCardInfoRows(card: CardKey, level = 1, wave = 1): [string, string][] {
+  const rows: [string, string][] = [['보급 비용', `${CARDS[card].cost} 보급${isElite(card) ? ' · 판에 한 번' : ''}`], ...getCodexRows(card, level, wave)]
+  if (isElite(card)) return rows
   const spec = SPECIALTIES[card]
   return [
-    ['보급 비용', `${base.cost} 보급`],
-    ...getCodexRows(card, level),
+    ...rows,
     ['특기 A', `${spec.A.name} — ${spec.A.description}`],
     ['특기 B', `${spec.B.name} — ${spec.B.description}`],
   ]

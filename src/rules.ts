@@ -10,6 +10,8 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   type Branch,
   CARDS,
   CARD_KEYS,
+  ELITE,
+  isElite,
   COMBAT,
   ECONOMY,
   ENEMIES,
@@ -30,6 +32,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   UNLOCK,
   UI,
   type CardKey,
+  type SoldierKey,
   type EnemyType,
   AIM,
   COMMAND,
@@ -79,15 +82,15 @@ export function merge(a: Unit, b: Unit): { copies: number; rank: number } | null
 // 그 판의 병과 레벨과 지금 웨이브. 레벨은 판을 시작할 때 정해져 바뀌지 않는다
 export type Power = { level: number; wave: number }
 export const BASE_POWER: Power = { level: 1, wave: 1 }
-// 이등병 수치 x 1.5^(계급-1) x 병과 레벨. 반올림하지 않는다. 레벨은 여기서만 곱한다
-export function stats(card: CardKey, rank: number, spec?: Specialty, level = 1): { hp: number; atk: number } {
-  const m = RANKS.mult ** (clampRank(rank) - 1) * levelMult(level)
+// 이등병 수치 x 1.5^(계급-1) x 병과 레벨. 진급하지 않는 정예는 대신 웨이브마다 세진다. 반올림하지 않는다. 레벨은 여기서만 곱한다
+export function stats(card: CardKey, rank: number, spec?: Specialty, level = 1, wave = 1): { hp: number; atk: number } {
+  const m = RANKS.mult ** (clampRank(rank) - 1) * levelMult(level) * (isElite(card) ? 1 + ELITE.perWave * (wave - 1) : 1)
   return { hp: CARDS[card].hp * m * (card === 'blower' && spec === 'A' ? SPECIALTIES.blower.A.hp : 1), atk: CARDS[card].atk * m }
 }
 
 // 켜진 시너지 단계 수
 export function synergyTier(card: CardKey, count: number): number {
-  return SYNERGY[card].filter((n) => count >= n).length
+  return isElite(card) ? 0 : SYNERGY[card].filter((n) => count >= n).length
 }
 
 // 배치 구역 인원 수(계급 무관)로 보직별 시너지 집계. 1명 이상인 보직만
@@ -615,6 +618,7 @@ export type LogEvent =
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }
+  | { e: 'elite'; card: CardKey; wave: number } // 정예를 부름
   | { e: 'unlock'; card: CardKey; via: 'wave5' | 'ad' }
   | { e: 'gas_drop'; wave: number; col: number; row: number }
   | { e: 'gas_clear'; n: number }
@@ -808,6 +812,7 @@ export const cookWaveBonus = cookSupplyBonus
 export function rankPerks(card: CardKey): { corporal: string; sergeant: string } {
   const pct = (n: number) => `${Math.round(Math.abs(n) * 100)}%`
   const { medic, mortar, antitank, signal } = NEW_CARDS
+  const eliteGrowth = `웨이브마다 공격력·HP +${pct(ELITE.perWave)}`
   const perks: Record<CardKey, [string, string]> = {
     rifle: [`한 번에 ${ABILITY.burstCount}발 사격`, `공격 간격 −${pct(1 - ABILITY.sergeantRifleInterval)}`],
     sniper: ['여럿을 꿰뚫어도 피해가 줄지 않음', `처음 맞은 적 ${ABILITY.sniperStun}초 기절`],
@@ -820,6 +825,10 @@ export function rankPerks(card: CardKey): { corporal: string; sergeant: string }
     antitank: [`명중 대상 ${antitank.stunSec}초 기절`, '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다'],
     signal: [`버프 범위 ${signal.corporalReach}칸`, `K9 포격 피해 ×${signal.sergeantSupport}`],
     mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
+    // 정예는 진급하지 않는다. 앞 칸은 스스로 하는 일, 뒤 칸은 웨이브마다의 성장
+    commando: [`${ELITE.commando.flash}초마다 섬광탄 · ${ELITE.commando.radius}칸 안의 조준을 끊고 ${ELITE.commando.stun}초 정지`, eliteGrowth],
+    shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 날아오는 것을 격추`, eliteGrowth],
+    k9: [`${CARDS.k9.interval}초마다 적이 가장 많은 열에 포탄 ${SUPPORT.at.length}발`, eliteGrowth],
     engineer: [`수리량 ×${ENGINEER.corporalRepair}`, `작업 범위 +${ENGINEER.sergeantReach}칸`],
   }
   const [corporal, sergeant] = perks[card]
@@ -845,8 +854,15 @@ export function reachCells(card: CardKey, row: number): { cells: boolean[][]; at
 export const num = (n: number): string => Number(n.toFixed(3)).toString()
 export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[], power = BASE_POWER): [string, string][] {
   const { card, rank, spec } = unit
-  const value = stats(card, rank, spec, power.level)
+  const value = stats(card, rank, spec, power.level, power.wave)
   const rows: [string, string][] = [['최대 HP', num(value.hp)], ['직접 공격', num(value.atk)], ['공격 간격', card === 'signal' ? '직접 공격 없음' : `${num(interval(card, rank, synergyCount, defcon1, false, spec, signalMult) * branchInterval(card, branches ?? []))}초`]]
+  if (isElite(card)) {
+    const { corporal, sergeant } = rankPerks(card)
+    rows[1]![0] = card === 'k9' ? '포탄 한 발' : '직접 공격'
+    rows.push(['사거리', reachCells(card, 0).label], ['스스로 하는 일', corporal], ['성장', sergeant])
+    if (card === 'commando') rows.push(['한 번에', `${ELITE.commando.burst}발`])
+    return rows
+  }
   // 전투 정보창은 지금 켜졌는지까지, 도감·상점은 조건과 효과만 보여 준다
   const branch = branchOf(card)
   const mates = BRANCHES[branch].cards.filter((c) => c !== card).map((c) => CARDS[c].name)
@@ -1084,6 +1100,16 @@ export const sapperArrived = (goal: Pos, e: Pos): boolean => goal.y - e.y <= SAP
 export function commanded<T extends Pos & { type: EnemyType }>(e: T, commander: T): boolean {
   return e !== commander && e.type !== 'boss' && dist(e, commander) <= COMMANDER.radius + COMBAT.tieEps
 }
+// 특임대원의 섬광탄이 터질 자리. 던질 거리 안의 적 가운데, 둘레에 조준하는 적이 가장 많은 곳, 같으면 적이 가장 많은 곳
+// 조준하는 적이 없고 모인 적도 crowd보다 적으면 null(아껴 둔다)
+export function flashSpot(from: Pos, foes: readonly (Foe & { aiming: boolean })[]): Pos | null {
+  const { reach, radius, crowd } = ELITE.commando
+  const live = foes.filter((f) => f.hp > 0 && !f.gone)
+  return live.filter((f) => dist(from, f) <= reach).map((at) => {
+    const near = live.filter((f) => dist(at, f) <= radius)
+    return { col: at.col, y: at.y, aims: near.filter((f) => f.aiming).length, n: near.length }
+  }).filter((s) => s.aims > 0 || s.n >= crowd).sort((p, q) => q.aims - p.aims || q.n - p.n)[0] ?? null
+}
 // 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
 export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {
   return commanders.some((c) => commanded(e, c)) ? COMMANDER.haste : 1
@@ -1094,7 +1120,7 @@ export function suppressAmount(card: CardKey, o: { spec?: Specialty; behind?: bo
   return (SUPPRESS.perHit[card] ?? 0)
     * (card === 'mg' && o.spec === 'A' && o.behind ? SPECIALTIES.mg.A.suppress : 1)
     * (1 + (o.mods?.suppress ?? 0))
-    * (branchOf(card) === 'infantry' && o.branches?.includes('infantry') ? BRANCH_FX.suppress : 1)
+    * (!isElite(card) && branchOf(card) === 'infantry' && o.branches?.includes('infantry') ? BRANCH_FX.suppress : 1)
     * (o.focused ? COMMAND.focusSuppress : 1)
 }
 // 기관총사수 병장: 멈춰 있는 적에게 더 세다
@@ -1110,12 +1136,12 @@ export function engineerTarget<T extends { col: number; row: number; hp: number;
 
 // ---- 병과 연계(docs/V2-DESIGN.md §6.3) ----
 const BRANCH_KEYS = Object.keys(BRANCHES) as Branch[]
-export const branchOf = (card: CardKey): Branch => BRANCH_KEYS.find((b) => (BRANCHES[b].cards as readonly CardKey[]).includes(card))!
+export const branchOf = (card: SoldierKey): Branch => BRANCH_KEYS.find((b) => (BRANCHES[b].cards as readonly CardKey[]).includes(card))!
 // 배치된 보직(쓰러진 아군 포함) -> 켜진 병과
 export function activeBranches(deployed: readonly CardKey[]): Branch[] {
   return BRANCH_KEYS.filter((b) => BRANCHES[b].cards.filter((c) => deployed.includes(c)).length >= BRANCH_MIN)
 }
-export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)
+export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (!isElite(card) && branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)
 
 // 가장 많이 쓰러뜨린 병사. 같으면 먼저 쓰러뜨리기 시작한 쪽
 export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: number }>): { name: string; card: CardKey; kills: number } | undefined {

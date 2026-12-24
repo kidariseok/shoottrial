@@ -1,13 +1,16 @@
 import { Math as PMath, TintModes, type GameObjects, type Scene } from 'phaser'
 import { ASSET_CONTRACTS } from '../assets'
-import { ART, DOG, UI, LAYOUT, CHARACTERS, RANK_VISUAL, type CardKey } from '../data'
-import { FX2, gunOffset, rankKey, turnPose } from '../data-fx'
-import { artLoops, frameCount, clipFps, motionEnabled, walkFps } from '../rules'
+import { ART, DOG, UI, LAYOUT, CHARACTERS, RANK_VISUAL, isElite, type CardKey } from '../data'
+import { ELITE_FX, FX2, gunOffset, rankKey, turnPose } from '../data-fx'
+import { artKey, artLoops, frameCount, clipFps, motionEnabled, walkFps } from '../rules'
 
 // 실제 그림이 있는 키 모음. 없는 키는 도형이 그대로 쓰인다.
 // ponytail: 모듈 하나를 판 사이에 공유한다(씬 재시작마다 setupArt가 다시 채운다), 씬이 둘 이상 그림을 쓰면 씬 필드로
 export const art = new Set<string>()
 export const hasArt = (key: string): boolean => art.has(key)
+
+// 전투에서 입는 그림의 병과. 정예는 전용 그림이 놓이기 전까지 가장 가까운 병장 그림을 빌리고, 파일이 생기면 코드 변경 없이 그것을 쓴다
+export const bodyCard = (card: CardKey): CardKey => isElite(card) && !hasArt(artKey('ally', card, 'idle')) ? ELITE_FX.standIn[card] : card
 
 const spriteOf = (view: GameObjects.Container) => view.data?.get('sprite') as GameObjects.Sprite | undefined
 // 전투 코드와 view에는 늘 보통 키(ally_<카드>_*)를 둔다. 그리기 직전에만 계급에 맞는 키로 바꾼다(병장이면 _vet_, 그 그림이 없으면 보통 그림)
@@ -305,12 +308,18 @@ export function tickMotion(view: GameObjects.Container, dt: number): void {
 }
 
 // 몸만 발끝 기준으로 키운다. 바깥 컨테이너 크기와 드래그 영역은 그대로다.
-export function applyRankArt(view: GameObjects.Container, card: string, rank: number, name?: string): void {
+export function applyRankArt(view: GameObjects.Container, card: CardKey, rank: number, name?: string): void {
   const p = RANK_VISUAL
-  view.setData('rankCard', card).setData('rankName', name).setData('rankLevel', rank)
+  const elite = isElite(card)
+  view.setData('rankCard', bodyCard(card)).setData('rankName', name).setData('rankLevel', rank)
   redress(view)
   gunners.add(view)
-  const growth = p.scale[rank - 1] ?? 1
+  const own = spriteOf(view)
+  const growth = elite && own && own.width >= ELITE_FX.bodyMax ? 1 : (p.scale[rank - 1] ?? 1)
+  if (elite && own && bodyCard(card) !== card) {
+    own.setTint(ELITE_FX.tint)
+    view.setData('tint', ELITE_FX.tint) // 피격 색이 끝나면 이 색으로 돌아간다
+  }
   view.setData('rankScale', growth)
   let body = motionOf(view)?.body ?? view.getData('rankBody') as GameObjects.Container | undefined
   if (!body) {
@@ -332,7 +341,7 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
   view.addAt(decoration, 0)
   view.setData('rankDecoration', decoration)
   // 계급 장식: 낮은 계급에서 높은 계급으로 갈수록 겹이 늘고 밝아진다. 맨 뒤에 깔리므로 몸·체력바·이름·작대기를 가리지 않는다
-  for (const d of FX2.rankDeco[rank - 1] ?? []) {
+  for (const d of elite ? ELITE_FX.deco : FX2.rankDeco[rank - 1] ?? []) {
     const shape = 'points' in d
       ? view.scene.add.star(0, d.y, d.points, d.inner, d.outer, d.color, d.alpha)
       : view.scene.add.ellipse(0, d.y, d.w, d.h, d.color, d.line ? 0 : d.alpha)
@@ -343,7 +352,7 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
   view.setData('rankTitle', undefined)
   if (rank >= FX2.vetRank) {
     const t = FX2.vetTitle
-    const title = view.scene.add.text(t.x, t.y, p.veteran, {
+    const title = view.scene.add.text(t.x, t.y, elite ? ELITE_FX.title : p.veteran, {
       fontFamily: UI.text.fontFamily, fontSize: `${t.fontPx}px`, fontStyle: 'bold', color: t.color, stroke: t.stroke, strokeThickness: t.strokeW,
     }).setOrigin(0.5)
     plateOf(view).add(title)
