@@ -382,7 +382,7 @@ export async function startDeviceScene(): Promise<void> {
   const footer = document.createElement('footer')
   footer.className = 'device-footer'
   footer.textContent =
-    '이 게임은 허구의 가상 전쟁 시나리오이며 실제 인물·부대·사건과 무관합니다. · 일부 그래픽·텍스트 제작에 생성형 AI가 활용되었습니다.'
+    '이 게임은 허구의 가상 전쟁 시나리오이며 실제 인물·부대·사건과 무관합니다. · 일부 그래픽·소리·텍스트 제작에 생성형 AI가 활용되었습니다.'
 
   wrap.append(header, safeCard, saveCard, audioCard, backCard, footer)
   root.appendChild(wrap)

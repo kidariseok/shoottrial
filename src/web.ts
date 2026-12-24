@@ -32,7 +32,7 @@ export async function startWeb(onRotate: (blocked: boolean) => void): Promise<vo
       <details><summary>앱처럼 홈 화면에서 열기</summary><p>Android Chrome: 메뉴(⋮) → 홈 화면에 추가 또는 앱 설치.<br>iPhone Safari: 공유 → 홈 화면에 추가.<br>홈 화면 아이콘으로 열면 지원 브라우저에서 주소창 없이 실행됩니다. 인터넷 연결이 필요합니다.</p></details>
       <button type="button" class="mil-btn action-go web-start">게임 시작</button>
       <button type="button" class="mil-btn web-fullscreen">전체 화면으로 시작</button>
-      <p class="web-note">이 게임은 허구이며 일부 그래픽은 생성형 AI로 제작되었습니다.</p>
+      <p class="web-note">이 게임은 허구이며 일부 그래픽과 소리는 생성형 AI로 제작되었습니다.</p>
     </section>`
   document.body.appendChild(wrap)
   await new Promise<void>((resolve) => {
