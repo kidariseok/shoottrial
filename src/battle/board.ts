@@ -3,6 +3,7 @@ import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE,
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
 import { GROUNDS, type GroundId } from '../data-fx'
+import { drawBridge, riverMist } from './bridge'
 import { drawHill } from './hill'
 import { createSky, type Sky } from './sky'
 import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
@@ -79,9 +80,10 @@ export function createBoard(scene: Scene, opts: { dy: number; line: string; grou
   // 판 전체를 dy만큼 내린다. HUD 띠(0~hudH)는 이 컨테이너 밖이라 움직이지 않는다
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
   const ground = GROUNDS[opts.ground]
-  if (!hasArt(ground.bg) && ground.draw) drawHill(scene, ground.bg)
+  if (!hasArt(ground.bg) && ground.draw) (opts.ground === 'bridge' ? drawBridge : drawHill)(scene, ground.bg)
   const bg = hasArt(ground.bg) || ground.draw
   if (bg) scene.add.image(0, 0, ground.bg).setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  if (opts.ground === 'bridge') riverMist(scene)
   const sky = createSky(scene, ground.sky)
   const layer = scene.add.container(0, dy)
   const gfx = scene.add.graphics().setAlpha(bg ? ground.alpha : 1)

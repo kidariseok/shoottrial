@@ -49,7 +49,8 @@ describe('처음 만나는 적(V2-DESIGN §6.6)', () => {
     expect(newEnemies(5)).toEqual(['boss', 'mgteam'])
     expect(newEnemies(5, ['boss'])).toEqual(['mgteam'])
     expect(newEnemies(10)).toEqual([])
-    expect(WAVES.flatMap((_, i) => newEnemies(i + 1)).sort()).toEqual([...ENEMY_KEYS].sort())
+    // T-145의 적은 위병소에 나오지 않는다
+    expect(WAVES.flatMap((_, i) => newEnemies(i + 1)).sort()).toEqual([...ENEMY_KEYS].slice(0, 11).sort())
   })
   it('저지선 손실 기록이 있는 판과 없는 옛 판을 함께 읽는다', () => {
     const old = { t: 1, result: 'lose', wave: 3, sec: 90, events: [{ e: 'run_start', run: 1 }] }
