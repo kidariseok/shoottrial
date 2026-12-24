@@ -2,7 +2,7 @@ import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
-import { addSprite, applyRankArt, hasArt, setupMotion, promoteMotion } from './art'
+import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
 import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, type FlowPhase, type Spot } from '../rules'
 
@@ -135,7 +135,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
 
   // 카드 도형: 중심 기준 자식 + 크기에 맞춘 배율
   const makeView = (unit: Unit, s: Slot) => {
-    const { inset, initialPx, namePx, nameY, rankX, rankY } = UI.card
+    const { inset, initialPx, namePx, nameY, nameStroke, nameStrokeW, rankX, rankY } = UI.card
     const view = scene.add.container(s.x, s.y)
     const idle = artKey('ally', unit.card, 'idle')
     // 그림이 있으면 사각형 몸통·머리글자 대신 스프라이트(대기 애니메이션 반복), 계급 작대기는 코드가 그린다
@@ -145,10 +145,13 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       const text = scene.add.text(0, 0, CARDS[unit.card].initial, { fontFamily: UI.text.fontFamily, fontSize: `${initialPx}px`, color: UI.text.color }).setOrigin(0.5)
       view.add([body, text])
     }
+    // 이름표(이름·계급·체력·상태)는 효과보다 위 층에 따로 둔다. 자리는 art.tickMotion이 카드에 맞춘다
+    const plate = scene.add.container(s.x, s.y)
+    view.setData('plate', plate).once('destroy', () => plate.destroy())
     const rank = scene.add.graphics().setPosition(rankX, rankY)
     drawRank(rank, unit.rank)
-    view.add(rank)
-    if (unit.name) view.add(scene.add.text(0, nameY, unit.name, { fontFamily: UI.text.fontFamily, fontSize: `${namePx}px`, color: UI.text.color }).setOrigin(0.5))
+    plate.add(rank)
+    if (unit.name) plate.add(scene.add.text(0, nameY, unit.name, { fontFamily: UI.text.fontFamily, fontSize: `${namePx}px`, color: UI.text.color, stroke: nameStroke, strokeThickness: nameStrokeW }).setOrigin(0.5))
     view.setSize(cell, cell)
     view.setScale(SPRITE_SCALE * (s.size / cell))
     view.setData('rank', rank)
@@ -157,6 +160,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     view.setData('base', idle).setData('motionReady', true)
     setupMotion(view, idle, motionPhase(debug.seed, serial))
     applyRankArt(view, unit.card, unit.rank, unit.name)
+    syncPlate(view)
     return view
   }
 

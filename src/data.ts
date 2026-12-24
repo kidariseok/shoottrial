@@ -239,6 +239,7 @@ export const UI = {
     laneFlashMs: 200,
     laneFlashAlpha: 0.7,
     fallenAlpha: 0.35, // 쓰러진 아군 카드 알파
+    labelDepth: 60, // 아군 이름·체력·계급. 폭발·불·가스·조준 원(최대 51)보다 위, 큰 글자(FX2.depth.text 61)보다 아래
     enemyDepth: 10, // 카드(0)보다 위, fx(fxDepth)보다 아래
     spawnFadeMs: 300, // 적이 나타날 때 알파 0 -> 1
     lineUsedPx: 22, // 소진 표시 글자 크기
@@ -315,7 +316,7 @@ export const UI = {
     logTimes: '회',
   },
   // 카드 도형 치수. LAYOUT.cell 기준 좌표이며 카드 중심이 원점이다. rank는 계급 작대기 묶음
-  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
+  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, nameStroke: '#141c26', nameStrokeW: 5, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
   // 카드 위 체력바. 카드 중심 기준 좌표, lowRatio 이하면 low 색
   bar: { w: 80, h: 10, y: -56, bg: 0x141c26, ok: 0x66ff99, low: 0xffe066, lowRatio: 0.4 },
   // 카메라 흔들림(ms, 세기)
