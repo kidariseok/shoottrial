@@ -138,3 +138,77 @@
 @media (prefers-reduced-motion: reduce) {
   .growth, .growth *, .lv.new, .soldier-glow { animation: none !important; }
 }
+
+/* ---- 서 있는 정예: 금빛 테를 두른 그림 ---- */
+.elite-figure { width: 64px; aspect-ratio: 1; flex: none; filter: drop-shadow(0 0 1px #fff3c4) drop-shadow(0 0 1px #ffd766) drop-shadow(0 0 7px rgba(255, 205, 90, 0.8)); }
+.elite-figure.strip { background: 0 0 / auto 100% no-repeat; image-rendering: pixelated; animation: elite-idle 1.4s steps(1) infinite; }
+.elite-figure svg { display: block; width: 100%; height: 100%; }
+@keyframes elite-idle { 50% { background-position: 100% 0; } }
+.elite-pic .elite-figure { width: 58px; }
+/* 초상(elite_<id>, 4:5)이 있으면 자리의 높이를 채운다. 못 얻은 정예는 같은 그림의 검은 그림자다 */
+.elite-portrait { display: grid; place-items: center; }
+.elite-portrait img { display: block; height: 64px; width: auto; filter: drop-shadow(0 0 2px #fff3c4) drop-shadow(0 0 9px rgba(255, 205, 90, 0.75)); }
+.elite-portrait.locked img { filter: brightness(0) drop-shadow(0 0 1px #c9a24a); }
+.eslot-pic .elite-portrait img { height: 92px; }
+.moment-art .elite-portrait img { height: min(290px, 38vh); }
+.moment-art .elite-figure { width: min(250px, 34vh); }
+
+/* 편성 맨 위의 정예 자리 */
+.eslot-box { flex: none; margin-bottom: 8px; }
+.eslot { position: relative; display: grid; grid-template-columns: 92px 1fr auto; align-items: center; gap: 10px; width: 100%; min-height: 96px; padding: 0 10px 0 0; overflow: hidden; border: 2px solid var(--gold); border-radius: 8px; background: linear-gradient(110deg, #2a210d, #14120c 60%, #221a0a); box-shadow: 0 0 0 2px var(--outline-dark); font: inherit; color: var(--text-cream); text-align: left; cursor: pointer; }
+.eslot-pic { align-self: stretch; display: grid; place-items: center; background: radial-gradient(circle at 50% 45%, #4d3c12, #17130a 78%); }
+.eslot-pic .elite-icon { width: 66px; }
+.eslot-pic .elite-figure { width: 88px; }
+.eslot-text { min-width: 0; display: flex; flex-direction: column; word-break: keep-all; }
+.eslot-text small { font-size: 12px; font-weight: 800; color: var(--gold); }
+.eslot-text strong { font-size: 16px; line-height: 21px; }
+.eslot-text span { font-size: 12px; line-height: 16px; color: #cfc8b4; }
+.eslot-more { padding: 7px 9px; border: 1px solid var(--gold); border-radius: 6px; font-size: 13px; font-weight: 800; color: var(--gold-bright); white-space: nowrap; }
+.eslot.none { border-style: dashed; }
+.eslot.going { border-color: #ffe08a; background: linear-gradient(110deg, #7a5a14, #3a2a0a 55%, #5b430f); box-shadow: 0 0 0 2px var(--outline-dark), 0 0 18px rgba(255, 205, 90, 0.55); }
+.eslot.going .eslot-pic { background: radial-gradient(ellipse at 50% 88%, rgba(255, 240, 190, 0.85), rgba(240, 200, 81, 0.3) 42%, transparent 72%); }
+.eslot.going .eslot-text small { color: #ffe9a6; }
+.eslot.going .eslot-text strong { font-size: 21px; line-height: 26px; font-weight: 900; color: #fff6d6; text-shadow: 0 2px 0 #3b2a08; }
+.eslot.going .eslot-text span { color: #f0e3bd; }
+.eslot.going .eslot-more { border-color: #ffe08a; background: rgba(0, 0, 0, 0.35); }
+/* 금빛이 천천히 스친다 */
+.eslot.going::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 42%, rgba(255, 248, 214, 0.4) 50%, transparent 58%); transform: translateX(-100%); animation: eslot-shine 4.5s ease-in-out infinite; pointer-events: none; }
+.eslot.joined { animation: eslot-join 0.8s ease-out; }
+.eslot.joined .elite-figure { animation: moment-drop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1); }
+@keyframes eslot-shine { 0%, 55% { transform: translateX(-100%); } 100% { transform: translateX(100%); } }
+@keyframes eslot-join { 0% { box-shadow: 0 0 0 4px #fff3c4, 0 0 46px #ffd766; } }
+
+/* 정예를 고르는 화면. 결과 화면의 증명 장면과 같은 무대다 */
+.elite-stage { cursor: default; gap: 6px; pointer-events: auto; }
+.elite-stage .moment-stage { height: min(300px, 38vh); }
+.elite-stage .elite-figure { width: min(250px, 34vh); filter: drop-shadow(0 0 2px #fff3c4) drop-shadow(0 0 18px rgba(255, 205, 90, 0.8)); }
+.elite-floor { position: absolute; bottom: 2%; width: min(290px, 76vw); height: 46px; border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 240, 190, 0.85), rgba(232, 195, 90, 0.3) 60%, transparent); }
+.elite-stage.locked .elite-floor, .elite-stage.locked .moment-rays { opacity: 0.35; }
+.elite-stage.locked .moment-name { color: #cdbf95; }
+.elite-tabs { position: relative; display: flex; gap: 6px; margin-top: 10px; }
+.elite-tab { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 1.5px solid #5f5230; border-radius: 8px; background: rgba(8, 8, 6, 0.6); cursor: pointer; }
+.elite-tab .elite-icon { width: 44px; }
+.elite-tab.got { border-color: var(--gold); background: #3a2c0e; }
+.elite-tab[aria-pressed='true'] { border: 3px solid #fff3c4; }
+.elite-actions { position: relative; display: flex; flex-direction: column; gap: 8px; width: min(300px, 100%); margin-top: 8px; }
+.elite-actions .mil-btn { min-height: 48px; }
+.mil-btn.elite-go { min-height: 56px; border-color: #fff3c4; background: linear-gradient(#ffe98c, #d6a42c 60%, #a87206); font-size: 19px; font-weight: 900; color: #2b1d02; }
+.elite-why { display: flex; flex-direction: column; justify-content: center; min-height: 56px; padding: 6px 10px; border: 1px solid #6e5c2c; border-radius: 8px; background: rgba(0, 0, 0, 0.4); font-size: 14px; line-height: 20px; word-break: keep-all; }
+.elite-why b { font-size: 12px; color: var(--gold-bright); }
+
+.squad-count { display: flex; flex-direction: column; line-height: 22px; }
+.squad-count small { font-size: 11px; line-height: 14px; color: var(--text-dim); }
+.squad-foot.all .squad-go { grid-column: 1 / -1; }
+.squad-note { word-break: keep-all; }
+.squad-card.fresh { border-color: #fff3c4; background: linear-gradient(#4a3a14, #1d1a10); box-shadow: 0 0 9px rgba(255, 215, 102, 0.5); }
+.squad-card.fresh .lobby-codex-icon { opacity: 1 !important; }
+@media (max-height: 700px) {
+  .eslot { min-height: 74px; grid-template-columns: 72px 1fr auto; }
+  .eslot-pic .elite-figure { width: 68px; }
+  .eslot-pic .elite-icon { width: 54px; }
+  .eslot-pic .elite-portrait img { height: 70px; }
+  .eslot.going .eslot-text strong { font-size: 18px; line-height: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .elite-figure, .eslot, .eslot::after { animation: none !important; }
+}

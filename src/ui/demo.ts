@@ -5,7 +5,7 @@ import { proveElite, recordHeld } from '../career'
 import { medalsEarned, type RunFacts } from '../medals'
 import { defaultSave, recordWin, type Save } from '../save'
 import { frontMapBody } from './front-map'
-import { adoptSave } from './lobby'
+import { adoptSave, previewLobby } from './lobby'
 import { eliteIcon, medalIcon } from './medal'
 import {
   askRevive,
@@ -114,6 +114,12 @@ function demoShop(open: boolean, supply: number): void {
 // uiStep 이름 → 화면. 전장을 가리지 않는지 보려고 데모 조작 바는 띄우지 않는다
 const V2_STEPS: Record<string, () => void> = {
   medals: sheet,
+  // 정예와 레벨(T-146). 가짜 저장이라 무엇을 눌러도 진짜 저장은 그대로다
+  'elite-none': () => previewLobby(GROWN({ elites: [] }), 'squad'),
+  'elite-squad': () => previewLobby(GROWN({}), 'squad'),
+  'elite-few': () => previewLobby(GROWN({ unlocked: OPENED.slice(0, 4), squad: undefined, elites: ['commando'] }), 'squad'), // 고를 병과가 없어도 정예가 있으면 연다
+  'elite-codex': () => previewLobby(GROWN({}), 'codex'),
+  'elite-walk': () => previewLobby(GROWN({})),
   'end-lose': () => ended({}, { wave: 5 }, { unlocked: 'mg' }), // 첫 판, 5웨이브 패배
   'end-first': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 2, fellBefore: true }), // 예전 저장으로 첫 승리
   'end-clean': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 5 }), // 저지선을 하나도 잃지 않았다
@@ -207,8 +213,14 @@ function map(before: Partial<Save>): void {
   document.getElementById('ui')?.append(wrap)
 }
 
+const GROWN = (over: Partial<Save>): Save => ({
+  ...defaultSave(), firstRun: false, training: 'done', runs: 40, bestWave: 10, wins: 6, bestLines: 5, held: [10, 10, 10, 4, 0], merit: 150,
+  unlocked: ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal', 'miner'], squad: ['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook'],
+  met: ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal'], levels: { rifle: 5, mg: 4, sniper: 3, cook: 2 },
+  medals: { gate: 800, hill: 600, bridge: 400, first: 950, intact: 800 }, elites: ['commando', 'shingung', 'k9'], wonWith: ['rifle', 'sniper', 'blower', 'mg', 'cook', 'antitank'], ...over,
+})
 const OPENED = ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook']
-const OLD_WIN: Partial<Save> = { unlocked: OPENED, bestWave: 10, wins: 1, bestLines: 4, wonWith: ['rifle'], medals: { gate: 800, first: 950 }, elites: ['commando'], held: [10, 0, 0, 0, 0] }
+const OLD_WIN: Partial<Save> = { unlocked: OPENED, bestWave: 10, wins: 1, bestLines: 5, wonWith: ['rifle'], medals: { gate: 800, first: 950 }, elites: ['commando'], held: [10, 0, 0, 0, 0] }
 
 // 훈장 14개와 정예 5종을 받은 것·못 받은 것, 세 크기로 한 화면에 모은다(?scene=ui&uiStep=medals)
 function sheet(): void {

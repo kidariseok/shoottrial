@@ -31,14 +31,14 @@ import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
 import { betterText, daySpan, goalLabel, lossText, momentsOf, nextGoal, placeOf, reachedOf, recordText, stillText, waveAdvice, worstWave, type Moment } from '../goals'
 import { squadPool } from '../squad'
-import { afterBattle, cardLevel, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
+import { afterBattle, cardLevel, closeEliteStage, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
 import './barracks.css'
 import './career.css'
 import { dDay, proveElite, recordHeld, servedRatio, type Gain } from '../career'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, MEDALS, type EliteId, type MedalId } from '../data-career'
 import { stageOf } from '../stages'
-import { eliteIcon, medalIcon } from './medal'
+import { elitePortrait, medalIcon } from './medal'
 import { frontScene } from './front-map'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
@@ -1255,7 +1255,7 @@ function momentView(m: Moment): MomentView {
   if (m.kind === 'medal') return { kicker: '훈장 수여', art: medalIcon(m.id), name: MEDALS[m.id].name, text: `${MEDALS[m.id].how}.`, tag: `호칭 “${MEDALS[m.id].title}”`, sfx: 'sfx_order' }
   if (m.kind === 'elite') {
     const e = ELITES.find((x) => x.id === m.id)!
-    return { kicker: '정예 병과 증명', art: eliteIcon(e.id), name: e.name, text: `${e.lure}.`, tag: e.ready ? '이제 편성에 넣을 수 있습니다' : '합류 준비 중', sfx: 'sfx_merge' }
+    return { kicker: '정예 병과 증명', art: elitePortrait(e.id, true), name: e.name, text: `${e.lure}.`, tag: e.ready ? '출전 편성의 금색 자리에 섭니다' : '합류 준비 중', sfx: 'sfx_merge' }
   }
   if (m.kind === 'front') {
     const f = FRONTS[m.front]!
@@ -1552,7 +1552,7 @@ export function handleBack(onExit: () => void): void {
     cardInfo(null)
     return
   }
-  if (closePanel()) return
+  if (closeEliteStage() || closePanel()) return
   if (currentCtl) {
     currentCtl.pause()
     openPauseModal()
