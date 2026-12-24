@@ -124,14 +124,15 @@ export function coverBreak(scene: Scene, x: number, y: number): void {
   shake(scene, 'light')
 }
 
-// 제압된 적 머리 위 표시(한 번 번쩍). x·y가 표시할 자리다. 지속 표시는 전투 코드가 한다
+// 제압된 적 머리 위 표시(한 번 번쩍). x·y는 적의 몸 중심이고 머리 위로 올려 그린다. 지속 표시는 전투 코드가 한다
 export function suppressMark(scene: Scene, x: number, y: number): void {
   const c = FX2.suppress
-  floatText(scene, x, y - c.textDy, FX2.text.suppress, c.textColor, FX2.depth.over, c.textRise, c.textMs, c.fontPx)
-  const o = sprite(scene, 'big', 'chevron', x, y - c.drop)
+  const top = y - c.dy
+  floatText(scene, x, top - c.textDy, FX2.text.suppress, c.textColor, FX2.depth.over, c.textRise, c.textMs, c.fontPx)
+  const o = sprite(scene, 'big', 'chevron', x, top - c.drop)
   if (!o) return
   o.setTint(c.color).setAlpha(0).setScale(c.popScale)
-  scene.tweens.add({ targets: o, alpha: 1, scale: c.scale, y, duration: c.popMs, ease: 'Quad.easeOut' })
+  scene.tweens.add({ targets: o, alpha: 1, scale: c.scale, y: top, duration: c.popMs, ease: 'Quad.easeOut' })
   scene.tweens.add({ targets: o, alpha: 0, delay: c.popMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
 }
 
@@ -207,6 +208,7 @@ export function finalBlow(scene: Scene, x: number, y: number): void {
   for (const r of c.rings) pulse(scene, 'big', 'ring', x, y, r)
   burst(scene, 'star', x, y, c.stars)
   burst(scene, 'cinder', x, y, c.embers)
+  stageOf(scene).titles.get('streak')?.setVisible(false) // 같은 자리에 뜨는 연속 처치 글자를 비킨다
   title(scene, 'final', FX2.text.final, height * c.y, c, c.popScale)
 }
 
@@ -258,10 +260,11 @@ export function commandFx(scene: Scene, kind: 'focus' | 'cover' | 'grenade', x: 
   if (rich()) pulse(scene, 'big', 'star', x, y, { from: c.starPx, to: c.starPx, ms: c.outMs, alpha: c.starAlpha, color: c.color, delay: c.inMs })
 }
 
-// 전원 엄폐: 배치 구역이 푸르게 감싸이고, 열마다 "숙여" 화살표가 차례로 내려온다
+// 전원 엄폐: 배치 구역에 푸른 막이 덮이고 앞쪽 끝에 밝은 선이 그어진다. 열마다 "숙여" 화살표가 차례로 내려온다
 function coverOrder(scene: Scene, x: number, y: number): void {
   const c = FX2.command.cover
-  if (rich() && flashOk(scene)) pulse(scene, 'big', 'glow', x, y, c.dome)
+  pulse(scene, 'big', 'px', x, y, c.veil)
+  if (rich() && flashOk(scene)) pulse(scene, 'big', 'glow', x, y - c.edgeDy, c.edge)
   for (let i = 0; i < c.chevrons; i++) {
     const cx = x + ((i + 0.5) / c.chevrons - 0.5) * c.w
     burst(scene, 'dust', cx, y + c.dustDy, c.dust)

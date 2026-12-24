@@ -12,10 +12,10 @@ export const FX2 = {
       dot: [66, 0, 16, 16],
       square: [84, 0, 12, 12],
       plus: [66, 18, 28, 28],
-      px: [66, 50, 8, 8],
+      px: [70, 52, 4, 4], // 둘레 2px까지 칠하므로 옆 조각과 떨어뜨린다
       flake: [78, 50, 12, 12],
       ring: [98, 0, 124, 124],
-      puff: [224, 0, 94, 94],
+      puff: [224, 0, 92, 92],
       star: [320, 0, 124, 124],
       chunk: [448, 0, 18, 14],
       grenade: [468, 0, 20, 20],
@@ -30,6 +30,8 @@ export const FX2 = {
       streak: [0, 230, 126, 14],
       hazard: [128, 228, 190, 20],
     },
+    chunky: { puff: 4, scorchA: 2, scorchB: 2 }, // 이 크기(px)의 네모로 뭉갠다. 도트 그림과 결을 맞춘다
+    chunkyLevels: 5, // 뭉갠 그림의 투명도 단계 수
   },
   // 동시에 살아 있을 수 있는 수. 단계별 배율(auto.scale)이 곱해진다. shots가 가득 차도 로켓·수류탄(big)은 보인다
   max: { shots: 60, big: 44, scorch: 18, weather: 90 },
@@ -51,10 +53,10 @@ export const FX2 = {
     pxPerMs: 3.4,
     minMs: 80,
     maxMs: 170,
-    startLen: 0.2, // 총구에서 짧게 시작해 늘어난다
-    rifle: { len: 0.8, thick: 0.75, spread: 0, sparks: 4, star: 46 },
-    mg: { len: 0.6, thick: 0.6, spread: 14, sparks: 2, star: 34 },
-    heavy: { len: 1.15, thick: 1.5, spread: 0, sparks: 7, star: 92 },
+    startLen: 0.3, // 총구에서 짧게 시작해 늘어난다
+    rifle: { len: 1.4, thick: 0.7, spread: 0, sparks: 5, star: 64 },
+    mg: { len: 1.05, thick: 0.55, spread: 14, sparks: 3, star: 46 },
+    heavy: { len: 2.1, thick: 1.5, spread: 0, sparks: 9, star: 130 },
     starMs: 110,
     starAlpha: 0.9,
     heavyRing: { from: 24, to: 110, ms: 240, alpha: 0.6 },
@@ -65,11 +67,11 @@ export const FX2 = {
   blast: { starPx: 300, starMs: 150, starColor: 0xfff0c0, starAlpha: 0.9, dust: { from: 60, to: 330, ms: 520, alpha: 0.4, color: 0xb7a787 } },
 
   // ---- 로켓·수류탄 ----
-  rocket: { scale: 1.15, glowPx: 70, glowColor: 0xffa040, glowAlpha: 0.95, tail: 26, trailPx: 13, shadowDy: 30, shadowAlpha: 0.4, blastDust: 5 },
+  rocket: { scale: 1.45, glowPx: 96, glowColor: 0xffa040, glowAlpha: 0.95, tail: 34, trailPx: 12, shadowDy: 36, shadowAlpha: 0.4, blastDust: 5 },
   // arc: 높이 = 거리 x ratio(최소·최대). grow: 꼭대기에서 커지는 비율(위로 솟는 느낌)
   lob: {
-    grenade: { frame: 'grenade', scale: 1.4, ratio: 0.4, min: 110, max: 240, grow: 0.45, spin: 9, trailPx: 0 },
-    shell: { frame: 'shell', scale: 1.3, ratio: 0.7, min: 260, max: 460, grow: 0.6, spin: 0, trailPx: 26 },
+    grenade: { frame: 'grenade', scale: 1.8, ratio: 0.4, min: 110, max: 240, grow: 0.45, spin: 9, trailPx: 0 },
+    shell: { frame: 'shell', scale: 1.45, ratio: 0.7, min: 260, max: 460, grow: 0.6, spin: 0, trailPx: 18 },
     shadowScale: 0.8,
     shadowAlpha: 0.5,
     shadowMin: 0.45, // 꼭대기에서 그림자가 줄어드는 비율
@@ -77,13 +79,13 @@ export const FX2 = {
 
   // ---- 땅에 남는 그을음 ----
   // 무채색. 오래된 것일수록 옅다. mergeRatio: 반지름의 이 비율 안에 이미 있으면 새로 만들지 않고 갱신한다
-  scorch: { alphaOld: 0.35, alphaNew: 0.92, mergeRatio: 0.55, tilt: 0.18, emberColor: 0xff8a3a, emberAlpha: 0.75, emberMs: 950, emberFrom: 1.4, emberFlat: 0.6 },
+  scorch: { alphaOld: 0.3, alphaNew: 0.85, mergeRatio: 0.45, tilt: 0.18, emberColor: 0xff8a3a, emberAlpha: 0.75, emberMs: 950, emberFrom: 1.4, emberFlat: 0.6 },
 
   // ---- 엄폐물 ----
   cover: { hitDust: 2, hitBits: 2, breakCloud: 2, ring: { from: 40, to: 210, ms: 380, alpha: 0.55, color: 0xcdbb95, flat: 0.55, solid: true } },
 
   // ---- 표시 ----
-  suppress: { color: 0x9fe0ff, drop: 18, scale: 0.85, popScale: 1.4, popMs: 130, holdMs: 330, outMs: 190, textDy: 34, textColor: '#bfe9ff', textRise: 26, textMs: 650, fontPx: 26 },
+  suppress: { dy: 66, color: 0x9fe0ff, drop: 18, scale: 0.85, popScale: 1.4, popMs: 130, holdMs: 330, outMs: 190, textDy: 36, textColor: '#bfe9ff', textRise: 26, textMs: 650, fontPx: 32 },
   crit: { fontPx: 44, color: '#ffd23a', rise: 64, ms: 760, starPx: 150, starMs: 200, starColor: 0xffd23a, starAlpha: 0.8 },
 
   // ---- 큰 연출 ---- 전체 길이는 모두 1초 이하(in + hold + out)
@@ -107,10 +109,13 @@ export const FX2 = {
   // ---- 명령 ----
   command: {
     focus: { frame: 'reticle', color: 0xffe066, from: 260, to: 118, turn: 1.57, inMs: 260, holdMs: 260, outMs: 160, starPx: 90, starAlpha: 0.7 },
-    grenade: { frame: 'ring', color: 0xffe066, from: 300, to: 130, turn: 0, inMs: 240, holdMs: 0, outMs: 260, starPx: 110, starAlpha: 0.9 },
+    grenade: { frame: 'ring', color: 0xffe066, from: 250, to: 120, turn: 0, inMs: 240, holdMs: 0, outMs: 260, starPx: 110, starAlpha: 0.9 },
     cover: {
       color: 0x9fe0ff, w: 640, chevrons: 5, scale: 1.2, drop: 46, stagger: 40, inMs: 140, holdMs: 160, outMs: 300, dust: 3, dustDy: 96,
-      dome: { from: 760, to: 900, ms: 620, alpha: 0.5, color: 0x9fe0ff, flat: 0.62, depth: 48 },
+      // 배치 구역을 덮는 옅은 푸른 막과 앞쪽 끝의 밝은 선. edgeDy: 구역 중심에서 앞쪽 끝까지
+      veil: { from: 640, to: 640, ms: 640, alpha: 0.26, color: 0x6fc4ff, flat: 0.6, solid: true, depth: 48 },
+      edge: { from: 560, to: 860, ms: 560, alpha: 0.95, color: 0x9fe0ff, flat: 0.045 },
+      edgeDy: 192,
     },
   },
 
@@ -119,10 +124,10 @@ export const FX2 = {
     top: -30,
     warmStepMs: 120, // 시작하자마자 화면이 차 있도록 미리 돌릴 때의 간격
     snow: { frame: ['flake', 'dot'], fallMs: { min: 8000, max: 15000 }, windX: { min: -30, max: 12 }, scale: { min: 0.35, max: 1 }, alpha: { min: 0.35, max: 0.85 }, tint: [0xffffff, 0xdfeeff], rotate: 0, spreadX: 160 },
-    rain: { frame: ['drop'], fallMs: { min: 950, max: 1300 }, windX: { min: -170, max: -150 }, scale: { min: 0.7, max: 1.25 }, alpha: { min: 0.22, max: 0.5 }, tint: [0xaac8e6, 0xd2e4f5], rotate: 7, spreadX: 220 },
+    rain: { frame: ['drop'], fallMs: { min: 950, max: 1300 }, windX: { min: -170, max: -150 }, scale: { min: 1, max: 1.9 }, alpha: { min: 0.3, max: 0.65 }, tint: [0xaac8e6, 0xd2e4f5], rotate: 7, spreadX: 220 },
   },
 
-  text: { suppress: '제압!', streak: '연속 처치', boss: '경고', final: '격퇴!' },
+  text: { strokeW: 6, suppress: '제압!', streak: '연속 처치', boss: '경고', final: '격퇴!' },
 
   // ---- 더해지는 파티클 종류 ---- data.ts FX.kinds와 합쳐 같은 상한(400/200)을 나눠 쓴다
   // zone: 이 반지름 안에 흩어져 난다(explode에 좌표를 주면 cfg의 x·y 범위는 무시되므로 emitZone을 쓴다)
@@ -135,41 +140,41 @@ export const FX2 = {
     // 로켓·포탄 꼬리 연기
     trail: {
       tex: 'puff', n: 1, over: false,
-      cfg: { speed: { min: 4, max: 26 }, angle: { min: 0, max: 360 }, lifespan: { min: 420, max: 780 }, scale: { start: 0.16, end: 0.5 }, alpha: { start: 0.62, end: 0 }, tint: [0xc4c8cc, 0x9da2a7, 0x82878c], gravityY: -18, rotate: { min: 0, max: 360 } },
+      cfg: { speed: { min: 4, max: 26 }, angle: { min: 0, max: 360 }, lifespan: { min: 480, max: 860 }, scale: { start: 0.24, end: 0.62 }, alpha: { start: 0.8, end: 0 }, tint: [0xe6e6e2, 0xc6c8c8, 0xa9adb0], gravityY: -18, rotate: { min: 0, max: 360 } },
     },
     // 폭발 뒤 위로 오르는 뭉게 연기
     cloud: {
       tex: 'puff', n: 6, over: false, zone: 28,
-      cfg: { speed: { min: 18, max: 74 }, angle: { min: -130, max: -50 }, lifespan: { min: 800, max: 1500 }, scale: { start: 0.45, end: 1.35 }, alpha: { start: 0.62, end: 0 }, tint: [0x4c4f55, 0x3a3d42, 0x5d5a55], gravityY: -26, rotate: { min: 0, max: 360 } },
+      cfg: { speed: { min: 18, max: 74 }, angle: { min: -130, max: -50 }, lifespan: { min: 800, max: 1500 }, scale: { start: 0.5, end: 1.3 }, alpha: { start: 0.8, end: 0 }, tint: [0xa3a29c, 0x85857f, 0x6b6b68], gravityY: -26, rotate: { min: 0, max: 360 } },
     },
     // 폭발에 튀어 오르는 흙덩이(회갈색)
     dirt: {
       tex: 'chunk', n: 9, over: true,
-      cfg: { speed: { min: 210, max: 520 }, angle: { min: -155, max: -25 }, lifespan: { min: 480, max: 820 }, scale: { min: 0.35, max: 0.85 }, alpha: { start: 1, end: 0 }, tint: [0x8d8068, 0x6b6252, 0x57524a], gravityY: 1050, rotate: { start: 0, end: 420 } },
+      cfg: { speed: { min: 210, max: 520 }, angle: { min: -155, max: -25 }, lifespan: { min: 480, max: 820 }, scale: { min: 0.6, max: 1.5 }, alpha: { start: 1, end: 0 }, tint: [0xb09c78, 0x8f7f63, 0x74695a], gravityY: 1050, rotate: { start: 0, end: 420 } },
     },
     // 폭발 불똥: 포물선으로 튀는 노란 빛
     cinder: {
       tex: 'dot', n: 9, over: true,
-      cfg: { speed: { min: 220, max: 560 }, angle: { min: -165, max: -15 }, lifespan: { min: 420, max: 820 }, scale: { start: 0.5, end: 0 }, alpha: { start: 1, end: 0.2 }, tint: [0xfff3b0, 0xffd27a, 0xffb347], blendMode: 'ADD', gravityY: 780 },
+      cfg: { speed: { min: 220, max: 560 }, angle: { min: -165, max: -15 }, lifespan: { min: 420, max: 820 }, scale: { start: 0.7, end: 0 }, alpha: { start: 1, end: 0.2 }, tint: [0xfff3b0, 0xffd27a, 0xffb347], blendMode: 'ADD', gravityY: 780 },
     },
     // 땅을 따라 낮게 퍼지는 흙먼지
     dustRing: {
       tex: 'puff', n: 8, over: false,
-      cfg: { speed: { min: 110, max: 210 }, angle: { min: 0, max: 360 }, lifespan: { min: 360, max: 620 }, scale: { start: 0.25, end: 0.85 }, alpha: { start: 0.42, end: 0 }, tint: [0xa39678, 0x857a63], rotate: { min: 0, max: 360 } },
+      cfg: { speed: { min: 110, max: 210 }, angle: { min: 0, max: 360 }, lifespan: { min: 360, max: 620 }, scale: { start: 0.3, end: 0.9 }, alpha: { start: 0.6, end: 0 }, tint: [0xc4b592, 0xa39678], rotate: { min: 0, max: 360 } },
     },
     // 모래주머니 조각
     sandbag: {
       tex: 'chunk', n: 12, over: true,
-      cfg: { speed: { min: 170, max: 430 }, angle: { min: -165, max: -15 }, lifespan: { min: 520, max: 880 }, scale: { min: 0.6, max: 1.35 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088, 0xa8966f], gravityY: 1150, rotate: { start: 0, end: 360 } },
+      cfg: { speed: { min: 170, max: 430 }, angle: { min: -165, max: -15 }, lifespan: { min: 520, max: 880 }, scale: { min: 0.9, max: 2 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088, 0xa8966f], gravityY: 1150, rotate: { start: 0, end: 360 } },
     },
     splinter: {
       tex: 'chunk', n: 2, over: true,
-      cfg: { speed: { min: 110, max: 250 }, angle: { min: -150, max: -30 }, lifespan: { min: 260, max: 420 }, scale: { min: 0.28, max: 0.5 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088], gravityY: 900, rotate: { start: 0, end: 300 } },
+      cfg: { speed: { min: 110, max: 250 }, angle: { min: -150, max: -30 }, lifespan: { min: 260, max: 420 }, scale: { min: 0.45, max: 0.8 }, alpha: { start: 1, end: 0 }, tint: [0xe0cfa6, 0xc2b088], gravityY: 900, rotate: { start: 0, end: 300 } },
     },
     // 식어 가는 그을음에서 오르는 가는 연기
     wisp: {
       tex: 'puff', n: 3, over: false, zone: 24,
-      cfg: { speed: { min: 14, max: 40 }, angle: { min: -105, max: -75 }, lifespan: { min: 1000, max: 1700 }, scale: { start: 0.18, end: 0.7 }, alpha: { start: 0.34, end: 0 }, tint: [0x8a8d92, 0x6e7176], gravityY: -14, rotate: { min: 0, max: 360 } },
+      cfg: { speed: { min: 14, max: 40 }, angle: { min: -105, max: -75 }, lifespan: { min: 1000, max: 1700 }, scale: { start: 0.2, end: 0.7 }, alpha: { start: 0.45, end: 0 }, tint: [0xb4b6b8, 0x93969a], gravityY: -14, rotate: { min: 0, max: 360 } },
     },
   },
 } as const
@@ -207,6 +212,8 @@ export const arcHeight = (t: number, peak: number): number => 4 * peak * t * (1 
 // 거리에 맞춘 탄 비행 시간(ms)
 export const bulletMs = (dist: number): number => Math.min(FX2.bullet.maxMs, Math.max(FX2.bullet.minMs, dist / FX2.bullet.pxPerMs))
 
-// 그을음 투명도: 오래된 것(i = 0)일수록 옅다
-export const scorchAlpha = (i: number, n: number): number =>
-  n <= 1 ? FX2.scorch.alphaNew : FX2.scorch.alphaOld + ((FX2.scorch.alphaNew - FX2.scorch.alphaOld) * i) / (n - 1)
+// 그을음 투명도: n개 중 i번째(0이 가장 오래된 것). 뒤에 쌓인 수만큼 옅어져 상한에서 alphaOld가 된다
+export const scorchAlpha = (i: number, n: number): number => {
+  const { alphaOld, alphaNew } = FX2.scorch
+  return alphaNew - ((alphaNew - alphaOld) * (n - 1 - i)) / (FX2.max.scorch - 1)
+}

@@ -67,20 +67,28 @@ function paintScorch(c: Pen, w: number, h: number, seed: number): void {
   for (let i = 0; i < 16; i++) {
     const a = i * 0.393 + n(i) * 0.3
     const d = R * (0.5 + n(i + 40) * 0.12)
-    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.2 + n(i + 80) * 0.16), [[0, 0.3], [1, 0]], '150,146,138')
+    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.2 + n(i + 80) * 0.16), [[0, 0.22], [1, 0]], '104,98,88')
   }
   for (let i = 0; i < 14; i++) {
     const a = i * 0.449 + n(i + 7) * 0.5
     const len = R * (0.62 + n(i + 21) * 0.34)
     const t = 0.06 + n(i + 33) * 0.05
-    poly(c, [[Math.cos(a - t) * R * 0.3, Math.sin(a - t) * R * 0.3], [Math.cos(a) * len, Math.sin(a) * len], [Math.cos(a + t) * R * 0.3, Math.sin(a + t) * R * 0.3]], 'rgba(12,12,14,0.55)')
+    poly(c, [[Math.cos(a - t) * R * 0.3, Math.sin(a - t) * R * 0.3], [Math.cos(a) * len, Math.sin(a) * len], [Math.cos(a + t) * R * 0.3, Math.sin(a + t) * R * 0.3]], 'rgba(12,12,14,0.7)')
   }
   for (let i = 0; i < 12; i++) {
     const a = i * 0.524 + n(i + 3)
-    const d = R * 0.3 * n(i + 60)
-    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.3 + n(i + 11) * 0.2), [[0, 0.5], [0.6, 0.3], [1, 0]], '10,10,12')
+    const d = R * (0.12 + 0.4 * n(i + 60))
+    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.2 + n(i + 11) * 0.2), [[0, 0.34], [0.6, 0.2], [1, 0]], '14,13,14')
   }
-  radial(c, 0, 0, R * 0.5, [[0, 0.85], [0.6, 0.6], [1, 0]], '6,6,8')
+  radial(c, 0, 0, R * 0.4, [[0, 0.5], [0.5, 0.3], [1, 0]], '6,6,8')
+  // 둘레로 튄 검댕 알갱이
+  for (let i = 0; i < 22; i++) {
+    const a = i * 0.286 + n(i + 5)
+    const d = R * (0.5 + n(i + 71) * 0.44)
+    const s = 2 + n(i + 90) * 4
+    c.fillStyle = 'rgba(16,15,15,0.6)'
+    c.fillRect(Math.cos(a) * d - s / 2, Math.sin(a) * d - s / 2, s, s)
+  }
 }
 const PAINT: Record<Frame, (c: Pen, w: number, h: number) => void> = {
   glow: (c, w) => radial(c, w / 2, w / 2, w / 2, [[0, 0.95], [0.22, 0.62], [0.55, 0.2], [1, 0]]),
@@ -199,6 +207,22 @@ const PAINT: Record<Frame, (c: Pen, w: number, h: number) => void> = {
   },
 }
 
+// 작은 캔버스에 그린 뒤 네모로 키우고 투명도를 몇 단계로 끊는다(도트 느낌)
+function chunky(paint: (c: Pen, w: number, h: number) => void, w: number, h: number, step: number): HTMLCanvasElement {
+  const small = document.createElement('canvas')
+  small.width = w / step
+  small.height = h / step
+  const c = small.getContext('2d')
+  if (!c) return small
+  c.scale(1 / step, 1 / step)
+  paint(c, w, h)
+  const img = c.getImageData(0, 0, small.width, small.height)
+  const unit = 255 / FX2.sheet.chunkyLevels
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = Math.round((img.data[i] ?? 0) / unit) * unit
+  c.putImageData(img, 0, 0)
+  return small
+}
+
 function bakeSheet(scene: Scene): void {
   const { key, w, h, frames } = FX2.sheet
   if (scene.textures.exists(key)) return
@@ -209,7 +233,11 @@ function bakeSheet(scene: Scene): void {
     const [x, y, fw, fh] = frames[name]
     c.save()
     c.translate(x, y)
-    PAINT[name](c, fw, fh)
+    const step = (FX2.sheet.chunky as Partial<Record<Frame, number>>)[name]
+    if (step) {
+      c.imageSmoothingEnabled = false
+      c.drawImage(chunky(PAINT[name], fw, fh, step), 0, 0, fw, fh)
+    } else PAINT[name](c, fw, fh)
     c.restore()
     tex.add(name, 0, x, y, fw, fh)
   }
@@ -391,7 +419,11 @@ export function floatText(scene: Scene, x: number, y: number, str: string, color
     t = free.pop() // 씬이 다시 시작되며 파괴된 것은 버린다
     if (t) pooledTexts = Math.max(0, pooledTexts - 1)
   }
-  if (!t) t = scene.add.text(x, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color }).setOrigin(0.5)
+  if (!t) {
+    // 기본보다 큰 글자(치명타·제압)는 굵게 하고 어두운 외곽선을 둘러 배경과 떼어 놓는다
+    const strong = fontPx > UI.text.fontPx ? { fontStyle: 'bold', stroke: INK, strokeThickness: FX2.text.strokeW } : {}
+    t = scene.add.text(x, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, ...strong }).setOrigin(0.5)
+  }
   t.setPosition(x, y).setAlpha(1).setVisible(true).setDepth(depth)
   const back = free
   scene.tweens.add({
