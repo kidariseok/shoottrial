@@ -22,3 +22,9 @@ export type RunFacts = {
 export function medalsEarned(_s: Save, _run: RunFacts): MedalId[] {
   return []
 }
+
+// 저장만 보고 이미 받았어야 할 훈장. 훈장이 생기기 전의 기록을 인정할 때 생활관이 부른다. 이미 받은 훈장은 뺀다
+// T-143이 속을 채운다
+export function medalsOwed(_s: Save): MedalId[] {
+  return []
+}
