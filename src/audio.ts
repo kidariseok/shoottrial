@@ -170,10 +170,13 @@ export function aacRange(data: ArrayBuffer): { skip: number; length: number } | 
   return { skip: skip / rate, length: (v.getUint32(mdhd + 16) - skip) / rate }
 }
 
+// 아이폰 앱(Capacitor)은 소리 파일에만 HTTP 상태를 붙이지 않는다. 다 받아도 status 0, ok false다. 없는 파일이면 fetch가 실패한다
+const arrived = (res: Response): boolean => res.ok || res.status === 0
+
 async function loadLoop(slot: Slot, loop: Loop, ac: AudioContext): Promise<void> {
   try {
     const res = await fetch(`/assets/${loop.key}.m4a`)
-    if (!res.ok) throw new Error(String(res.status))
+    if (!arrived(res)) throw new Error(String(res.status))
     const data = await res.arrayBuffer()
     if (slot.next !== loop) return
     const range = aacRange(data) // 풀면 data가 비므로 먼저 읽는다
@@ -437,7 +440,7 @@ async function loadOne(ac: AudioContext, file: string): Promise<AudioBuffer | nu
   try {
     const res = await fetch(`/assets/${file}.m4a`)
     // 개발 서버는 없는 파일에도 200을 주므로 풀리는지까지 봐야 안다
-    return res.ok ? await ac.decodeAudioData(await res.arrayBuffer()) : null
+    return arrived(res) ? await ac.decodeAudioData(await res.arrayBuffer()) : null
   } catch {
     return null
   }

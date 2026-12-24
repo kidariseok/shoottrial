@@ -549,6 +549,29 @@ describe('AAC 앞 빈 구간', () => {
   })
 })
 
+describe('아이폰 앱', () => {
+  // Capacitor는 소리 파일에만 HTTP 상태를 붙이지 않는다. 파일은 다 오지만 status 0, ok false다(iOS 27.2에서 잼)
+  it('상태 0으로 온 소리 파일도 배경음과 효과음으로 낸다', async () => {
+    vi.stubGlobal('fetch', (url: string) => Promise.resolve({
+      ok: false, status: 0, arrayBuffer: () => Promise.resolve(new TextEncoder().encode(url.replace('/assets/', '').replace('.m4a', '')).buffer),
+    }))
+    await boot()
+    expect(audio.playSfx('sfx_boom')).toBe(true)
+    audio.playBgm('bgm_lobby')
+    await wait(300)
+    expect(level('bgm_lobby')).toBeGreaterThan(0)
+  })
+
+  it('없는 파일은 넘어간다', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new TypeError('Load failed')))
+    await boot()
+    expect(audio.playSfx('sfx_boom')).toBe(false)
+    audio.playBgm('bgm_lobby')
+    await wait(300)
+    expect(loops('bgm_lobby')).toHaveLength(0)
+  })
+})
+
 describe('playSfx', () => {
   it('좌우 위치와 크기를 적용하고, 인자 하나로도 부를 수 있다', () => {
     expect(audio.playSfx('sfx_boom')).toBe(true)
