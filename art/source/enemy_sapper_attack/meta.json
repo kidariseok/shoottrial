@@ -1,0 +1,10 @@
+{
+  "tool": "codex-gpt-6.3-astra",
+  "prompt": "docs/tickets/A-133-gate-art.md",
+  "despill": true,
+  "nudgeX": [
+    4,
+    4,
+    4
+  ]
+}

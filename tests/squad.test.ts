@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, SQUAD, type CardKey } from '../src/data'
-import { squadPool } from '../src/squad'
+import { shopPool, squadPool } from '../src/squad'
 
 const ALL = [...CARD_KEYS]
 const first = ALL.slice(0, SQUAD.size)
@@ -45,5 +45,21 @@ describe('squadPool (V2-DESIGN §6.4)', () => {
     const unlocked: CardKey[] = ['sniper']
     expect(squadPool(unlocked, undefined)).toEqual(['rifle', 'sniper'])
     expect(unlocked).toEqual(['sniper'])
+  })
+})
+
+describe('shopPool', () => {
+  it('해금이 없으면 편성 그대로다', () => {
+    expect(shopPool(first, null)).toEqual(first)
+  })
+
+  it('판 도중 9종째를 해금하면 편성 8종을 그대로 두고 새 카드를 더한다', () => {
+    const got = shopPool(first, 'engineer')
+    expect(got).toEqual(ALL.filter((k) => first.includes(k) || k === 'engineer'))
+    expect(got).toHaveLength(SQUAD.size + 1)
+  })
+
+  it('편성에 없는 해금 카드는 넣지 않고, 순서는 CARD_KEYS를 따른다', () => {
+    expect(shopPool(['mg', 'sniper', 'rifle'], 'cook')).toEqual(['rifle', 'sniper', 'cook', 'mg'])
   })
 })

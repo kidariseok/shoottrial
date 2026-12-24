@@ -17,6 +17,7 @@ import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
+import { shopPool, squadPool } from '../squad'
 import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
@@ -89,6 +90,7 @@ export class BattleScene extends Scene {
   public ready = false // save 로드가 끝나 판이 만들어졌는가(헤드리스가 기다린다)
   public sv: Save = defaultSave() // 읽어 온 저장 내용(해금·최고 기록·이름)
   public pool: CardKey[] = [] // 이 준비 단계의 상점 풀(해금이 생겨도 현재 단계에는 반영하지 않는다)
+  public squad: CardKey[] = [] // 이 판의 출전 편성. 판을 시작할 때 한 번만 정한다(V2-DESIGN §6.4)
   public newUnlock: CardKey | null = null
   public modal = false // 부활 제안이 떠 있는 동안 전투 정지
   public reviveUsed = false
@@ -265,6 +267,8 @@ export class BattleScene extends Scene {
       void save(sv).catch(() => {})
     }
     this.unlocked = debug.unlock === 'all' ? [...CARD_KEYS] : merged
+    this.squad = squadPool(this.unlocked, debug.squad ?? sv.squad)
+    if (!debug.squad && debug.unlock !== 'all') sv.squad = this.squad // 디버그로 연 판은 저장된 편성을 바꾸지 않는다
 
     this.board = createBoard(this, {
       dy,
@@ -415,7 +419,7 @@ export class BattleScene extends Scene {
     this.dealMines()
     this.prepLeft = this.wave === 1 ? BATTLE.prepFirst : BATTLE.prepNext
     if (this.wave === 1) ui.banner(UI.text.bannerIntro, 'info')
-    this.pool = this.unlocked
+    this.pool = shopPool(this.squad, this.newUnlock)
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
     if (this.wave === UNLOCK.atWave) this.unlockNext() // 새 카드는 다음 준비 단계 풀부터
     this.syncShop()
