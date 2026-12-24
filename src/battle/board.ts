@@ -4,7 +4,7 @@ import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
 import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
-import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, type FlowPhase, type Spot } from '../rules'
+import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, squashY, unsquashY, type FlowPhase, type Spot } from '../rules'
 
 // rules.Unit 확장. 인물 이름은 이동·합성 때 그대로 물려받는다
 export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number }
@@ -31,6 +31,8 @@ export type Board = {
   lock(on: boolean): void
   // 논리 좌표(열, 칸 단위 y: 적 진입 구역 맨 위 = 0) -> 월드 좌표(화면 내림 포함)
   toScreen(col: number, y: number): { x: number; y: number }
+  // 월드 좌표 -> 논리 좌표(toScreen의 반대). 누른 자리를 읽을 때 쓴다
+  toCell(x: number, y: number): { col: number; y: number }
   // LAYOUT 기준 y -> 월드 y(화면 내림 포함)
   worldY(baseY: number): number
   // 배치 구역에 놓인 카드(대기석 제외)
@@ -130,7 +132,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   const slotOf = (zone: Zone, i: number) => slots.find((s) => s.zone === zone && s.i === i)
 
   // 화면 dy는 이 두 함수와 위 슬롯 좌표에서만 더한다
-  const toScreen = (col: number, y: number) => ({ x: marginX + (col + 0.5) * cell, y: LAYOUT.entryY + y * cell + dy })
+  const lift = Math.max(0, UI.entryLift - dy) / cell
+  const toScreen = (col: number, y: number) => ({ x: marginX + (col + 0.5) * cell, y: LAYOUT.entryY + squashY(y, lift, LAYOUT.entryRows) * cell + dy })
+  const toCell = (x: number, y: number) => ({ col: (x - marginX) / cell - 0.5, y: unsquashY((y - LAYOUT.entryY - dy) / cell, lift, LAYOUT.entryRows) })
   const worldY = (baseY: number) => baseY + dy
   const deployed = () =>
     slots
@@ -543,6 +547,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     move,
     dealDeck,
     toScreen,
+    toCell,
     worldY,
     deployed,
     setPhase: (p) => (phase = p),

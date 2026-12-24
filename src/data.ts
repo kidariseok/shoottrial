@@ -187,6 +187,7 @@ export const ROOKIE: { card: CardKey; name: string; col: number; row: number } =
 
 // board.ts가 쓰는 화면 상수. 숫자 색은 Graphics·카메라 배경용, 글자 색은 CSS 문자열이다
 export const UI = {
+  entryLift: 128, // 짧은 화면에서 진입로 맨 위(y 0)를 내려 그리는 논리 px. 화면이 그만큼 길면 0이 된다
   shopScroll: 250, // 준비 단계에 상점이 대기석을 가리지 않게 카메라를 올리는 한도(논리 px)
   colors: {
     bg: 0x141c26,

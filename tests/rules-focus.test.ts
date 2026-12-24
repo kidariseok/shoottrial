@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { COMMAND } from '../src/data'
-import { pickFocus } from '../src/rules'
+import { COMMAND, LAYOUT, UI } from '../src/data'
+import { pickFocus, squashY, unsquashY } from '../src/rules'
 
 const foe = (col: number, y: number, aiming = false) => ({ col, y, aiming })
 const pick = (at: { col: number; y: number }, foes: ReturnType<typeof foe>[]) => pickFocus(at, foes, COMMAND.focusPick)
@@ -24,5 +24,21 @@ describe('누른 자리의 적 고르기', () => {
       const old = foes.map((f, i) => ({ i, d: Math.hypot(f.col - at.col, f.y - at.y) })).filter((f) => f.d <= COMMAND.focusPick).sort((a, b) => a.d - b.d)[0]?.i ?? null
       expect(pick(at, foes)).toBe(old)
     }
+  })
+})
+
+describe('짧은 화면의 진입로 그리기', () => {
+  const lift = UI.entryLift / LAYOUT.cell, rows = LAYOUT.entryRows
+  it('맨 윗줄만 내려 그리고, 앞뒤 순서와 지뢰·배치 구역은 그대로다', () => {
+    expect(squashY(0, lift, rows)).toBe(lift)
+    for (let y = 0; y < 8; y += 0.1) expect(squashY(y + 0.1, lift, rows)).toBeGreaterThan(squashY(y, lift, rows))
+    for (const y of [2, 3.5, 7]) expect(squashY(y, lift, rows)).toBe(y)
+  })
+  it('긴 화면(lift 0)에서는 아무것도 옮기지 않는다', () => {
+    for (const y of [-0.5, 0, 0.7, 5]) expect(squashY(y, 0, rows)).toBe(y)
+    for (const y of [-0.5, 0, 0.7, 5]) expect(unsquashY(y, 0, rows)).toBeCloseTo(y)
+  })
+  it('누른 자리는 그려진 적의 규칙 위치로 되돌아온다', () => {
+    for (let y = -0.5; y < 8; y += 0.1) expect(unsquashY(squashY(y, lift, rows), lift, rows)).toBeCloseTo(y)
   })
 })

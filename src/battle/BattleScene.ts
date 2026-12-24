@@ -348,8 +348,7 @@ export class BattleScene extends Scene {
     this.input.on('pointerdown', (p: Input.Pointer) => {
       if (this.inputBlocked()) return
       if (this.picking > 0) return this.pickColumn(colAt(p.worldX))
-      const top = this.board.toScreen(0, 0)
-      const at = { col: (p.worldX - top.x) / LAYOUT.cell, y: (p.worldY - top.y) / LAYOUT.cell }
+      const at = this.board.toCell(p.worldX, p.worldY)
       if (this.aiming === 'grenade') return this.throwGrenade(at.col, at.y)
       if (this.aiming === 'build') return this.build(Math.round(at.col), Math.floor(at.y - GRID.deployTop))
       if (this.phase === 'fight') this.focusAt(at.col, at.y)

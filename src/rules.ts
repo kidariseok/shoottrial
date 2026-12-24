@@ -555,6 +555,11 @@ export function colAt(x: number): number {
   return c >= 0 && c < LAYOUT.cols ? c : -1
 }
 
+// 짧은 화면에서는 위쪽 정보 막대가 진입로를 가린다. 진입로(rows칸)만 아래로 눌러 그린다: y 0에서 lift칸, rows부터는 0. 규칙의 y는 그대로다
+export const squashY = (y: number, lift: number, rows: number): number => y + lift * Math.max(0, 1 - Math.max(0, y) / rows)
+// squashY의 반대: 누른 자리를 규칙의 y로 되돌린다
+export const unsquashY = (y: number, lift: number, rows: number): number => y >= rows ? y : y <= lift ? y - lift : ((y - lift) * rows) / (rows - lift)
+
 // 누른 자리에서 집중 사격할 적의 번호. reach칸 안에 조준 중인 적이 있으면 그중 가까운 적, 없으면 가장 가까운 적. 거리가 같으면 앞 번호
 export function pickFocus(at: Pos, foes: readonly (Pos & { aiming: boolean })[], reach: number): number | null {
   return foes.map((f, i) => ({ i, aiming: f.aiming, d: dist(at, f) })).filter((f) => f.d <= reach).sort((a, b) => Number(b.aiming) - Number(a.aiming) || a.d - b.d)[0]?.i ?? null
