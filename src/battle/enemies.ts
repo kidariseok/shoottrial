@@ -1,6 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
+import { AUDIO } from '../data-audio'
 import { behindSandbag, blastThrough, commanded, commandHaste, mgteamRange, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
@@ -162,7 +163,6 @@ function startAim(ctx: Ctx, e: Enemy, at: Pos, radius: number): void {
   const ring = ctx.scene.add.ellipse(0, 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
   e.view.add(ring)
   e.aim = { col: at.col, y: at.y, mark: mark.setDepth(UI.fx.fxDepth), ring }
-  playAt(e.type === 'sapper' ? BATTLE_AUDIO.charge : BATTLE_AUDIO.aim, e.col, e)
 }
 
 // 쏠 때가 가까울수록(near 0→1) 진해지고 고리가 조여 든다
@@ -191,6 +191,7 @@ function sap(ctx: Ctx, e: Enemy, dt: number): boolean {
   if (!e.aim) {
     e.plant = 0
     startAim(ctx, e, goal, SAPPER.radius)
+    playAt(BATTLE_AUDIO.charge, e.col, e)
   }
   e.plant += dt
   tightenAim(e, Math.min(1, e.plant / SAPPER.sec))
@@ -316,7 +317,14 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
       if (!attack.fire && !e.aim && e.lane === null && aimStarts(e.type, e.ready)) startAim(ctx, e, foe, ENEMIES[e.type].splash)
-      if (e.aim) tightenAim(e, 1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))
+      if (e.aim) {
+        const sec = AIM[e.type] ?? 1
+        const left = Math.max(0, ENEMIES[e.type].interval - e.ready)
+        tightenAim(e, 1 - left / sec)
+        // 사거리 끝에서는 조준을 잡자마자 놓치기를 되풀이한다. aimHold초를 버틴 조준만 그 순간 한 번 알린다
+        const held = sec - left
+        if (held >= AUDIO.aimHold && held - dt * haste < AUDIO.aimHold) playAt(BATTLE_AUDIO.aim, e.col, e)
+      }
       if (attack.fire) {
         playAt(BATTLE_AUDIO.enemy[e.type], e.col)
         const dmg = enemyAttackDamage(e.type, e.wave)

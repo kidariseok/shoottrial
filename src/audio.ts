@@ -422,6 +422,7 @@ export function toggleLoopTone(): boolean {
 
 interface Voice {
   prio: number
+  at: number // 난 때
   owner: unknown
   stop: (fadeMs?: number) => void
 }
@@ -503,9 +504,13 @@ export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1, ow
   if (isSfxMuted() || !ctx || ctx.state !== 'running' || !buffer) return false
 
   if (voices.size >= AUDIO.maxSfx) {
+    // 폭발처럼 긴 소리는 앞부분만 지키고 꼬리는 아무에게나 내준다. 알림은 끝까지 지킨다
+    const old = performance.now() - AUDIO.tailMs
+    const rank = (v: Voice): number => (v.prio < AUDIO.alertPrio && v.at < old ? -1 : v.prio)
     let weakest: Voice | undefined
-    for (const v of voices) if (!weakest || v.prio < weakest.prio) weakest = v
-    if (!weakest || weakest.prio >= def.prio) return false
+    for (const v of voices) if (!weakest || rank(v) < rank(weakest)) weakest = v
+    // 알림끼리만 차면 가장 먼저 난 것이 새 알림에 양보한다
+    if (!weakest || rank(weakest) > def.prio || (rank(weakest) === def.prio && def.prio < AUDIO.alertPrio)) return false
     weakest.stop(AUDIO.cutMs)
   }
 
@@ -521,6 +526,7 @@ export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1, ow
 
   const voice: Voice = {
     prio: def.prio,
+    at: performance.now(),
     owner,
     stop: (fadeMs = 0) => {
       if (!voices.delete(voice)) return

@@ -11,7 +11,7 @@ export interface SfxDef {
 
 // 크기(vol)는 파일마다 잰 크기와 역할별 목표에서 계산했다(표와 계산 방법: T-135 티켓). 파일을 바꾸면 다시 잰다
 // 긴 소리가 짧은 간격으로 불리는 기관총·송풍·회복은 간격으로 겹침을 줄인다
-// 우선순위: 1 총성·피격, 2 보직·조작, 3 발사·진급, 4 폭발, 5 놓치면 안 되는 알림
+// 우선순위: 0 피격, 1 총성, 2 보직·조작, 3 발사·진급, 4 폭발, 5 조준 경고, 6 한 번뿐인 알림
 export const SFX = {
   sfx_rifle: { name: '소총', n: 3, vol: 0.42, pitch: 0.05, prio: 1, gap: 45 },
   sfx_mg: { name: '기관총', n: 3, vol: 0.45, pitch: 0.04, prio: 1, gap: 150 },
@@ -24,17 +24,17 @@ export const SFX = {
   sfx_boom: { name: '포탄 착탄', n: 3, vol: 0.44, pitch: 0.06, prio: 4, gap: 70, duck: true },
   sfx_mine: { name: '지뢰 폭발', n: 1, vol: 0.78, pitch: 0.05, prio: 4, gap: 70, duck: true },
   sfx_grenade: { name: '수류탄', n: 1, vol: 0.48, pitch: 0.05, prio: 4, gap: 70, duck: true },
-  sfx_support_whistle: { name: '화력 지원 낙하음', n: 1, vol: 0.31, pitch: 0, prio: 5, gap: 300 },
-  sfx_support_blast: { name: '화력 지원 폭발', n: 1, vol: 0.25, pitch: 0, prio: 5, gap: 300, duck: true },
-  sfx_hit: { name: '방탄 피격', n: 3, vol: 0.35, pitch: 0.07, prio: 1, gap: 50 },
-  sfx_cover_hit: { name: '모래주머니 피탄', n: 2, vol: 0.33, pitch: 0.07, prio: 1, gap: 60 },
+  sfx_support_whistle: { name: '화력 지원 낙하음', n: 1, vol: 0.31, pitch: 0, prio: 6, gap: 300 },
+  sfx_support_blast: { name: '화력 지원 폭발', n: 1, vol: 0.25, pitch: 0, prio: 6, gap: 300, duck: true },
+  sfx_hit: { name: '방탄 피격', n: 3, vol: 0.35, pitch: 0.07, prio: 0, gap: 90 },
+  sfx_cover_hit: { name: '모래주머니 피탄', n: 2, vol: 0.33, pitch: 0.07, prio: 0, gap: 90 },
   sfx_cover_break: { name: '모래주머니 무너짐', n: 1, vol: 0.41, pitch: 0.04, prio: 3, gap: 100 },
   sfx_build: { name: '모래주머니 쌓기', n: 1, vol: 0.39, pitch: 0.04, prio: 2, gap: 300 },
   sfx_aim_warn: { name: '적 조준 경고', n: 1, vol: 0.4, pitch: 0, prio: 5, gap: 0 },
-  sfx_counter: { name: '저지 성공', n: 1, vol: 0.95, pitch: 0, prio: 5, gap: 120 },
-  sfx_charge: { name: '폭약 타이머', n: 1, vol: 0.48, pitch: 0, prio: 5, gap: 0 },
+  sfx_counter: { name: '저지 성공', n: 1, vol: 0.95, pitch: 0, prio: 6, gap: 120 },
+  sfx_charge: { name: '폭약 타이머', n: 1, vol: 0.48, pitch: 0, prio: 6, gap: 0 },
   sfx_down: { name: '아군 쓰러짐', n: 1, vol: 0.45, pitch: 0.04, prio: 4, gap: 100 },
-  sfx_wave_start: { name: '웨이브 시작', n: 1, vol: 0.65, pitch: 0, prio: 5, gap: 500 },
+  sfx_wave_start: { name: '웨이브 시작', n: 1, vol: 0.65, pitch: 0, prio: 6, gap: 500 },
   sfx_wind: { name: '제설기 송풍', n: 2, vol: 0.15, pitch: 0.05, prio: 2, gap: 700 },
   sfx_heal: { name: '회복', n: 1, vol: 0.11, pitch: 0.02, prio: 2, gap: 400 },
   sfx_dog: { name: '군견', n: 1, vol: 0.16, pitch: 0.06, prio: 2, gap: 400 },
@@ -43,7 +43,7 @@ export const SFX = {
   sfx_order: { name: '작전 카드 선택', n: 1, vol: 0.5, pitch: 0, prio: 3, gap: 100 },
   sfx_buy: { name: '카드 구매', n: 1, vol: 0.94, pitch: 0.02, prio: 3, gap: 40 },
   sfx_click: { name: '버튼', n: 1, vol: 0.39, pitch: 0.02, prio: 2, gap: 30 },
-  sfx_siren: { name: '비상 사이렌', n: 1, vol: 0.33, pitch: 0, prio: 5, gap: 500 },
+  sfx_siren: { name: '비상 사이렌', n: 1, vol: 0.33, pitch: 0, prio: 6, gap: 500 },
   sfx_radio: { name: '무전기 잡음', n: 1, vol: 0.66, pitch: 0.02, prio: 3, gap: 200 },
 } as const satisfies Record<string, SfxDef>
 export type SfxKey = keyof typeof SFX
@@ -64,7 +64,10 @@ export type BgmKey = Exclude<LoopKey, AmbKey>
 
 export const AUDIO = {
   maxSfx: 8, // docs/TECH.md §6
-  cutMs: 12, // 자리를 내주는 소리를 줄이는 시간(뚝 끊기는 잡음 방지)
+  cutMs: 40, // 자리를 내주거나 끊긴 소리를 줄이는 시간(뚝 끊기는 잡음 방지)
+  tailMs: 500, // 난 지 이만큼 지난 소리는 우선순위를 잃는다. 폭발 꼬리(2~3초)가 자리를 다 차지하지 않게
+  alertPrio: 5, // 이 우선순위부터는 꼬리도 지킨다
+  aimHold: 0.12, // 조준이 이만큼(게임 초) 이어져야 경고음을 낸다
   bgmFadeMs: 300,
   panMax: 0.6, // 가장자리 열의 좌우 위치
   duck: { to: 0.4, downMs: 40, holdMs: 250, upMs: 500 },

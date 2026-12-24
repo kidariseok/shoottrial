@@ -608,6 +608,25 @@ describe('playSfx', () => {
     expect(sources.slice(0, 3).map((s) => s.stoppedAt !== null)).toEqual([true, true, false])
   })
 
+  it('폭발 꼬리는 새 총성에 자리를 내주고, 알림은 끝까지 지킨다', async () => {
+    for (let i = 0; i < 4; i++) audio.startVoice('sfx_boom', i % 3)
+    for (let i = 0; i < 4; i++) audio.startVoice('sfx_charge', 0)
+    expect(audio.playSfx('sfx_rifle')).toBe(false)
+    await wait(AUDIO.tailMs + 1)
+    for (let i = 0; i < 6; i++) audio.startVoice('sfx_rifle', i % 3)
+    expect(alive().filter((s) => s.file === 'sfx_charge')).toHaveLength(4)
+    expect(alive().filter((s) => s.file.startsWith('sfx_rifle'))).toHaveLength(4)
+    expect(audio.getAudioState().activeSfx).toBe(AUDIO.maxSfx)
+  })
+
+  it('조준 경고로 꽉 차도 새 경고와 폭약 타이머가 나고, 타이머는 경고에 밀리지 않는다', () => {
+    expect(audio.playSfx('sfx_charge')).toBe(true)
+    for (let i = 0; i < 12; i++) expect(audio.playSfx('sfx_aim_warn')).toBe(true)
+    expect(audio.getAudioState().activeSfx).toBe(AUDIO.maxSfx)
+    expect(alive().map((s) => s.file)).toContain('sfx_charge')
+    expect(audio.playSfx('sfx_boom')).toBe(false)
+  })
+
   it('중요한 소리로 꽉 차 있으면 총성이 밀어내지 못한다', () => {
     for (let i = 0; i < 8; i++) expect(audio.startVoice('sfx_boom', i % 3)).toBe(true)
     expect(audio.playSfx('sfx_rifle')).toBe(false)
