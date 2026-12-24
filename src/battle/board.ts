@@ -45,6 +45,8 @@ export type Board = {
   mines(): { col: number; row: number; anti: boolean; stun: boolean }[]
   // 묻힌 지뢰 제거(연출은 호출한 쪽)
   detonate(col: number, row: number): void
+  // 방어선 띠의 글자를 켜고 끈다(꺼진 저지선 표시와 겹치지 않게)
+  showLineLabel(on: boolean): void
 }
 
 // 배치 칸 번호
@@ -83,7 +85,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     gfx.lineStyle(UI.stroke, UI.colors.bg).strokeRect(x, y, w, h)
   }
   const label = (text: string, cx: number, cy: number, color: string = UI.text.labelColor) => {
-    layer.add(scene.add.text(cx, cy, text, labelStyle(color)).setOrigin(0.5))
+    const t = scene.add.text(cx, cy, text, labelStyle(color)).setOrigin(0.5)
+    layer.add(t)
+    return t
   }
 
   // 적 진입: 위 끝을 HUD 바로 아래까지 늘려, 화면이 길면 남는 위쪽이 진입로 배경이 된다
@@ -100,7 +104,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.deployY + r * cell, cell, cell, UI.colors.deployCell, true)
   // 방어선
   gfx.fillStyle(UI.colors.line).fillRect(0, LAYOUT.lineY, LAYOUT.width, LAYOUT.lineH)
-  label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
+  const lineLabel = label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
   // 대기석 띠 + 칸 + 판매 칸
   gfx.fillStyle(UI.colors.bench).fillRect(0, LAYOUT.benchY, LAYOUT.width, LAYOUT.benchH)
   const benchTop = LAYOUT.benchY + (LAYOUT.benchH - LAYOUT.benchCell) / 2
@@ -564,5 +568,6 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     bury,
     mines: () => buried.map(({ col, row, anti, stun }) => ({ col, row, anti, stun })),
     detonate,
+    showLineLabel: (on) => lineLabel.setVisible(on),
   }
 }

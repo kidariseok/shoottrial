@@ -14,7 +14,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, howitzer, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
-import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
+import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
@@ -1011,13 +1011,16 @@ export class BattleScene extends Scene {
     if (debug.god) return
     this.lineUsed[line] = true
     this.log({ e: 'line_lost', wave: this.wave, col })
-    // 방어선 띠 위, 쓴 저지선의 열 칸에 소진 표시
+    // 방어선 띠 위, 쓴 저지선의 열 칸을 끈다
     const x = this.board.toScreen(line, 0).x
     const cy = lineY + LAYOUT.lineH / 2
+    const { r, w } = UI.fx.lineCross
     this.lineMarks[line] = [
       this.add.rectangle(x, cy, LAYOUT.cell - UI.fx.lineUsedInset * 2, LAYOUT.lineH, UI.colors.lineUsed),
-      this.add.text(x, cy, UI.text.lineUsed, { fontFamily: UI.text.fontFamily, fontSize: `${UI.fx.lineUsedPx}px`, color: UI.text.color }).setOrigin(0.5),
+      this.add.graphics({ x, y: cy }).lineStyle(w, UI.colors.lineCross).lineBetween(-r, -r, r, r).lineBetween(-r, r, r, -r),
     ]
+    this.board.showLineLabel(false)
+    lineBreach(this, top.x, x, cy)
   }
 
   // 저지선을 모두 씀: 판당 한 번 부활을 묻는다. 묻는 동안 전투와 트윈이 멈춘다
@@ -1046,6 +1049,7 @@ export class BattleScene extends Scene {
       for (const o of this.lineMarks[col] ?? []) o.destroy()
       this.lineMarks[col] = []
     }
+    this.board.showLineLabel(!this.lineUsed.some(Boolean))
     this.modal = false
     this.tweens.resumeAll()
     this.syncLock()

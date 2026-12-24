@@ -510,6 +510,17 @@ export function laneFlash(scene: Scene, x: number, topY: number, bottomY: number
   scene.tweens.add({ targets: r, alpha: 0, duration: UI.fx.laneFlashMs, onComplete: () => r.destroy() })
 }
 
+// 저지선을 잃은 순간: 뚫린 열의 방어선 칸이 한 번 빛난다. 다른 열의 저지선을 대신 썼으면 두 칸을 잇는 선이 잠깐 남는다
+export function lineBreach(scene: Scene, x: number, lineX: number, y: number): void {
+  const { ms, alpha, linkMs, linkH, dot } = UI.fx.lineBreach
+  const color = UI.colors.lineBreach
+  const fade = (o: GameObjects.Shape, duration: number) => scene.tweens.add({ targets: o.setDepth(UI.fx.fxDepth).setAlpha(alpha), alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => o.destroy() })
+  fade(scene.add.rectangle(x, y, LAYOUT.cell, LAYOUT.lineH, color), ms)
+  if (lineX === x) return
+  fade(scene.add.rectangle((x + lineX) / 2, y, Math.abs(lineX - x), linkH, color), linkMs)
+  fade(scene.add.circle(lineX, y, dot, color), linkMs)
+}
+
 export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
   const { ms, intensity } = UI.shake[kind]
   scene.cameras.main.shake(ms, intensity)

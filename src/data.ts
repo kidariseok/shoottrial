@@ -202,7 +202,9 @@ export const UI = {
     hlHover: 0xffffff, // 손가락 아래 칸 윤곽
     hitFlash: 0xffffff, // 피격 번쩍임(붉은색 금지)
     laneFlash: 0xbfe6ff, // 최후 저지선 열 섬광(밝은 청백색)
-    lineUsed: 0x5a5a4a, // 쓴 최후 저지선 표시(방어선 띠 위, 노란 띠보다 어두운 회황색)
+    lineUsed: 0x1b2026, // 꺼진 저지선(방어선 띠 위의 어두운 칸)
+    lineCross: 0x8d8f86, // 꺼진 저지선의 ×
+    lineBreach: 0xfff3c4, // 방금 뚫린 열과, 저지선을 대신 내준 열까지 잇는 표시
     tracer: 0xffe066, // 아군 탄 궤적
     snipe: 0xffffff, // 저격 흰 선
     wind: 0xbfe6ff, // 송풍 파동(청백색)
@@ -243,8 +245,9 @@ export const UI = {
     labelDepth: 60, // 아군 이름·체력·계급. 폭발·불·가스·조준 원(최대 51)보다 위, 큰 글자(FX2.depth.text 61)보다 아래
     enemyDepth: 10, // 카드(0)보다 위, fx(fxDepth)보다 아래
     spawnFadeMs: 300, // 적이 나타날 때 알파 0 -> 1
-    lineUsedPx: 22, // 소진 표시 글자 크기
-    lineUsedInset: 8, // 소진 표시 사각형 좌우 여백(한쪽)
+    lineUsedInset: 4, // 꺼진 칸의 좌우 여백(한쪽)
+    lineCross: { r: 11, w: 5 }, // 꺼진 칸 가운데 ×의 반지름과 굵기
+    lineBreach: { ms: 900, alpha: 0.95, linkMs: 1300, linkH: 10, dot: 13 }, // 뚫린 칸이 한 번 빛나고, 대신 쓴 칸까지 선이 이어졌다 사라진다
     msPerSec: 1000, // 초 -> 밀리초(연출 시차 변환)
     muzzleDy: 56, // 총구 위치: 카드 중심에서 위로
     tracerW: 4, // 탄 궤적 굵기
@@ -276,7 +279,6 @@ export const UI = {
     healColor: '#66ff99', // 회복 숫자(초록)
     labelColor: '#cfd8dc',
     lineLabelColor: '#2b2b2b', // 노란 방어선 띠 위 라벨(밝은 라벨색은 안 읽힌다)
-    lineUsed: '저지선 소진',
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
     bannerIntro: '적 침투 — 병력을 배치하라',
