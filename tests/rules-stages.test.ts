@@ -72,7 +72,7 @@ describe('GDD 수치 고정', () => {
       knockSergeant: 2,
       burnSec: 3,
       burnDps: 8,
-      cookHeal: 12,
+      cookHeal: 24,
       cookBuff: 0.2,
       cookRevive: 0.5,
       cookReachSergeant: 2,

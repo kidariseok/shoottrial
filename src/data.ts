@@ -62,8 +62,8 @@ export const CARDS: Record<
   sniper: { name: '저격수', initial: '저', color: 0x2f5d8a, cost: 3, hp: 70, atk: 60, interval: 2.5, range: 12 }, // 판 전체(대각선 약 8.6칸보다 크다)
   blower: { name: '제설병', initial: '제', color: 0x2a8c8c, cost: 2, hp: 180, atk: 4, interval: 1.5, range: 2 },
   cook: { name: '취사병', initial: '취', color: 0x8a8a3a, cost: 2, hp: 90, atk: 0, interval: 2.0, range: 1 }, // 인접 8칸의 반지름
-  miner: { name: '지뢰설치병', initial: '지', color: 0x6a5a8a, cost: 2, hp: 80, atk: 6, interval: 1.0, range: 3 },
-  chem: { name: '화학병', initial: '화', color: 0xb0b420, cost: 2, hp: 90, atk: 6, interval: 1.0, range: 3 }, // §5.2 지뢰설치병과 같은 단발 사격. 노랑 계열(r > g 금지)
+  miner: { name: '지뢰설치병', initial: '지', color: 0x6a5a8a, cost: 2, hp: 80, atk: 24, interval: 1.0, range: 3 },
+  chem: { name: '화학병', initial: '화', color: 0xb0b420, cost: 2, hp: 90, atk: 24, interval: 1.0, range: 3 }, // §5.2 지뢰설치병과 같은 단발 사격. 노랑 계열(r > g 금지)
   medic: { name: '의무병', initial: '의', color: 0x61aa83, cost: 2, hp: 90, atk: 0, interval: 1, range: 1 },
   mortar: { name: '박격포병', initial: '박', color: 0x808046, cost: 3, hp: 70, atk: 45, interval: 3, range: 8 },
   antitank: { name: '대전차병', initial: '대', color: 0x6a7992, cost: 3, hp: 80, atk: 100, interval: 4, range: 5 },
@@ -78,10 +78,10 @@ export const SPECIALTIES = {
   rifle: { A: { name: '사수', description: '사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '사거리 −1칸, 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
   sniper: { A: { name: '정밀', description: '첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
   blower: { A: { name: '방벽', description: 'HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
-  cook: { A: { name: '영양', description: '회복량 18', heal: 18 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
+  cook: { A: { name: '영양', description: '회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
   miner: { A: { name: '다량 매설', description: '지뢰 토큰 +1', tokens: 1 }, B: { name: '부비트랩', description: '폭발 범위 안 적 1초 기절', stun: 1 } },
   chem: { A: { name: '제독', description: '제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '직접 공격에 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
-  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 50%', treatmentReduction: 2, reviveRatio: 0.5 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
+  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
   mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
   antitank: { A: { name: '철갑', description: '장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
   signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격 +1회 추가', charges: 1 } },
@@ -139,13 +139,13 @@ export const SYNERGY: Record<CardKey, readonly number[]> = {
 export const BRANCH_MIN = 2
 export const BRANCHES = {
   infantry: { name: '보병', cards: ['rifle', 'mg'], effect: '소총수·기관총사수 제압량 +20%' },
-  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −10%' },
-  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −20%' },
-  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −20%' },
+  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −30%' },
+  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −50%' },
+  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −80%' },
   recon: { name: '정찰', cards: ['sniper', 'signal'], effect: '지휘력 회복 +20%' },
 } as const satisfies Record<string, { name: string; cards: readonly CardKey[]; effect: string }>
 export type Branch = keyof typeof BRANCHES
-export const BRANCH_FX = { suppress: 1.2, interval: 0.9, coverDamage: 0.8, downSec: 0.8, command: 0.2 }
+export const BRANCH_FX = { suppress: 1.2, interval: 0.7, coverDamage: 0.5, downSec: 0.2, command: 0.2 }
 
 // GDD §6
 export const ECONOMY = {
@@ -157,7 +157,7 @@ export const ECONOMY = {
   earlyBonus: 1,
   rerollCost: 1,
   shopSize: 5,
-  waveHpGrowth: 0.5,
+  waveHpGrowth: 0.7,
 } as const
 
 // 매 판 시작 신병: 배치 구역 가운데 열 맨 아래 칸
@@ -484,7 +484,7 @@ export const BOSS = { shockStun: 1.5, shockY: GRID.deployTop }
 // V2-DESIGN §6.6 K9 포격. 웨이브마다 perWave회 채워지고 max회까지 모인다(통신병·연락관의 추가분은 따로 센다)
 // 열 하나에 at(칸 단위 y)의 순서로 한 발씩 떨어진다. 한 발은 그 열에서 위아래 radius칸의 적을 맞힌다. 피해는 적 HP와 같은 비율로 오른다(rules.supportDamage)
 // delay(첫 발까지)·gap(포탄 사이)·flight(날아오는 시간)·pickSec(열 고르기 제한)은 초. gap은 2배속에서도 번쩍임이 1초 3번을 넘지 않는 값이다
-export const SUPPORT = { perWave: 1, max: 2, damage: 200, armorMult: 2, at: [1.2, 3.5, 5.8] as readonly number[], radius: 1.2, delay: 1.0, gap: 0.7, flight: 0.9, pickSec: 5 }
+export const SUPPORT = { perWave: 1, max: 2, damage: 200, armorMult: 6, at: [1.2, 3.5, 5.8] as readonly number[], radius: 1.2, delay: 1.0, gap: 0.7, flight: 0.9, pickSec: 5 }
 
 // GDD §5.6 군견. triggerGap은 배치 구역 윗변 앞 칸 수, laneMs는 열 옮김 트윈 시간(연출 보정값)
 export const DOG = { triggerGap: 0.5, laneMs: 250 }
@@ -528,7 +528,7 @@ export const ABILITY = {
   knockSergeant: 2,
   burnSec: 3,
   burnDps: 8,
-  cookHeal: 12,
+  cookHeal: 24,
   cookBuff: 0.2,
   cookRevive: 0.5, // 기존 수치 계약 호환용. 취사병은 소생하지 않는다.
   cookReachSergeant: 2,
@@ -571,7 +571,7 @@ export const MINES = {
   tokensByRank: [1, 2, 3, 4] as readonly number[],
   sergeantBonus: 2,
   synergyBonus: 1,
-  damage: 150,
+  damage: 150, // 1웨이브 값. K9처럼 웨이브의 적 HP와 같은 비율로 오른다(rules.mineDamage)
   bossMult: 3,
   blast: 1,
 }
@@ -647,10 +647,10 @@ export const SPECIALTY_RULES = { cookTargets: 2 } as const
 
 // GDD §5.2~5.4·§5.8 새4종. 지연·보호는 초, 반지름은 칸 단위다.
 export const NEW_CARDS = {
-  medic: { treatmentSec: 4, reviveRatio: 0.3, uses: 1, sergeantUses: 2, protectionSec: 3, protectionMult: 0.5 },
+  medic: { treatmentSec: 4, reviveRatio: 0.6, uses: 2, sergeantUses: 4, protectionSec: 3, protectionMult: 0.5 },
   mortar: { minRange: 2, radius: 1, delay: 0.8, secondShotDelay: 0.5, sergeantRadius: 0.5, sergeantDelay: 0.5 },
   // missileRank부터 현궁(V2-DESIGN §6.6): 장갑차를 판 어디서든 노리고 위에서 내리꽂는다. flight는 날아가는 초
-  antitank: { armorMult: 2, missileRank: 4, missileArmorMult: 4, stunSec: 1, flight: 0.7 },
+  antitank: { armorMult: 4, missileRank: 4, missileArmorMult: 9, stunSec: 1, flight: 0.7 },
   signal: { reach: 1, intervalMult: 0.85, corporalReach: 2, sergeantSupport: 1.5, maxBonus: 3 },
 }
 

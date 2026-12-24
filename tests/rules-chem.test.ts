@@ -31,7 +31,7 @@ describe('GDD 수치 고정 (4단계)', () => {
       initial: '화',
       cost: 2,
       hp: 90,
-      atk: 6,
+      atk: 24,
       interval: 1.0,
       range: 3,
     })

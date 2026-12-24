@@ -94,7 +94,7 @@ describe('제설병', () => {
 
 describe('취사병', () => {
   it('회복량·인원·병장 범위·시너지를 분리한다', () => {
-    expect(cookHeal('A')).toBe(18); expect(cookHeal('B')).toBe(12)
+    expect(cookHeal('A')).toBe(36); expect(cookHeal('B')).toBe(24)
     expect([1, 2, 3, 4].map((r) => cookTargets(r, 1))).toEqual([1, 1, 2, 2])
     expect(cookTargets(1, 2)).toBe(Infinity)
     expect(cookReach(4, 1)).toBe(2)
@@ -107,8 +107,8 @@ describe('취사병', () => {
   })
   it('사망·완전 회복자는 제외하고 과회복하지 않으며 소생시키지 않는다', () => {
     const patients = [{ hp: 0, maxHp: 100, alive: false }, { hp: 95, maxHp: 100, alive: true }, { hp: 100, maxHp: 100, alive: true }, { hp: 30, maxHp: 100, alive: true }]
-    expect(cookHealing(patients, 2, 1, 'A')).toEqual([{ target: patients[3], amount: 18 }])
-    expect(cookHealing(patients, 3, 1, 'A')).toEqual([{ target: patients[3], amount: 18 }, { target: patients[1], amount: 5 }])
+    expect(cookHealing(patients, 2, 1, 'A')).toEqual([{ target: patients[3], amount: 36 }])
+    expect(cookHealing(patients, 3, 1, 'A')).toEqual([{ target: patients[3], amount: 36 }, { target: patients[1], amount: 5 }])
     expect(patients[0]!.alive).toBe(false)
     expect(patients[3]!.hp).toBe(30)
   })

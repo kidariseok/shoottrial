@@ -409,9 +409,9 @@ export function inBlast(enemyY: number, mineRow: number): boolean {
   return enemyY >= top - MINES.blast && enemyY < top + 1 + MINES.blast
 }
 
-// GDD §5.5. 폭발 피해. 대전차는 보스에게 bossMult배
-export function mineDamage(enemy: EnemyType, anti: boolean): number {
-  return MINES.damage * (anti && armoredEnemy(enemy) ? MINES.bossMult : 1)
+// GDD §5.5. 폭발 피해. 대전차는 장갑에 bossMult배. 터지는 웨이브의 적 HP와 같은 비율로 오른다
+export function mineDamage(enemy: EnemyType, anti: boolean, wave = 1): number {
+  return waveHp(MINES.damage, wave) * (anti && armoredEnemy(enemy) ? MINES.bossMult : 1)
 }
 
 // ---- 4단계: 화학전 ----

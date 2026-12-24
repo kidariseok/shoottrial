@@ -50,7 +50,7 @@ async function run(o) {
   const count = (c) => units().filter((u) => u.unit.card === c).length
   const score = (c) => { // 똑똑한 봇: 역할을 섞고 합성 가능한 카드를 우선
     if (o.mode !== 'smart') return -CARDS[c].cost
-    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
+    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 5.8, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
     const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1, ...o.cap }[c]
     const up = buyPromotes(c, units()) !== null, stack = units().some((u) => u.unit.card === c && u.unit.rank < RANKS.max) // 한 장이면 진급하는가, 겹칠 곳이 있는가
     if (cap && count(c) >= cap && !up) return -99 // 정원이 찬 보직은 바로 진급할 때만 더 산다(상병까지)
@@ -116,10 +116,10 @@ async function run(o) {
       if (o.ads && !revived) { revived = 1; s.revive(); document.querySelectorAll('.ui-modal-backdrop:not(.hidden)').forEach((e) => e.classList.add('hidden')); continue }
       btn[1].click(); continue }
     if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, left0: left(), units: s.board.deployed().length, sec: 0 }; continue }
-    if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 웨이브마다 K9 포격(T-136): 열 하나에 적이 쌓이면 쏘고, 더 모을 수 없거나 마지막 웨이브면 덜 쌓여도 쏜다
+    if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 웨이브마다 K9 포격(T-136): 열 하나에 적이 쌓이면 쏘고, 더 모을 수 없거나 마지막 웨이브면 덜 쌓여도 쏜다. 장갑차가 나올 웨이브면 나올 때까지 아껴 장갑차 열에 쏜다
       const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' ? 4 : 1
-      const c = by.indexOf(Math.max(...by)); if (by[c] >= (s.supportBase >= D.SUPPORT.max || s.wave === 10 ? 3 : 4)) { s.fireSupport(); s.pickColumn(c) } }
-    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1; if (e.y >= D.GRID.lineY) { cur.reach ??= {}; cur.reach[e.type] = (cur.reach[e.type] ?? 0) + 1 } }
+      const boss = s.enemies.find((e) => e.type === 'boss' && e.hp > 0 && !e.gone), hold = !boss && s.plan.slice(s.nextIdx).some((ev) => ev.type === 'boss'), c = boss ? boss.col : by.indexOf(Math.max(...by)); if (!hold && by[c] >= (s.supportBase >= D.SUPPORT.max || s.wave === 10 ? 3 : 4)) { s.fireSupport(); s.pickColumn(c) } }
+    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1; if (e.type === 'boss') (cur.boss ??= []).push([+e.y.toFixed(1), +(e.hp / e.maxHp).toFixed(2), +s.clock.toFixed(1)]) /* 장갑차가 나간 자리·남은 HP 비율·시각 */; if (e.y >= D.GRID.lineY) { cur.reach ??= {}; cur.reach[e.type] = (cur.reach[e.type] ?? 0) + 1 } }
     if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.left = left(); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
     if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) { seen.supp++; if (e.type === 'shield') seen.shield++ } e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
         if (e.planted && !e.__boom) { e.__boom = true; seen.boom++ } if (e.lane != null && e.__lane == null) seen.lane++; e.__lane = e.lane

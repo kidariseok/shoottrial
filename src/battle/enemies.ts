@@ -382,7 +382,7 @@ export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; c
         ctx.log({ e: 'combo_mine', wave: ctx.wave })
         comboText(ctx.scene, e.view.x, e.view.y - LAYOUT.cell / 2)
       }
-      hurtEnemy(ctx.scene, e, mineDamage(e.type, m.anti) * combo * (1 + ctx.mods.blast))
+      hurtEnemy(ctx.scene, e, mineDamage(e.type, m.anti, ctx.wave) * combo * (1 + ctx.mods.blast))
       if (m.stun) e.stun = Math.max(e.stun, SPECIALTIES.miner.B.stun)
     }
     ctx.board.detonate(m.col, m.row)

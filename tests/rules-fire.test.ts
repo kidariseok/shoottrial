@@ -9,8 +9,8 @@ describe('V2-DESIGN §6.6 K9 포격', () => {
   it('웨이브마다 1회 차고 2회까지만 모인다', () => {
     expect([0, 1, 2].map(supportRefill)).toEqual([1, 2, 2])
   })
-  it('장갑에는 2배, 나머지는 그대로다', () => {
-    expect([supportHit(100, 'boss'), supportHit(100, 'shield'), supportHit(100, 'infantry')]).toEqual([200, 200, 100])
+  it('장갑에는 6배, 나머지는 그대로다', () => {
+    expect([supportHit(100, 'boss'), supportHit(100, 'shield'), supportHit(100, 'infantry')]).toEqual([600, 600, 100])
   })
   it('떨어진 자리에서 radius칸 안의 같은 열만 맞는다', () => {
     const at = (col: number, y: number, hp = 1) => ({ col, y, hp })

@@ -12,7 +12,7 @@ describe('GDD 새4종 데이터와 기존6종 회귀', () => {
     const numeric = (card: CardKey) => { const c = CARDS[card]; return [c.cost, c.hp, c.atk, c.interval, c.range] }
     expect(CARD_KEYS.map(numeric)).toEqual([
       [1, 100, 10, 0.8, 3.5], [3, 70, 60, 2.5, 12], [2, 180, 4, 1.5, 2],
-      [2, 90, 0, 2, 1], [2, 80, 6, 1, 3], [2, 90, 6, 1, 3],
+      [2, 90, 0, 2, 1], [2, 80, 24, 1, 3], [2, 90, 24, 1, 3],
       [2, 90, 0, 1, 1], [3, 70, 45, 3, 8], [3, 80, 100, 4, 5], [2, 80, 0, 0, 1],
       [2, 150, 7, 0.35, 5], [2, 110, 0, 2, 1],
     ])
@@ -44,10 +44,10 @@ describe('의무병 처치·HP·횟수·보호', () => {
     expect([1, 2, 4].map((n) => medicTreatment(n))).toEqual([4, 3, 3])
     expect([1, 2, 4].map((n) => medicTreatment(n, 'A'))).toEqual([2, 1, 1])
     expect(medicTreatment(2, 'B')).toBe(3)
-    expect(medicReviveHp(200)).toBe(60)
-    expect(medicReviveHp(200, 'A')).toBe(100)
-    expect(medicReviveHp(337.5, 'B')).toBe(101.25)
-    expect([1, 2, 3, 4].map(medicUses)).toEqual([1, 1, 1, 2])
+    expect(medicReviveHp(200)).toBe(120)
+    expect(medicReviveHp(200, 'A')).toBe(200)
+    expect(medicReviveHp(337.5, 'B')).toBe(202.5)
+    expect([1, 2, 3, 4].map(medicUses)).toEqual([2, 2, 2, 4])
     expect(medicProtection(2)).toEqual({ sec: 0, mult: 1 })
     expect(medicProtection(3)).toEqual({ sec: 3, mult: 0.5 })
     expect(medicProtection(4)).toEqual({ sec: 3, mult: 0.5 })
@@ -102,20 +102,20 @@ describe('박격포 고정 탄착점·사거리·연속탄', () => {
 })
 
 describe('대전차 장갑·특기·기절·현궁', () => {
-  it('보스/강화군견만2배/A3배, 시너지+0.5는 각 대상에 따로 계산한다', () => {
+  it('장갑에만 4배/A5배, 병장9배/A10배, 시너지+0.5는 각 대상에 따로 계산한다', () => {
     for (const type of ['boss', 'dogPlus'] as const) {
-      expect(antitankDamage(100, type)).toBe(200)
-      expect(antitankDamage(100, type, 2)).toBe(250)
-      expect(antitankDamage(100, type, 2, 'A')).toBe(350)
-      expect(antitankDamage(100, type, 1, undefined, 3)).toBe(200) // 상병까지는 그대로
-      expect(antitankDamage(100, type, 1, undefined, 4)).toBe(400) // 병장은 현궁
-      expect(antitankDamage(100, type, 1, 'A', 4)).toBe(500)
+      expect(antitankDamage(100, type)).toBe(400)
+      expect(antitankDamage(100, type, 2)).toBe(450)
+      expect(antitankDamage(100, type, 2, 'A')).toBe(550)
+      expect(antitankDamage(100, type, 1, undefined, 3)).toBe(400) // 상병까지는 그대로
+      expect(antitankDamage(100, type, 1, undefined, 4)).toBe(900) // 병장은 현궁
+      expect(antitankDamage(100, type, 1, 'A', 4)).toBe(1000)
     }
     for (const type of ['infantry', 'dog', 'rpg'] as const) {
       expect(antitankDamage(100, type, 4, 'A')).toBe(100)
       expect(antitankDamage(100, type, 1, 'A', 4)).toBe(100) // 장갑이 아니면 병장도 배율이 없다
     }
-    expect(antitankDamage(stats('antitank', 4).atk, 'boss', 2, 'A', 4)).toBe(1856.25)
+    expect(antitankDamage(stats('antitank', 4).atk, 'boss', 2, 'A', 4)).toBe(3543.75)
   })
   it('B간격0.7·데프콘·가스·통신이 곱해지며 상병부터1초 기절이다', () => {
     expect(interval('antitank', 2, 2, false, false, 'B')).toBeCloseTo(2.8)
@@ -204,9 +204,9 @@ describe('해금 저장·균등 상점·정보창', () => {
   })
   it('정보 행은 특기·계급·시너지 계산을 반영하며 통신병은 직접 사격 없음으로 표시한다', () => {
     const rows = (card: CardKey, rank = 1, spec?: 'A' | 'B', count = 1) => Object.fromEntries(unitInfoRows({ card, rank, spec }, count))
-    expect(rows('medic', 4, 'A', 2)).toMatchObject({ '소생 처치': '1초', '소생 HP': '50%', '소생 횟수': '웨이브 2회', '상병 능력': '소생 후 3초 받는 피해 −50%' })
+    expect(rows('medic', 4, 'A', 2)).toMatchObject({ '소생 처치': '1초', '소생 HP': '100%', '소생 횟수': '웨이브 4회', '상병 능력': '소생 후 3초 받는 피해 −50%' })
     expect(rows('mortar', 4, 'A')).toMatchObject({ '사거리': '2~8칸', '폭발 반지름': '2.1칸', '낙하 지연': '0.5초' })
-    expect(rows('antitank', 4, 'A', 2)['장갑 배율']).toBe('×5.5')
+    expect(rows('antitank', 4, 'A', 2)['장갑 배율']).toBe('×10.5')
     expect(rows('signal', 3, 'A')).toMatchObject({ '공격 간격': '직접 공격 없음', '지휘 범위': '2칸', '아군 공격 간격': '×0.75' })
     expect(rows('signal', 4, 'B')['병장 능력']).toBe('K9 포격 피해 ×1.5')
     expect(rows('signal', 4, 'B', 2)['2명 시너지']).toBe('K9 포격 +1회 · 판당 출처별 1회')
