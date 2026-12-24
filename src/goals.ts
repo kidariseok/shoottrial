@@ -1,6 +1,7 @@
 // 다시 할 이유(T-140): 왜 졌는지와 다음 목표를 고른다. 화면·저장 없이 계산만 한다
-import { CARDS, ENEMIES, ENEMY_KEYS, SOLDIER_INTRO, CARD_KEYS, type CardKey, type EnemyType } from './data'
-import { newEnemies } from './rules'
+import { CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
+import { newEnemies, nextUnlock } from './rules'
+import type { Save } from './save'
 import { WAVES } from './stages'
 
 // 저지선을 잃은 사건. 전투가 아직 남기지 않는 버전의 기록도 읽으므로 모양을 직접 확인한다
@@ -56,3 +57,19 @@ export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: re
 // 최고 기록을 넘겼을 때만. 첫 판은 견줄 기록이 없어 말하지 않는다
 export const recordText = (before: number, wave: number): string | null =>
   before > 0 && wave > before ? `최고 기록 ${before}웨이브 → ${wave}웨이브` : null
+
+// 다음 목표 하나. now/of는 진행 막대, unit은 막대 옆에 적는 말이다
+export type Goal = { text: string; unit: string; now: number; of: number }
+type Progress = Pick<Save, 'bestWave' | 'wins' | 'bestLines' | 'wonWith'>
+
+// 해금 → 완주 → 저지선을 더 남기기 → 다른 편성. 최고 웨이브는 "도달"이라 막아 낸 웨이브는 하나 적다
+export function nextGoal(s: Progress, unlocked: readonly CardKey[]): Goal {
+  const next = nextUnlock(unlocked)
+  if (next) return { text: `${UNLOCK.atWave}웨이브에 도달하면 ${CARDS[next].name}`, unit: '해금한 병과', now: unlocked.length, of: CARD_KEYS.length }
+  const waves = WAVES.length
+  if (!s.wins) return { text: `${waves}웨이브를 막아 내기`, unit: '막아 낸 웨이브', now: Math.min(waves - 1, Math.max(0, s.bestWave - 1)), of: waves }
+  const left = s.bestLines ?? 0
+  if (left < LAYOUT.cols) return { text: left > 0 ? `저지선 ${left}개 넘게 남기고 이기기` : '저지선을 남기고 이기기', unit: '남긴 저지선', now: left, of: LAYOUT.cols }
+  const won = CARD_KEYS.filter((c) => s.wonWith?.includes(c)).length
+  return { text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: won, of: CARD_KEYS.length }
+}

@@ -1,7 +1,8 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
-import { lossText, recordText, waveAdvice, worstWave } from '../src/goals'
+import { lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
+import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
 
 const lost = (wave: number, col: number) => ({ e: 'line_lost', wave, col })
@@ -44,5 +45,35 @@ describe('왜 졌는지', () => {
   it('최고 기록은 넘겼을 때만 말한다', () => {
     expect(recordText(7, 8)).toBe('최고 기록 7웨이브 → 8웨이브')
     expect([recordText(8, 8), recordText(8, 5), recordText(0, 3)]).toEqual([null, null, null])
+  })
+})
+
+describe('다음 목표', () => {
+  const ALL = [...CARD_KEYS]
+  const old: Save = { ...defaultSave(), unlocked: ALL, bestWave: 7, runs: 1, firstRun: false }
+
+  it('갓 시작했거나 5웨이브에서 지면 다음 해금을 알려 준다', () => {
+    expect(nextGoal(defaultSave(), UNLOCK.base)).toEqual({ text: '5웨이브에 도달하면 기관총사수', unit: '해금한 병과', now: 3, of: 12 })
+    expect(nextGoal({ ...defaultSave(), bestWave: 5 }, [...UNLOCK.base, 'mg'])).toMatchObject({ text: '5웨이브에 도달하면 취사병', now: 4 })
+  })
+
+  it('다 해금한 예전 저장은 완주가 목표다. 10웨이브에서 진 것은 막아 낸 것이 아니다', () => {
+    expect(nextGoal(parseSave(JSON.stringify(old)), ALL)).toEqual({ text: '10웨이브를 막아 내기', unit: '막아 낸 웨이브', now: 6, of: 10 })
+    expect(nextGoal({ ...old, bestWave: 10 }, ALL)).toMatchObject({ text: '10웨이브를 막아 내기', now: 9 })
+  })
+
+  it('첫 승리 뒤에는 저지선을 더 남기기, 하나도 안 잃으면 다른 편성이다', () => {
+    const first = recordWin(old, 3, ['rifle', 'mg'])
+    expect(nextGoal(first, ALL)).toEqual({ text: '저지선 3개 넘게 남기고 이기기', unit: '남긴 저지선', now: 3, of: 5 })
+    const clean = recordWin(first, 5, ['rifle', 'cook'])
+    expect(nextGoal(clean, ALL)).toEqual({ text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: 3, of: 12 })
+    expect(clean).toMatchObject({ wins: 2, bestLines: 5, bestWave: 7, runs: 1 })
+    expect(recordWin(clean, 1, []).bestLines).toBe(5)
+  })
+
+  it('이긴 기록은 다시 읽어도 남고, 틀리면 그 값만 버린다', () => {
+    const won = recordWin(old, 4, ['rifle'])
+    expect(parseSave(JSON.stringify(won))).toEqual(won)
+    expect(parseSave(JSON.stringify({ ...won, wins: 'x', bestLines: -1, wonWith: [1] }))).toEqual(old)
   })
 })

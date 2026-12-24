@@ -1638,3 +1638,7 @@ body { height: 100dvh; }
 
 /* T-140 결과 화면: 기록 갱신과 다음 목표 */
 .result-record { text-align: center; font-size: 14px; font-weight: 800; color: var(--gold-bright); }
+.goal-text { font-size: 15px; font-weight: 800; color: var(--text-cream); }
+.goal-bar { display: flex; gap: 3px; margin: 6px 0 4px; }
+.goal-bar span { flex: 1; height: 6px; border-radius: 2px; background: #2b333b; }
+.goal-bar span.on { background: var(--gold-bright); }

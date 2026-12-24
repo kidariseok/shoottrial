@@ -13,6 +13,9 @@ export type Save = {
   seen?: string[]              // 안내한 적 종류. 없으면 아무도 안내하지 않았다
   met?: string[]               // 소개한 병사 카드 id. 없으면 아무도 소개하지 않았다
   training?: Training          // 훈련(V2-DESIGN §6.7). 없으면 아직 권하지도 않았다
+  wins?: number                // 10웨이브를 막아 낸 횟수. 없으면 0
+  bestLines?: number           // 이긴 판에서 남긴 저지선의 최고치
+  wonWith?: string[]           // 이긴 판에 데려간 병과 카드 id
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 
@@ -64,9 +67,12 @@ function isValidSave(obj: unknown): obj is Save {
 }
 
 // 편성·안내한 적·소개한 병사는 틀려도 저장 전체를 버리지 않는다. 그 값만 없던 것으로 읽는다
-function readList<K extends 'squad' | 'seen' | 'met'>(key: K, raw: unknown): Pick<Save, K> | object {
+function readList<K extends 'squad' | 'seen' | 'met' | 'wonWith'>(key: K, raw: unknown): Pick<Save, K> | object {
   return Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? { [key]: [...raw] } : {}
 }
+
+const readCount = (key: 'wins' | 'bestLines', raw: unknown): Partial<Save> =>
+  typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? { [key]: raw } : {}
 
 export function parseSave(raw: string): Save {
   try {
@@ -85,6 +91,9 @@ export function parseSave(raw: string): Save {
       ...readList('squad', parsed.squad),
       ...readList('seen', parsed.seen),
       ...readList('met', parsed.met),
+      ...readCount('wins', parsed.wins),
+      ...readCount('bestLines', parsed.bestLines),
+      ...readList('wonWith', parsed.wonWith),
       ...(TRAINING.some((t) => t === parsed.training) ? { training: parsed.training } : {}),
       settings: { ...parsed.settings },
     }
@@ -132,3 +141,11 @@ export const offersTraining = (s: Save): boolean => !s.firstRun && s.training ==
 
 // 훈련에서 나온다. 한 번 배운 사람이 다시 하다가 나가도 배운 것으로 둔다
 export const leaveTraining = (s: Save, done: boolean): Save => ({ ...s, training: done || s.training === 'done' ? 'done' : 'skipped' })
+
+// 이긴 판을 적는다. left: 남긴 저지선 수, squad: 데려간 병과
+export const recordWin = (s: Save, left: number, squad: readonly string[]): Save => ({
+  ...s,
+  wins: (s.wins ?? 0) + 1,
+  bestLines: Math.max(s.bestLines ?? 0, left),
+  wonWith: [...new Set([...(s.wonWith ?? []), ...squad])],
+})
