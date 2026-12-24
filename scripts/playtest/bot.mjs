@@ -83,8 +83,9 @@ async function run(o) {
       return }
     const live = s.enemies.filter((e) => e.hp > 0 && !e.gone)
     const aims = live.filter((e) => e.aim)
-    const threat = aims.find((e) => e.type === 'rpg') ?? aims[0] // 예고가 뜬 적을 찍어 끊는다
-    if (threat && s.focusCd <= 0) s.focusEnemy(threat)
+    const threat = aims.find((e) => e.type === 'rpg') ?? aims.find((e) => e.type === 'drone') ?? aims[0] // 예고가 뜬 적을 찍어 끊는다
+    const sneak = live.find((e) => e.hidden && e.y >= 1) // 숨은 침투조의 윤곽을 누른다. 집중 사격이 준비되지 않았어도 드러난다
+    if (threat && s.focusCd <= 0) s.focusEnemy(threat); else if (sneak) s.focusEnemy(sneak)
     let best = null, n = 0
     for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
     if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
@@ -144,7 +145,7 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES', 'AIR', 'HIDE']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))

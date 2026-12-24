@@ -33,14 +33,14 @@ export const NO_FOES: WaveDef = { infantry: 0, assault: 0, shield: 0, marksman: 
 export const HILL_WAVES: readonly WaveDef[] = [
   { ...NO_FOES, infantry: 4, assault: 1 }, // 척후
   { ...NO_FOES, infantry: 2, dog: 7 }, // 군견 떼
-  { ...NO_FOES, infantry: 3, convoys: 2 }, // 종대 돌격
-  { ...NO_FOES, infantry: 5, assault: 5, sapper: 1 }, // 눈보라 ①: 바람을 타고 오는 돌격병
-  { ...NO_FOES, infantry: 7, shield: 3, rpg: 3, boss: 1, flag: true }, // 장갑차와 방패
-  { ...NO_FOES, infantry: 7, shield: 9, mgteam: 3, rpg: 2, commander: 1 }, // 방패 벽
-  { ...NO_FOES, infantry: 4, assault: 7, dog: 15, sapper: 4, rpg: 5 }, // 눈보라 ②: 군견과 폭파조
-  { ...NO_FOES, infantry: 5, assault: 14, marksman: 8, rpg: 7, gas: 1, commander: 3 }, // 저격 사이로 뛰어드는 돌격병. 화학병이 열린 뒤부터 화학탄이 온다
-  { ...NO_FOES, infantry: 8, shield: 8, dogPlus: 10, rpg: 9, gas: 1, mgteam: 5, commander: 3, convoys: 3 }, // 눈보라 ③: 종대 총공세
-  { ...NO_FOES, infantry: 6, assault: 7, shield: 8, marksman: 5, dogPlus: 9, rpg: 7, boss: 3, gas: 3, flag: true, mgteam: 4, sapper: 3, commander: 2 }, // 장갑차 셋
+  { ...NO_FOES, infantry: 4, drone: 4, convoys: 1 }, // 첫 드론
+  { ...NO_FOES, infantry: 3, assault: 5, sapper: 1, drone: 2 }, // 눈보라 ①: 바람을 타고 오는 돌격병
+  { ...NO_FOES, infantry: 5, shield: 3, rpg: 3, drone: 2, boss: 1, flag: true }, // 장갑차와 방패
+  { ...NO_FOES, infantry: 4, shield: 9, mgteam: 3, rpg: 2, commander: 1, infiltrator: 3 }, // 방패 벽 뒤로 첫 침투조
+  { ...NO_FOES, infantry: 2, assault: 7, dog: 12, sapper: 4, rpg: 5, drone: 5 }, // 눈보라 ②: 군견과 드론
+  { ...NO_FOES, infantry: 3, assault: 10, marksman: 8, rpg: 7, gas: 1, commander: 3, infiltrator: 6 }, // 저격 사이로 숨어드는 침투조. 화학병이 열린 뒤부터 화학탄이 온다
+  { ...NO_FOES, infantry: 4, shield: 8, dogPlus: 7, rpg: 9, gas: 1, mgteam: 5, commander: 3, convoys: 3, drone: 4, infiltrator: 3 }, // 눈보라 ③: 종대 총공세
+  { ...NO_FOES, infantry: 3, assault: 5, shield: 8, marksman: 5, dogPlus: 6, rpg: 7, boss: 3, gas: 3, flag: true, mgteam: 4, sapper: 3, commander: 2, drone: 4, infiltrator: 4 }, // 장갑차 셋
 ]
 // 고지라 바위와 눈더미가 많다. 위병소(3개)와 다른 자리의 V자 다섯 개
 export const HILL_RUBBLE: readonly (readonly [number, number])[] = [[0, 1.5], [1, 2.6], [2, 1.6], [3, 2.6], [4, 1.5]]
