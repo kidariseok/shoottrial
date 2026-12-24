@@ -303,9 +303,11 @@ async function launch(squad: CardKey[]): Promise<void> {
   if (launching) return
   launching = true
   if (currentSave.settings.haptic) void hapticImpact('heavy')
-  currentSave = { ...currentSave, squad }
-  debug.squad = undefined // 화면에서 고른 편성이 ?squad=보다 우선한다
-  await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
+  if (debug.squad) debug.squad = squad // ?squad=로 연 동안에는 고른 편성을 이 페이지에서만 쓰고 저장하지 않는다
+  else {
+    currentSave = { ...currentSave, squad }
+    await save(currentSave).catch(() => {}) // 저장에 실패해도 출전은 막지 않는다
+  }
   launching = false
   playBgm(null)
   closePanel()

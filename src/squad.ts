@@ -8,3 +8,8 @@ export function squadPool(unlocked: readonly CardKey[], squad: readonly string[]
   const picked = [...order].filter((k) => (open as string[]).includes(k)).slice(0, SQUAD.size)
   return open.filter((k) => picked.includes(k))
 }
+
+// 준비 단계의 상점 풀: 편성 + 이번 판에 해금한 카드. 해금이 9종이 되어도 편성한 카드는 밀려나지 않는다
+export function shopPool(squad: readonly CardKey[], newUnlock: CardKey | null): CardKey[] {
+  return CARD_KEYS.filter((k) => squad.includes(k) || k === newUnlock)
+}
