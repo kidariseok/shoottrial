@@ -321,7 +321,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
         const sec = AIM[e.type] ?? 1
         const left = Math.max(0, ENEMIES[e.type].interval - e.ready)
         tightenAim(e, 1 - left / sec)
-        // 사거리 끝에서는 조준을 잡자마자 놓치기를 되풀이한다. aimHold초를 버틴 조준만 그 순간 한 번 알린다
+        // 표적이 바로 쓰러지는 등 곧 끊기는 조준은 알리지 않는다. aimHold초를 버틴 순간 한 번 낸다
         const held = sec - left
         if (held >= AUDIO.aimHold && held - dt * haste < AUDIO.aimHold) playAt(BATTLE_AUDIO.aim, e.col, e)
       }
