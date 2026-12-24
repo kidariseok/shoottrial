@@ -1,12 +1,14 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
+import { ABILITY, AIM, COVER, ROCKET, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { enemyAttackStep, enemyAttackDamage, enemyAttackTargets, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
-import { comboText, dmgText, explosion, hitFlash, hitStop, laneFlash, shake, tracer, muzzle, snipeLine } from './fx'
+import { comboText, dmgText, explosion, hitFlash, hitStop, laneFlash, shake, muzzle, snipeLine } from './fx'
 import { damageAlly, type Ally } from './units'
+import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
+import { bullet, rocket, scorch, suppressMark } from './fx-v2'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -27,12 +29,17 @@ export type Enemy = {
   knocked: boolean // 제설병에게 이미 밀렸다. 적마다 1회만 밀린다(제설병 단독 열 교착 방지, 03-06)
   dogMoved: boolean
   shocked: boolean
+  supp: Suppression // v2 §3 제압
+  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다)
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
   view: GameObjects.Container
   bar: GameObjects.Graphics
 }
 
-type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number }
+// 날아가는 로켓. 떨어질 자리는 고정이고, 게임 dt로 잰 left가 0이 되면 터진다
+export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number }
+
+type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods }
 
 // 몸통 변. 체력바 위치도 이 값에서 나온다
 const bodySize = (type: EnemyType) => ENEMIES[type].size * LAYOUT.cell
@@ -89,9 +96,13 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
     .setVisible(false)
   view.add(mark)
   view.setData('vulnMark', mark)
+  // 제압 표식: 머리 위 푸른 막대. 멈춰 있는 동안 보인다
+  const supp = scene.add.rectangle(0, -size / 2 - V2_FX.suppressed.gap, V2_FX.suppressed.w * 2, V2_FX.suppressed.w / 3, V2_FX.suppressed.color).setVisible(false)
+  view.add(supp)
+  view.setData('suppMark', supp)
   view.add(bar)
   scene.tweens.add({ targets: view, alpha: 1, duration: UI.fx.spawnFadeMs })
-  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, gone: false, view, bar }
+  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, gone: false, view, bar }
 }
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
@@ -103,6 +114,53 @@ export function hurtEnemy(scene: Scene, e: Enemy, base: number): void {
   if (!hitSprite(e.view)) hitFlash(scene, e.view.x, e.view.y, bodySize(e.type), bodySize(e.type))
   dmgText(scene, e.view.x, e.view.y, dmg)
   drawBar(e)
+}
+
+// 예고를 취소한다(끊기·이동·제거)
+export function dropAim(e: Enemy): void {
+  e.aim?.mark.destroy()
+  e.aim = null
+}
+
+// 직사 명중이 제압을 쌓는다. 가득 차면 멈추고 예고도 끊긴다
+export function suppress(scene: Scene, e: Enemy, amount: number): void {
+  if (e.hp <= 0 || e.gone) return
+  const r = suppressHit(e.supp, e.type, amount)
+  e.supp = r.state
+  if (r.triggered) {
+    dropAim(e)
+    suppressMark(scene, e.view.x, e.view.y)
+  }
+}
+
+// 예고 표시: RPG는 떨어질 자리의 원, 지정사수는 조준선
+function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
+  const { aim } = V2_FX
+  const p = ctx.board.toScreen(foe.col, foe.y)
+  const r = ENEMIES[e.type].splash * LAYOUT.cell * 2
+  const mark = r > 0
+    ? ctx.scene.add.ellipse(p.x, p.y, r, r, aim.color, aim.fill).setStrokeStyle(aim.lineW, aim.color, aim.line)
+    : ctx.scene.add.line(0, 0, e.view.x, e.view.y, p.x, p.y, aim.color, aim.line).setOrigin(0, 0).setLineWidth(aim.sniperW)
+  e.aim = { col: foe.col, y: foe.y, mark: mark.setDepth(UI.fx.fxDepth) }
+}
+
+// 로켓 착탄: 폭심은 전부, 가장자리는 일부. 엄폐는 폭발을 막지 못하고 두 배로 부서진다
+export function tickRockets(ctx: Ctx, dt: number): void {
+  ctx.rockets = ctx.rockets.filter((r) => {
+    r.left -= dt
+    if (r.left > 0) return true
+    const p = ctx.board.toScreen(r.col, r.y)
+    explosion(ctx.scene, p.x, p.y)
+    scorch(ctx.scene, p.x, p.y, r.radius * LAYOUT.cell)
+    shake(ctx.scene, 'light')
+    playSfx(BATTLE_AUDIO.explosion)
+    for (const a of ctx.allies) {
+      const d = dist(r, a)
+      if (a.combat.alive && d <= r.radius) damageAlly(ctx.scene, a, r.dmg * (d < 0.5 ? 1 : ROCKET.edgeMult))
+    }
+    blastCovers(ctx.covers, r, r.radius, r.dmg)
+    return false
+  })
 }
 
 // 보스 충격파: 한 보스당 한 번(교전에 들어서거나 배치 구역에 들어설 때), 같은 열 살아 있는 아군 전원 기절
@@ -134,8 +192,11 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     e.vuln = Math.max(0, e.vuln - dt)
     ;(e.view.getData('vulnMark') as GameObjects.Triangle).setVisible(e.vuln > 0 && Math.floor(e.vuln * FX.vuln.blinkHz) % 2 === 0)
     if (e.hp <= 0) continue
+    e.supp = suppressTick(e.supp, dt)
+    ;(e.view.getData('suppMark') as GameObjects.Rectangle).setVisible(e.supp.left > 0)
     // 2. 밀려남(히트백): 미끄러지는 동안 걷지도 때리지도 않는다
     if (e.knockLeft > 0) {
+      dropAim(e)
       const step = Math.min(e.knockLeft, BATTLE.slideSpeed * dt)
       e.y = Math.max(0, e.y - step)
       e.knockLeft -= step
@@ -145,8 +206,11 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       continue
     }
     // 3. 기절
-    if (e.stun > 0) {
-      e.stun -= dt
+    if (e.stun > 0 || e.supp.left > 0) {
+      e.stun = Math.max(0, e.stun - dt)
+      e.ready = 0
+      e.target = null
+      dropAim(e)
       place()
       continue
     }
@@ -161,31 +225,46 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       ctx.scene.tweens.add({ targets: e.view, x: ctx.board.toScreen(e.col, e.y).x, duration: DOG.laneMs })
     }
     // 6. 교전 판정: 병과별 사거리 안 아군 중 도발 우선, 가까운 순. 없으면 계속 걷는다
-    const foe = engageTarget(e, ctx.allies, ENEMIES[e.type].range)
+    // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, ctx.allies, ENEMIES[e.type].range)
     if (foe) {
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
-      const attack = enemyAttackStep(e.type, e.ready, dt, e.target !== foe.unit)
+      const attack = enemyAttackStep(e.type, e.ready, dt, !e.aim && e.target !== foe.unit)
       e.target = foe.unit
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
+      if (!attack.fire && !e.aim && aimStarts(e.type, e.ready)) startAim(ctx, e, foe)
+      if (e.aim) e.aim.mark.setAlpha(0.55 + 0.45 * (1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))) // 쏠 때가 가까울수록 진해진다
       if (attack.fire) {
         const sound = BATTLE_AUDIO.enemy[e.type]
         if (sound) playSfx(sound)
-        for (const ally of enemyAttackTargets(e.type, foe, ctx.allies)) damageAlly(ctx.scene, ally, enemyAttackDamage(e.type, e.wave))
-        if (e.type !== 'dog' && e.type !== 'dogPlus') {
-          muzzle(ctx.scene, e.view.x, e.view.y)
-          if (e.type === 'marksman') snipeLine(ctx.scene, e.view.x, e.view.y, foe.view.x, foe.view.y)
-          else tracer(ctx.scene, e.view.x, e.view.y, foe.view.x, foe.view.y, 0)
+        const dmg = enemyAttackDamage(e.type, e.wave)
+        const { x, y } = e.view
+        if (ENEMIES[e.type].splash > 0) {
+          // 로켓은 예고한 자리로 날아간다. 피해는 tickRockets가 준다
+          const at = e.aim ?? foe
+          const p = ctx.board.toScreen(at.col, at.y)
+          ctx.rockets.push({ col: at.col, y: at.y, left: ROCKET.flight, dmg, radius: ENEMIES[e.type].splash })
+          muzzle(ctx.scene, x, y)
+          rocket(ctx.scene, x, y, p.x, p.y, ROCKET.flight)
+        } else if (e.type === 'dog' || e.type === 'dogPlus') damageAlly(ctx.scene, foe, dmg) // 물어뜯기는 엄폐를 무시한다
+        else {
+          damageAlly(ctx.scene, foe, absorb(ctx.covers, coverFor(sandbags(ctx.covers), e, foe, COVER.allyReach), dmg))
+          muzzle(ctx.scene, x, y)
+          if (e.type === 'marksman') snipeLine(ctx.scene, x, y, foe.view.x, foe.view.y)
+          else bullet(ctx.scene, x, y, foe.view.x, foe.view.y, { side: 'enemy', kind: e.type === 'boss' ? 'heavy' : 'rifle' })
         }
-        if (e.type === 'rpg') explosion(ctx.scene, foe.view.x, foe.view.y) // RPG 폭발
+        dropAim(e)
         if (e.type !== 'boss') playAct(e.view, artKey('enemy', e.type, 'act'), ENEMIES[e.type].interval) // 때리는 순간 1회. 보스는 공격 그림이 없어 건너뛴다(없는 키로 artKey가 던지는 것을 막는다)
       }
     } else {
       e.ready = 0
       e.target = null
+      dropAim(e)
       moveMotion(e.view, ENEMIES[e.type].speed, true)
-      e.y += ENEMIES[e.type].speed * dt
+      const wired = ctx.mods.wire > 0 && e.y >= GRID.mineTop && e.y < GRID.deployTop
+      e.y += ENEMIES[e.type].speed * (wired ? 1 - ctx.mods.wire : 1) * dt
     }
     // 4(뒤로 옮김). 보스: 걸어서 배치 구역에 들어선 그 틱에 충격파(밀려나거나 기절 중에는 걷지 않으므로 여기서만 판정해도 같다)
     if (e.type === 'boss' && e.y >= BOSS.shockY) shockwave(ctx, e)
@@ -199,7 +278,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
 // 묻힌 지뢰: 같은 열 적 중심이 지뢰 칸 윗변에 닿으면 터져 그 칸과 위아래 blast칸의 같은 열 적 전부에게 피해
 // 제설병에게 밀린 지 minePushSec 안인 적은 피해가 커진다(연계, combo_mine 기록). clock은 전투 시각(초)
 // 사망 처리는 호출한 쪽 정리 단계가 한다
-export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; clock: number; wave: number; log: (ev: LogEvent) => void }): void {
+export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; clock: number; wave: number; mods: Mods; log: (ev: LogEvent) => void }): void {
   for (const m of ctx.board.mines()) {
     const live = ctx.enemies.filter((e) => e.col === m.col && e.hp > 0 && !e.gone)
     if (!live.some((e) => mineTriggered(e.y, m.row))) continue
@@ -211,7 +290,7 @@ export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; c
         ctx.log({ e: 'combo_mine', wave: ctx.wave })
         comboText(ctx.scene, e.view.x, e.view.y - LAYOUT.cell / 2)
       }
-      hurtEnemy(ctx.scene, e, mineDamage(e.type, m.anti) * combo)
+      hurtEnemy(ctx.scene, e, mineDamage(e.type, m.anti) * combo * (1 + ctx.mods.blast))
       if (m.stun) e.stun = Math.max(e.stun, SPECIALTIES.miner.B.stun)
     }
     ctx.board.detonate(m.col, m.row)
@@ -224,6 +303,7 @@ export function tickMines(ctx: { scene: Scene; board: Board; enemies: Enemy[]; c
 
 // 트윈을 끊고 뷰를 없앤다. 두 번 불러도 안전하다
 export function removeEnemy(e: Enemy): void {
+  dropAim(e)
   if (!e.view.scene) return
   e.view.scene.tweens.killTweensOf(e.view)
   e.view.destroy()

@@ -1,7 +1,8 @@
 // 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
-// patch는 ECONOMY·ENEMY_COMBAT·ENEMIES·CARDS만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다
+// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "orders": ["ap"](처음부터 가짐)
+// patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts도 쓸 수 있으나 되돌리지 않는다
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
 const [dir, port, chromePort, profile, out, seedsN, casesFile, workers] = process.argv.slice(2)
@@ -48,14 +49,41 @@ async function run(o) {
     s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= s.supply && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
     if (best < 0) return any
     const before = s.supply; s.buy(best); pick(); if (s.supply === before) return any; any = true; merges(); place() } return any }
+  const smart = o.mode === 'smart'
+  const RANK = ['promote', 'kit', 'plates', 'doctrine', 'rapid', 'fortify', 'ap', 'trench', 'he', 'crit', 'liaison', 'hq', 'convoy', 'tower', 'grenades', 'wire', 'minefield']
+  const orders = () => { // 선택창이 떠 있으면 고른다. 임시 구현이 첫 장을 바로 골랐으면 마지막 것을 바꿔 끼운다
+    const offers = s.orderOffers ?? []; if (!offers.length || offers.done) return
+    const want = smart && !o.randomOrders ? [...offers].sort((a, b) => RANK.indexOf(a) - RANK.indexOf(b))[0] : offers[Math.floor(rnd() * offers.length)]
+    if (s.ordering) s.pickOrder(want)
+    offers.done = true; pick() }
+  const covers = () => { // 숙련 봇은 아군이 선 열의 맨 앞칸에 모래주머니를 둔다
+    if (!smart || o.noCover) return
+    const front = {}; for (const d of s.board.deployed()) front[d.col] = Math.min(front[d.col] ?? 9, d.row)
+    for (const c of colOrder) { if (front[c] === undefined || s.supply < 2) continue
+      const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > k.maxHp * 0.5)
+      if (!have) s.build(c, front[c]) } }
+  const command = () => { // 전투 중 조작. 사람처럼 0.5초에 한 번만 판단한다
+    if (!smart || o.noCommands || s.phase !== 'fight' || steps % 5) return
+    const live = s.enemies.filter((e) => e.hp > 0 && !e.gone)
+    const aims = live.filter((e) => e.aim)
+    const threat = aims.find((e) => e.type === 'rpg') ?? live.find((e) => e.type === 'rpg' && e.y > 0.5) ?? aims[0]
+    if (threat && s.focusCd <= 0) s.focusEnemy(threat)
+    let best = null, n = 0
+    for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
+    if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
+    if (aims.length >= 2 && s.rockets.length + aims.filter((e) => e.type === 'rpg').length >= 2) s.takeCover() }
   const prep = () => {
+    orders()
     if (o.ads && s.store.supplyAdsLeft > 0) s.adSupply()
     for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
+    covers()
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
     s.go() }
   const waves = []; let cur = null, steps = 0, revived = 0
   while (!s.result && steps < 30000) {
     if (s.selecting) { pick(); continue }
+    if (s.ordering) { orders(); continue }
+    command()
     if (s.modal) { const btn = [...document.querySelectorAll('.ui-modal-backdrop:not(.hidden) .modal-actions button')]
       if (o.ads && !revived) { revived = 1; s.revive(); document.querySelectorAll('.ui-modal-backdrop:not(.hidden)').forEach((e) => e.classList.add('hidden')); continue }
       btn[1].click(); continue }
@@ -79,8 +107,11 @@ await start({ dir, port: +port, chromePort: +chromePort, profile })
 const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => ({ ci, seed: i + 1 }))); const res = CASES.map(() => [])
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
-  window.__O ??= JSON.stringify({ e: D.ECONOMY, c: D.ENEMY_COMBAT ?? {}, n: D.ENEMIES, k: D.CARDS })
-  const O = JSON.parse(window.__O); Object.assign(D.ECONOMY, O.e); if (D.ENEMY_COMBAT) Object.assign(D.ENEMY_COMBAT, O.c); for (const k in O.n) Object.assign(D.ENEMIES[k], O.n[k]); for (const k in O.k) Object.assign(D.CARDS[k], O.k[k])
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS']
+  window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
+  const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
+  back(D, JSON.parse(window.__O))
+  dbg.orders = o.orders
   if (o.patch) new Function('D', o.patch)(D)
   localStorage.clear(); const s = window.__S; dbg.seed = o.seed * 100003; s.ready = false; s.scene.resume(); s.scene.restart()
   for (let k = 0; k < 1200; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }

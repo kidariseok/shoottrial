@@ -20,3 +20,6 @@ export const WAVES: readonly WaveDef[] = [
   { infantry: 7, assault: 7, shield: 5, marksman: 4, dog: 4, dogPlus: 4, rpg: 8, boss: 0, convoys: 2, gas: 1, flag: false },
   { infantry: 7, assault: 8, shield: 6, marksman: 5, dog: 5, dogPlus: 5, rpg: 8, boss: 2, convoys: 0, gas: 2, flag: true },
 ]
+
+// v2 §2 적 잔해 [열, y칸]. 웨이브마다 새로 놓인다
+export const RUBBLE: readonly (readonly [number, number])[] = [[0, 2.4], [2, 1.9], [4, 2.4]]

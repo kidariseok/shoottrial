@@ -1,0 +1,116 @@
+import type { Scene, GameObjects } from 'phaser'
+import { COVER, GRID, LAYOUT, UI, V2_FX, type Mods } from '../data'
+import { dist, splitCover, type Pos } from '../rules'
+import type { Board } from './board'
+import { hasArt } from './art'
+import { coverBreak, coverHit } from './fx-v2'
+
+// 엄폐물 하나. y는 칸 단위. row는 모래주머니가 놓인 배치 행(잔해는 -1)
+export type Cover = { kind: 'sandbag' | 'rubble'; col: number; row: number; y: number; hp: number; maxHp: number; view: GameObjects.Container; bar: GameObjects.Graphics }
+// 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다
+export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[] }
+
+export function createCovers(scene: Scene, board: Board): Covers {
+  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [] }
+}
+
+// 온전·반파·파괴 세 모습. 그림이 없으면 도형으로 그린다
+function draw(c: Cover): void {
+  const ratio = c.hp / c.maxHp
+  const frame = c.hp <= 0 ? 2 : ratio > 0.5 ? 0 : 1
+  const sprite = c.view.getData('sprite') as GameObjects.Sprite | undefined
+  if (sprite) sprite.setFrame(frame)
+  else {
+    const g = c.view.getData('shape') as GameObjects.Graphics
+    const s = V2_FX[c.kind]
+    const h = s.h * (1 - frame * 0.35)
+    g.clear().fillStyle(s.color).lineStyle(UI.stroke, s.edge)
+    const n = 4
+    for (let i = 0; i < n; i++) {
+      if (frame > 0 && i % 2 === frame % 2) continue
+      g.fillRoundedRect(-s.w / 2 + (i * s.w) / n, s.h / 2 - h, s.w / n - 2, h, 6).strokeRoundedRect(-s.w / 2 + (i * s.w) / n, s.h / 2 - h, s.w / n - 2, h, 6)
+    }
+  }
+  c.view.setAlpha(c.hp <= 0 ? UI.fx.fallenAlpha : 1)
+  const { w, h, gap } = V2_FX.bar
+  c.bar.clear().setVisible(c.hp > 0 && c.hp < c.maxHp)
+  c.bar.fillStyle(UI.bar.bg).fillRect(-w / 2, gap, w, h).fillStyle(ratio <= UI.bar.lowRatio ? UI.bar.low : UI.bar.ok).fillRect(-w / 2, gap, w * Math.max(0, ratio), h)
+}
+
+function add(cs: Covers, kind: Cover['kind'], col: number, row: number, y: number, maxHp: number): Cover {
+  const p = cs.board.toScreen(col, y)
+  const view = cs.scene.add.container(p.x, p.y + V2_FX[kind].dy)
+  const key = `cover_${kind}`
+  if (hasArt(key)) {
+    const s = cs.scene.add.sprite(0, 0, key, 0)
+    view.add(s)
+    view.setData('sprite', s)
+  } else {
+    const g = cs.scene.add.graphics()
+    view.add(g)
+    view.setData('shape', g)
+  }
+  const bar = cs.scene.add.graphics()
+  view.add(bar)
+  ;(kind === 'sandbag' ? cs.back : cs.front).add(view)
+  const c = { kind, col, row, y, hp: maxHp, maxHp, view, bar }
+  cs.list.push(c)
+  draw(c)
+  return c
+}
+
+const remove = (cs: Covers, gone: (c: Cover) => boolean): void => {
+  cs.list = cs.list.filter((c) => {
+    if (!gone(c)) return true
+    c.view.destroy()
+    return false
+  })
+}
+
+export const sandbags = (cs: Covers): Cover[] => cs.list.filter((c) => c.kind === 'sandbag')
+export const rubble = (cs: Covers): Cover[] => cs.list.filter((c) => c.kind === 'rubble')
+export const sandbagAt = (cs: Covers, col: number, row: number): Cover | undefined => cs.list.find((c) => c.kind === 'sandbag' && c.col === col && c.row === row && c.hp > 0)
+
+// 배치 칸 앞에 세운다. 이미 멀쩡한 것이 있으면 false, 다친 것은 새것으로 바꾼다
+export function buildSandbag(cs: Covers, col: number, row: number, mods: Mods): boolean {
+  const have = sandbagAt(cs, col, row)
+  if (have && have.hp >= have.maxHp) return false
+  if (col < 0 || col >= LAYOUT.cols || row < 0 || row >= LAYOUT.deployRows) return false
+  remove(cs, (c) => c.kind === 'sandbag' && c.col === col && c.row === row)
+  add(cs, 'sandbag', col, row, GRID.deployTop + row, COVER.allyHp * (1 + mods.coverHp))
+  return true
+}
+
+export function layRubble(cs: Covers, spots: readonly (readonly [number, number])[]): void {
+  remove(cs, (c) => c.kind === 'rubble')
+  for (const [col, y] of spots) add(cs, 'rubble', col, -1, y, COVER.rubbleHp)
+}
+
+// 웨이브 끝: 부서진 모래주머니와 잔해를 치우고 남은 것을 고친다
+export function settleCovers(cs: Covers, mods: Mods): void {
+  remove(cs, (c) => c.hp <= 0 || c.kind === 'rubble')
+  for (const c of cs.list) {
+    c.hp = Math.min(c.maxHp, c.hp + c.maxHp * (COVER.repair + mods.coverRepair))
+    draw(c)
+  }
+}
+
+export function hurtCover(cs: Covers, c: Cover, dmg: number): void {
+  if (c.hp <= 0 || dmg <= 0) return
+  c.hp = Math.max(0, c.hp - dmg)
+  draw(c)
+  ;(c.hp <= 0 ? coverBreak : coverHit)(cs.scene, c.view.x, c.view.y)
+}
+
+// 직사를 엄폐물이 나눠 받고, 뚫고 들어온 피해를 돌려준다
+export function absorb(cs: Covers, c: Cover | null, dmg: number): number {
+  if (!c) return dmg
+  const s = splitCover(dmg, c.hp)
+  hurtCover(cs, c, s.cover)
+  return s.through
+}
+
+// 폭발: 반지름 안 엄폐물 전부에 큰 피해
+export function blastCovers(cs: Covers, at: Pos, radius: number, dmg: number): void {
+  for (const c of cs.list) if (c.hp > 0 && dist(at, c) <= radius) hurtCover(cs, c, dmg * COVER.blastMult)
+}

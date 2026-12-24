@@ -1,21 +1,23 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { BATTLE, BATTLE_AUDIO, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playBgm, playSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, load, save, type Save } from '../save'
-import { WAVES } from '../stages'
+import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
 import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
-import { hurtEnemy, removeEnemy, spawnEnemy, tickEnemies, tickMines, type Enemy } from './enemies'
+import { dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
+import { blastCovers, buildSandbag, createCovers, layRubble, settleCovers, type Covers } from './cover'
+import { bossIntro, commandFx, finalBlow, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
-import { clearAlliedActions, collectAllies, endWave, startWave, tickAllies } from './units'
+import { clearAlliedActions, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
@@ -52,6 +54,24 @@ export class BattleScene extends Scene {
   public supportSources: SupportSource[] = []
   private supportOverride = false
   private pickBands: GameObjects.Rectangle[] = []
+  // v2(docs/V2-DESIGN.md §2~§5)
+  public covers!: Covers
+  public rockets: Rocket[] = []
+  public command = 0 // 지휘력(소수)
+  public focus: Enemy | null = null
+  public focusLeft = 0
+  public focusCd = 0
+  public aiming: 'grenade' | 'build' | null = null // 위치를 고르는 중인 명령
+  private aimLeft = 0
+  private lobs: { col: number; y: number; left: number }[] = []
+  private focusMark: GameObjects.Ellipse | null = null
+  public orders: string[] = [] // 이번 판에 고른 작전 카드
+  public mods: Mods = orderMods([])
+  public orderOffers: string[] = [] // 마지막으로 제시한 카드(고른 뒤에도 남는다. 봇이 읽는다)
+  public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
+  private orderRand!: () => number
+  private fireRand!: () => number
+  private killTimes: number[] = [] // 연속 처치 연출용
   public selecting = false
   public buying = false
   private runGeneration = 0
@@ -111,6 +131,21 @@ export class BattleScene extends Scene {
     this.supportOverride = sup !== null
     this.supportSources = []
     this.support = sup === null ? SUPPORT.charges : Number(sup) || 0
+    this.rockets = []
+    this.command = COMMAND.start
+    this.focus = null
+    this.focusLeft = 0
+    this.focusCd = 0
+    this.aiming = null
+    this.aimLeft = 0
+    this.lobs = []
+    this.focusMark = null
+    this.orders = [...(debug.orders ?? [])]
+    this.syncMods()
+    this.orderOffers = []
+    this.ordering = false
+    this.killTimes = []
+    ui.chooseOrder(null)
     this.lineUsed = Array<boolean>(LAYOUT.cols).fill(false)
     this.prepLeft = 0
     this.settleLeft = 0
@@ -185,6 +220,8 @@ export class BattleScene extends Scene {
     this.spawnRand = createRng(base)
     this.dogRand = createRng(base + 1)
     this.gasRand = createRng(base + RUN.gasSeed)
+    this.orderRand = createRng(base + RUN.orderSeed)
+    this.fireRand = createRng(base + RUN.fireSeed)
     // ponytail: 게이트 때 debug.ts로 옮긴다
     this.gasExtra = Number(new URLSearchParams(location.search).get('gas') ?? 0) || 0
     this.store = createShop(base + 2)
@@ -198,6 +235,8 @@ export class BattleScene extends Scene {
       this.runGeneration += 1
       this.ready = false
       this.cancelSelection()
+      this.ordering = false
+      ui.chooseOrder(null)
       ui.bindBattle(null)
       ui.cardInfo(null)
     })
@@ -237,6 +276,8 @@ export class BattleScene extends Scene {
         ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult) })
       },
     })
+    this.covers = createCovers(this, this.board) // 카드보다 먼저 만들어 모래주머니가 카드 뒤에 깔린다
+    for (const [col, row] of COVER.start) buildSandbag(this.covers, col, row, this.mods)
     // 신병을 먼저 놓아야 디버그 덱이 같은 칸을 차지하지 않는다
     this.board.place('deploy', deployIndex(ROOKIE.col, ROOKIE.row), { card: ROOKIE.card, rank: 1, name: sv.name || ROOKIE.name })
     this.gas = createGas(this, this.board)
@@ -251,9 +292,18 @@ export class BattleScene extends Scene {
       adReroll: () => this.adReroll(),
       adSupply: () => this.adSupply(),
       fireSupport: () => this.fireSupport(),
+      grenade: () => this.grenade(),
+      takeCover: () => this.takeCover(),
+      buildCover: () => this.buildCover(),
     })
     this.input.on('pointerdown', (p: Input.Pointer) => {
-      if (!this.inputBlocked() && this.picking > 0) this.pickColumn(colAt(p.worldX))
+      if (this.inputBlocked()) return
+      if (this.picking > 0) return this.pickColumn(colAt(p.worldX))
+      const top = this.board.toScreen(0, 0)
+      const at = { col: (p.worldX - top.x) / LAYOUT.cell, y: (p.worldY - top.y) / LAYOUT.cell }
+      if (this.aiming === 'grenade') return this.throwGrenade(at.col, at.y)
+      if (this.aiming === 'build') return this.build(Math.round(at.col), Math.floor(at.y - GRID.deployTop))
+      if (this.phase === 'fight') this.focusAt(at.col, at.y)
     })
     this.ready = true
     this.startPrep()
@@ -269,17 +319,18 @@ export class BattleScene extends Scene {
 
   resume() {
     this.paused = false
-    if (!this.selecting && !this.modal) this.tweens.resumeAll()
+    if (!this.selecting && !this.modal && !this.ordering) this.tweens.resumeAll()
     this.syncLock()
     if (this.selecting) this.showSelection()
+    else if (this.ordering) this.showOrders()
   }
 
   private inputBlocked() {
-    return !this.ready || !!this.result || this.paused || this.modal || this.selecting || this.buying
+    return !this.ready || !!this.result || this.paused || this.modal || this.selecting || this.buying || this.ordering
   }
 
   private syncLock() {
-    this.board?.lock(this.inputBlocked() || this.picking > 0)
+    this.board?.lock(this.inputBlocked() || this.picking > 0 || this.aiming !== null)
   }
 
   private chooseSpecialty(unit: Unit, done: (spec: 'A' | 'B') => void) {
@@ -322,6 +373,8 @@ export class BattleScene extends Scene {
   // 포기
   quit() {
     this.cancelSelection()
+    this.ordering = false
+    ui.chooseOrder(null)
     this.resume() // 트윈이 멈춘 채 결과로 가지 않게
     this.gaveUp = true
     this.finish(false)
@@ -350,14 +403,190 @@ export class BattleScene extends Scene {
     this.board.setPhase('prep')
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)
     this.waveRewarded = false
-    const miners = this.board.deployed().filter((d) => d.unit.card === 'miner').map((d) => d.unit)
-    this.board.setTokens(mineTokenPlan(miners))
+    this.dealMines()
     this.prepLeft = this.wave === 1 ? BATTLE.prepFirst : BATTLE.prepNext
     if (this.wave === 1) ui.banner(UI.text.bannerIntro, 'info')
     this.pool = this.unlocked
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
     if (this.wave === UNLOCK.atWave) this.unlockNext() // 새 카드는 다음 준비 단계 풀부터
     this.syncShop()
+    if (ORDER_WAVES.includes(this.wave)) this.offerOrders()
+  }
+
+  private dealMines() {
+    const miners = this.board.deployed().filter((d) => d.unit.card === 'miner').map((d) => d.unit)
+    this.board.setTokens([...mineTokenPlan(miners), ...Array.from({ length: this.mods.mines }, () => ({ anti: false, stun: false }))])
+  }
+
+  // ---- v2 작전 카드 ----
+  private syncMods() {
+    this.mods = orderMods(this.orders)
+    this.data.set('mods', this.mods)
+  }
+
+  private offerOrders() {
+    this.orderOffers = rollOrders(this.orders, this.orderRand)
+    if (this.orderOffers.length === 0) return
+    this.ordering = true
+    this.syncLock()
+    this.syncShop()
+    this.showOrders()
+  }
+
+  private showOrders() {
+    const generation = this.runGeneration
+    ui.chooseOrder(this.orderOffers.map((id) => ({ id, ...ORDERS[id]! })), (id) => {
+      if (generation === this.runGeneration && !this.paused && !this.result) this.pickOrder(id)
+    })
+  }
+
+  pickOrder(id: string) {
+    if (!this.ordering || !this.orderOffers.includes(id)) return
+    this.ordering = false
+    ui.chooseOrder(null)
+    this.orders.push(id)
+    this.syncMods()
+    this.log({ e: 'order', wave: this.wave, id })
+    const got = ORDERS[id]!.mods
+    this.support += got.support ?? 0
+    if (got.mines) this.dealMines() // 고르는 시점은 준비 단계 첫 순간이라 아직 묻은 토큰이 없다
+    this.syncLock()
+    this.syncShop()
+    if (got.promote) {
+      const pool = this.board.units().filter((u) => u.zone === 'deploy' && u.unit.rank < RANKS.max)
+      const pick = pool[Math.floor(this.orderRand() * pool.length)]
+      if (pick) this.board.promote(pick.zone, pick.i)
+    }
+  }
+
+  // ---- v2 전술 명령 ----
+  private spend(cost: number): boolean {
+    if (this.command < cost) return false
+    this.command -= cost
+    return true
+  }
+
+  // 누른 자리에서 가장 가까운 적을 집중 사격 표적으로 삼는다
+  focusAt(col: number, y: number) {
+    const near = this.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => ({ e, d: dist({ col, y }, e) })).filter((x) => x.d <= COMMAND.focusPick).sort((p, q) => p.d - q.d)[0]
+    if (near) this.focusEnemy(near.e)
+  }
+
+  focusEnemy(e: Enemy) {
+    if (this.inputBlocked() || this.phase !== 'fight' || this.focusCd > 0 || this.focus === e) return
+    this.endFocus()
+    this.focus = e
+    this.focusLeft = COMMAND.focusSec
+    this.focusCd = COMMAND.focusCooldown
+    const { r, lineW, color } = V2_FX.focus
+    this.focusMark = this.add.ellipse(e.view.x, e.view.y, r * 2, r * 2).setStrokeStyle(lineW, color).setDepth(UI.fx.fxDepth)
+    commandFx(this, 'focus', e.view.x, e.view.y)
+    this.log({ e: 'command', wave: this.wave, kind: 'focus' })
+  }
+
+  private endFocus() {
+    this.focus = null
+    this.focusLeft = 0
+    this.focusMark?.destroy()
+    this.focusMark = null
+  }
+
+  takeCover() {
+    if (this.inputBlocked() || this.phase !== 'fight' || !this.spend(COMMAND.coverCost)) return
+    hunker(collectAllies(this.board))
+    const p = this.board.toScreen((LAYOUT.cols - 1) / 2, GRID.deployTop + LAYOUT.deployRows / 2)
+    commandFx(this, 'cover', p.x, p.y)
+    this.log({ e: 'command', wave: this.wave, kind: 'cover' })
+  }
+
+  // 위치 고르기를 켜고 끈다. 지휘력·보급은 확정할 때만 쓴다
+  private aimAt(kind: 'grenade' | 'build') {
+    if (this.aiming === kind) return this.endAim()
+    if (this.picking > 0) return
+    this.endAim()
+    this.aiming = kind
+    this.aimLeft = COMMAND.aimSec
+    const { color, alpha } = V2_FX.pick
+    const y0 = this.board.toScreen(0, kind === 'build' ? GRID.deployTop : 0).y
+    const y1 = this.board.toScreen(0, kind === 'build' ? GRID.lineY : GRID.deployTop).y
+    for (let c = 0; c < LAYOUT.cols; c++) this.pickBands.push(colBand(this, this.board.toScreen(c, 0).x, y0, y1, LAYOUT.cell, color, alpha))
+    this.syncLock()
+  }
+
+  private endAim() {
+    if (!this.aiming) return
+    this.aiming = null
+    this.endPick()
+  }
+
+  grenade() {
+    if (this.inputBlocked() || this.phase !== 'fight' || this.command < grenadeCost(this.mods)) return
+    this.aimAt('grenade')
+  }
+
+  throwGrenade(col: number, y: number) {
+    this.endAim()
+    if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return
+    this.lobs.push({ col, y, left: COMMAND.grenadeFlight })
+    const from = this.board.toScreen(col, GRID.lineY)
+    const to = this.board.toScreen(col, y)
+    lob(this, from.x, from.y, to.x, to.y, COMMAND.grenadeFlight, 'grenade')
+    commandFx(this, 'grenade', to.x, to.y)
+    this.log({ e: 'command', wave: this.wave, kind: 'grenade' })
+  }
+
+  buildCover() {
+    if (this.inputBlocked() || this.phase !== 'prep') return
+    if (this.supply < COVER.buildCost) return ui.banner(UI.text.bannerPoor, 'info')
+    this.aimAt('build')
+  }
+
+  build(col: number, row: number): boolean {
+    this.endAim()
+    if (this.inputBlocked() || this.phase !== 'prep' || this.supply < COVER.buildCost || !buildSandbag(this.covers, col, row, this.mods)) return false
+    this.supply -= COVER.buildCost
+    this.log({ e: 'command', wave: this.wave, kind: 'build' })
+    this.syncShop()
+    return true
+  }
+
+  // 지휘력 회복, 표적 추적, 수류탄 착탄
+  private tickCommands(dt: number) {
+    this.command = gainCommand(this.command, dt, 0, this.mods)
+    this.focusCd = Math.max(0, this.focusCd - dt)
+    if (this.focus) {
+      this.focusLeft -= dt
+      if (this.focusLeft <= 0 || this.focus.hp <= 0 || this.focus.gone) this.endFocus()
+      else this.focusMark?.setPosition(this.focus.view.x, this.focus.view.y)
+    }
+    if (this.aiming) {
+      this.aimLeft -= dt
+      if (this.aimLeft <= 0) this.endAim()
+    }
+    this.lobs = this.lobs.filter((g) => {
+      g.left -= dt
+      if (g.left > 0) return true
+      const p = this.board.toScreen(g.col, g.y)
+      const dmg = grenadeDamage(this.wave, this.mods)
+      playSfx(BATTLE_AUDIO.explosion)
+      explosion(this, p.x, p.y)
+      scorch(this, p.x, p.y, COMMAND.grenadeRadius * LAYOUT.cell)
+      shake(this, 'light')
+      for (const e of this.enemies) {
+        if (e.gone || e.hp <= 0 || dist(g, e) > COMMAND.grenadeRadius) continue
+        hurtEnemy(this, e, dmg)
+        suppress(this, e, SUPPRESS.max)
+      }
+      blastCovers(this.covers, g, COMMAND.grenadeRadius, dmg)
+      return false
+    })
+  }
+
+  private endCommands() {
+    this.endFocus()
+    this.endAim()
+    this.lobs = []
+    this.rockets = []
   }
 
   // 웨이브 5 도달 해금. unlocked를 새 배열로 바꾸므로 pool(이번 단계 스냅샷)은 그대로다
@@ -380,7 +609,10 @@ export class BattleScene extends Scene {
     this.phase = 'fight'
     this.board.setPhase('fight')
     this.board.setTokens(0, false) // 쓰지 않은 토큰은 사라지고 묻힌 지뢰는 남는다
-    startWave(collectAllies(this.board))
+    this.endAim()
+    layRubble(this.covers, RUBBLE)
+    startWave(collectAllies(this.board), this.mods)
+    this.killTimes = []
     this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1)
     this.gasDrops = gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra)
     armGas(this.gas, this.gasDrops)
@@ -446,6 +678,7 @@ export class BattleScene extends Scene {
   fireSupport() {
     if (!this.inputBlocked()) this.syncSignalSupport()
     if (this.inputBlocked() || this.phase !== 'fight' || this.support <= 0 || this.picking > 0) return
+    this.endAim()
     this.picking = SUPPORT.pickSec
     const y0 = this.board.worldY(LAYOUT.entryY)
     const y1 = this.board.worldY(LAYOUT.lineY)
@@ -461,7 +694,7 @@ export class BattleScene extends Scene {
     this.support -= 1
     const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
     const signals = collectAllies(this.board).filter((a) => a.combat.alive && a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row }))
-    this.strikes.push({ col, left: SUPPORT.delay, damage: supportDamage(signals), line })
+    this.strikes.push({ col, left: SUPPORT.delay, damage: supportDamage(signals) * (1 + this.mods.blast), line })
   }
 
   private endPick() {
@@ -510,18 +743,20 @@ export class BattleScene extends Scene {
     clearAlliedActions(this)
     this.clearWave()
     this.endSupport()
+    this.endCommands()
+    settleCovers(this.covers, this.mods)
     clearGas(this.gas)
     endWave(collectAllies(this.board))
     this.phase = 'settle'
     this.board.setPhase('settle')
     this.settleLeft = BATTLE.settleSec
     // 이자는 정산 시점 보급 기준. 마지막 웨이브 승리는 이 함수를 거치지 않는다
-    this.supply += income({ supply: this.supply, flag: WAVES[this.wave - 1]?.flag ?? false, early: false })
+    this.supply += income({ supply: this.supply, flag: WAVES[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
     this.syncShop()
   }
 
   update(_time: number, delta: number) {
-    if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying) return
+    if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying || this.ordering) return
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
     const dt = stopping(real) ? 0 : real * this.speed // 히트스톱 중에는 전투 시간이 흐르지 않는다
@@ -570,18 +805,23 @@ export class BattleScene extends Scene {
     this.clock += dt
     for (let ev = this.plan[this.nextIdx]; ev && ev.t <= this.clock; ev = this.plan[this.nextIdx]) {
       this.enemies.push(spawnEnemy(this, this.board, ev, this.wave))
+      if (ev.type === 'boss') bossIntro(this, ENEMIES.boss.name)
       this.spawned.push(ev)
       this.nextIdx += 1
     }
     // 2. 아군 수집(매 틱 새로)
     const allies = collectAllies(this.board)
     // 3. 적 행동, 방어선 도달 처리
-    const reached = tickEnemies({ scene: this, board: this.board, enemies: this.enemies, allies, dogRand: this.dogRand }, dt)
+    const foes = { scene: this, board: this.board, enemies: this.enemies, allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods }
+    const reached = tickEnemies(foes, dt)
+    tickRockets(foes, dt)
+    this.rockets = foes.rockets
     for (const e of reached) this.reachLine(e)
+    this.tickCommands(dt)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
-    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave }, dt)
+    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
     // 지뢰: 아군 사격 뒤, 정리 전(터진 지뢰의 사망도 같은 틱 정리가 센다)
-    tickMines({ scene: this, board: this.board, enemies: this.enemies, clock: this.clock, wave: this.wave, log: (ev) => this.log(ev) })
+    tickMines({ scene: this, board: this.board, enemies: this.enemies, clock: this.clock, wave: this.wave, mods: this.mods, log: (ev) => this.log(ev) })
     this.tickSupport(dt)
     // 4. 정리
     this.enemies = this.enemies.filter((e) => {
@@ -591,6 +831,11 @@ export class BattleScene extends Scene {
       }
       if (e.hp <= 0) {
         this.kills += 1
+        this.command = gainCommand(this.command, 0, 1, this.mods)
+        this.killTimes = [...this.killTimes.filter((s) => this.clock - s <= FX.streakSec), this.clock]
+        if (this.killTimes.length >= 3) streak(this, this.killTimes.length)
+        dropAim(e)
+        if (this.nextIdx >= this.plan.length && this.enemies.every((o) => o === e || o.gone || o.hp <= 0)) finalBlow(this, e.view.x, e.view.y)
         if (e.vuln > 0) this.vulnKills += 1
         if (e.type === 'boss') {
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
@@ -682,6 +927,9 @@ export class BattleScene extends Scene {
     this.syncLock()
     this.flushVulnKills() // 지는 웨이브의 취약 처치도 남긴다(이긴 판은 clearWave가 이미 비웠다)
     this.endSupport()
+    this.endCommands()
+    this.ordering = false
+    ui.chooseOrder(null)
     clearGas(this.gas)
     const kind: RunResult = this.gaveUp ? 'quit' : win ? 'win' : 'lose'
     const sec = Math.round(this.wallSec)
@@ -703,6 +951,11 @@ export class BattleScene extends Scene {
     )
   }
 
+  private bossHud() {
+    const b = this.enemies.find((e) => e.type === 'boss' && e.hp > 0 && !e.gone)
+    return b ? { name: ENEMIES.boss.name, ratio: Math.round((b.hp / b.maxHp) * 100) / 100 } : null
+  }
+
   // HUD. 값이 바뀔 때만 ui.hud를 부른다(준비 초는 올림 정수라 소수 초가 값 변화로 잡히지 않는다)
   private syncHud() {
     const h: ui.Hud = {
@@ -716,6 +969,14 @@ export class BattleScene extends Scene {
       speed: this.speed,
       synergies: synergies(this.board.deployed().map((d) => d.unit.card)),
       support: this.support,
+      command: Math.floor(this.command),
+      focusCooldown: Math.ceil(this.focusCd),
+      grenadeCost: grenadeCost(this.mods),
+      coverCost: COMMAND.coverCost,
+      buildCost: COVER.buildCost,
+      aiming: this.picking > 0 ? 'support' : this.aiming,
+      orders: this.orders.map((id) => ({ id, name: ORDERS[id]?.name ?? id, tier: ORDERS[id]?.tier ?? 1 })),
+      boss: this.bossHud(),
     }
     const key = JSON.stringify(h)
     if (key === this.hudKey) return

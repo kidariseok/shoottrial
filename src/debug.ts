@@ -19,6 +19,7 @@ export interface DebugConfig {
   fps?: boolean
   safe?: boolean
   uiStep?: string
+  orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
 }
 
 export function parseDeck(val: string): DeckItem[] {
@@ -74,6 +75,7 @@ export function parseDebugParams(search: string): DebugConfig {
   const fps = params.get('fps') === '1'
   const safe = params.get('safe') === '1'
   const uiStep = params.get('uiStep') ?? undefined
+  const orders = params.get('orders')?.split(',').filter(Boolean)
 
   return {
     scene,
@@ -89,6 +91,7 @@ export function parseDebugParams(search: string): DebugConfig {
     fps,
     safe,
     uiStep,
+    orders,
   }
 }
 

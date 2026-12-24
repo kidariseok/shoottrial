@@ -26,6 +26,14 @@ import {
   UI,
   type CardKey,
   type EnemyType,
+  AIM,
+  COMMAND,
+  COVER,
+  DOWN,
+  MOD_KEYS,
+  ORDERS,
+  SUPPRESS,
+  type Mods,
 } from './data'
 import { STAGE1, WAVES } from './stages'
 
@@ -544,6 +552,8 @@ export type LogEvent =
   | { e: 'gas_clear'; n: number }
   | { e: 'fire_support'; wave: number; col: number; kills: number }
   | { e: 'combo_mine'; wave: number } // 밀린 적이 지뢰에 맞음(적 1마리당 1건)
+  | { e: 'order'; wave: number; id: string } // v2 작전 카드 선택
+  | { e: 'command'; wave: number; kind: 'focus' | 'cover' | 'grenade' | 'build' } // v2 전술 명령 사용
   | { e: 'vuln_kill'; wave: number; n: number } // 그 웨이브에 취약 상태로 죽은 적 수
 export type PlayRun = { t: number; result: RunResult; wave: number; sec: number; events: LogEvent[] }
 export type LogSummary = {
@@ -760,4 +770,77 @@ export function supportGrant(previousSources: readonly SupportSource[], signals:
 }
 export function supportDamage(signals: AuraUnit[]): number {
   return signals.some((u) => u.alive !== false && u.rank >= ABILITY.sergeant) ? NEW_CARDS.signal.sergeantDamage : SUPPORT.damage
+}
+
+// ==== v2 전투(docs/V2-DESIGN.md §2~§5) ====
+
+export type CoverPos = Pos & { hp: number }
+
+// from이 쏜 직사를 to 대신 받을 엄폐물. 같은 열에서 둘 사이에 있고 to에서 reach칸 안인 것 중 to에 가장 가까운 것.
+// 열 차이가 행 차이보다 크면 측면 사격이라 막지 못한다
+export function coverFor<T extends CoverPos>(covers: T[], from: Pos, to: Pos, reach: number): T | null {
+  if (Math.abs(from.col - to.col) > Math.abs(from.y - to.y)) return null
+  let best: T | null = null
+  for (const c of covers) {
+    if (c.hp <= 0 || c.col !== to.col) continue
+    const gap = Math.abs(c.y - to.y)
+    if (gap > reach + COMBAT.tieEps || (c.y - from.y) * (c.y - to.y) > 0) continue
+    if (!best || gap < Math.abs(best.y - to.y)) best = c
+  }
+  return best
+}
+
+// 엄폐물이 대신 받는 피해와 뚫고 들어온 피해. 엄폐물 HP보다 많이 막지 못한다
+export function splitCover(dmg: number, hp: number, block: number = COVER.block): { cover: number; through: number } {
+  const cover = Math.min(hp, dmg * block)
+  return { cover, through: dmg - cover }
+}
+
+// 잔해가 앞에 가까이 있으면 교전보다 먼저 붙는다
+export function hugsCover(type: EnemyType, e: Pos, rubble: CoverPos[]): boolean {
+  if (!COVER.huggers.includes(type)) return false
+  return rubble.some((c) => c.hp > 0 && c.col === e.col && c.y - COVER.hugGap > e.y && c.y - e.y <= COVER.hugFrom)
+}
+
+// 조준 예고를 시작할 때인가. ready는 공격 준비 누적 초
+export function aimStarts(type: EnemyType, ready: number): boolean {
+  const sec = AIM[type]
+  return sec !== undefined && ENEMIES[type].interval - ready <= sec + COMBAT.tieEps
+}
+
+export type Suppression = { gauge: number; left: number; immune: number }
+export function suppressHit(s: Suppression, type: EnemyType, amount: number): { state: Suppression; triggered: boolean } {
+  if (amount <= 0 || s.left > 0 || s.immune > 0 || SUPPRESS.immune.includes(type)) return { state: s, triggered: false }
+  const gauge = s.gauge + amount
+  return gauge >= SUPPRESS.max ? { state: { gauge: 0, left: SUPPRESS.sec, immune: 0 }, triggered: true } : { state: { ...s, gauge }, triggered: false }
+}
+export function suppressTick(s: Suppression, dt: number): Suppression {
+  if (s.left > 0) {
+    const left = s.left - dt
+    return left > 0 ? { ...s, left } : { gauge: 0, left: 0, immune: SUPPRESS.immuneSec }
+  }
+  return { gauge: Math.max(0, s.gauge - SUPPRESS.decay * dt), left: 0, immune: Math.max(0, s.immune - dt) }
+}
+
+// 부상에서 돌아오기까지 초. downs는 이번 웨이브에 쓰러진 횟수(1부터)
+export function downSec(downs: number, medicNear: boolean, mods: Mods): number {
+  return ((DOWN.baseSec + DOWN.stepSec * Math.max(0, downs - 1)) * (medicNear ? DOWN.medicMult : 1)) / (1 + mods.downSpeed)
+}
+
+export function gainCommand(now: number, sec: number, kills: number, mods: Mods): number {
+  return Math.min(COMMAND.max, now + (COMMAND.regen * sec + COMMAND.perKill * kills) * (1 + mods.command))
+}
+export const grenadeCost = (mods: Mods): number => Math.round(COMMAND.grenadeCost * (1 - mods.grenadeCost))
+export const grenadeDamage = (wave: number, mods: Mods): number => COMMAND.grenadeDamage * (1 + COMMAND.grenadeGrowth * (wave - 1)) * (1 + mods.blast)
+
+// 고른 작전 카드의 효과 합
+export function orderMods(ids: readonly string[]): Mods {
+  const out = Object.fromEntries(MOD_KEYS.map((k) => [k, 0])) as Mods
+  for (const id of ids) for (const k of MOD_KEYS) out[k] += ORDERS[id]?.mods[k] ?? 0
+  return out
+}
+// 아직 안 고른 카드 중 서로 다른 n장. rand를 n번 부른다(시드 재현)
+export function rollOrders(owned: readonly string[], rand: () => number, n = 3): string[] {
+  const pool = Object.keys(ORDERS).filter((id) => !owned.includes(id))
+  return Array.from({ length: Math.min(n, pool.length) }, () => pool.splice(Math.floor(rand() * pool.length), 1)[0] as string)
 }

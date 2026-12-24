@@ -284,6 +284,7 @@ export const UI = {
 // 색은 "야간 작전" 톤: 아군 탄·섬광은 금색·흰색, 폭발·화염·불꽃은 주황~적색, 연기는 어두운 회색(분홍 없음)
 // cfg는 Phaser 파티클 설정 그대로(속도·각도(도)·수명(ms)·크기·알파·색·중력). n은 한 번에 내는 개수
 export const FX = {
+  streakSec: 1.2, // 이 시간 안의 처치를 연속 처치로 센다
   maxParticles: 400, // 동시 파티클 상한. 넘으면 새 연출은 남은 자리만큼만 낸다
   // 렉 방지 예산(2026-10-30 측정: 한 화면에 객체 약 380, 글자 40+, 텍스처 종류 70+, 가산 혼합 19). 숫자 글자는 하나하나가 캔버스 텍스처라 상한을 둔다
   maxTexts: 24, // 동시에 떠 있는 숫자·글자 상한(넘으면 새 숫자는 건너뛴다)
@@ -401,12 +402,12 @@ export const ENEMIES: Record<
 > = {
   infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, baseDmg: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
   dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.5, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x6a5f50, size: 0.45 },
-  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5, firstShot: 0.9, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
+  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
   boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
   dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
   assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, tint: 0xa2c4a4, color: 0x617971, size: 0.55 },
   shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, tint: 0xb6c7d4, color: 0x526c80, size: 0.65 },
-  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 0.75, armor: 1, splash: 0, tint: 0xc6bedb, color: 0x776b89, size: 0.55 },
+  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, tint: 0xc6bedb, color: 0x776b89, size: 0.55 },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -522,7 +523,7 @@ export const UNLOCK: { base: readonly CardKey[]; order: readonly CardKey[]; atWa
 }
 
 // 같은 페이지에서 "다시 투입"할 때마다 난수 시드에 더하는 간격(판마다 다른 출현 순서)
-export const RUN = { reseedStep: 7919, gasSeed: 3 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
+export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
 
 // GDD §10 보상형 광고 슬롯 횟수·양, §4.2 부활 HP
 export const REWARD = {
@@ -592,3 +593,92 @@ export const NEW_CARD_FX = {
   mortar: { color: 0xffe066, alpha: 0.6, lineW: 3, blastMs: 420, blastAlpha: 0.8 },
   medic: { color: 0x66ff99, lineW: 3, alpha: 0.75 },
 } as const
+
+// ==== v2 전투(docs/V2-DESIGN.md). 수치는 모두 봇·플레이 측정으로 고치는 가설이다 ====
+
+// §2 엄폐. 아군 모래주머니는 배치 칸 앞쪽 변에, 적 잔해는 진입로에 있다. y는 칸 단위
+export const COVER = {
+  allyHp: 260,
+  rubbleHp: 180,
+  block: 0.65, // 정면 직사 피해 중 엄폐물이 대신 받는 비율
+  blastMult: 2, // 폭발이 엄폐물에 주는 피해 배율
+  allyReach: 1.5, // 모래주머니가 지키는 깊이(칸): 바로 뒤 두 줄
+  rubbleReach: 0.7,
+  hugGap: 0.4, // 적이 잔해 뒤에 멈추는 간격
+  hugFrom: 2.2, // 잔해가 이 거리 안에 있으면 쏘기보다 먼저 붙는다
+  repair: 0.5, // 웨이브가 끝나면 남은 엄폐물이 회복하는 최대 HP 비율
+  buildCost: 1,
+  start: [[1, 0], [2, 0], [3, 0]] as readonly (readonly [number, number])[], // [열, 배치 행]
+  huggers: ['infantry', 'marksman', 'rpg'] as readonly EnemyType[],
+}
+
+// §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
+export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2 }
+export const ROCKET = { flight: 0.35, edgeMult: 0.5 } // edgeMult: 폭심이 아닌 아군이 받는 비율
+export const SUPPRESS = {
+  max: 100,
+  decay: 12, // 초당 감소
+  sec: 1.6,
+  immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
+  perHit: { rifle: 14, miner: 8, chem: 8 } as Partial<Record<CardKey, number>>,
+  immune: ['boss', 'shield'] as readonly EnemyType[],
+}
+// 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다
+export const DOWN = { baseSec: 8, stepSec: 5, hpRatio: 0.4, medicMult: 0.6 }
+
+// §4 전술 명령
+export const COMMAND = {
+  max: 100,
+  start: 40,
+  regen: 3, // 초당
+  perKill: 2,
+  focusSec: 5,
+  focusCooldown: 6,
+  focusMult: 1.25,
+  focusPick: 0.8, // 누른 점에서 이 거리(칸) 안의 적을 고른다
+  coverCost: 35,
+  coverSec: 2.5,
+  coverMult: 0.3,
+  grenadeCost: 50,
+  grenadeRadius: 1.3,
+  grenadeDamage: 120,
+  grenadeGrowth: 0.3, // 웨이브마다 더해지는 피해 비율
+  grenadeFlight: 0.6,
+  aimSec: 6, // 위치 고르기 제한 시간
+}
+
+// §5 작전 카드. 효과는 전부 더하는 값이고 0이 기본이다(rules.orderMods가 합친다)
+export const MOD_KEYS = ['smallArms', 'suppress', 'suppressedDmg', 'haste', 'crit', 'backRow', 'coverHp', 'coverRepair', 'coverHaste', 'wire', 'support', 'blast', 'grenadeCost', 'mines', 'maxHp', 'downSpeed', 'downHp', 'income', 'command', 'promote'] as const
+export type Mods = Record<(typeof MOD_KEYS)[number], number>
+export const ORDER_WAVES: readonly number[] = [2, 4, 6, 8]
+export const ORDERS: Record<string, { name: string; desc: string; style: string; tier: 1 | 2 | 3; mods: Partial<Mods> }> = {
+  ap: { name: '철갑탄 지급', desc: '소총수·지뢰설치병·화학병 피해 +30%', style: '화력전', tier: 1, mods: { smallArms: 0.3 } },
+  doctrine: { name: '제압 교리', desc: '제압이 50% 빨리 차고, 제압된 적은 피해를 30% 더 받는다', style: '화력전', tier: 2, mods: { suppress: 0.5, suppressedDmg: 0.3 } },
+  rapid: { name: '속사 훈련', desc: '모든 아군이 12% 빨리 공격한다', style: '화력전', tier: 2, mods: { haste: 0.12 } },
+  crit: { name: '급소 사격', desc: '총을 쏠 때 15% 확률로 피해 2배', style: '정밀전', tier: 2, mods: { crit: 0.15 } },
+  tower: { name: '감시 초소', desc: '맨 뒷줄 아군의 피해 +35%', style: '정밀전', tier: 1, mods: { backRow: 0.35 } },
+  fortify: { name: '요새화', desc: '엄폐물 HP +70%, 웨이브가 끝나면 완전히 수리된다', style: '요새', tier: 1, mods: { coverHp: 0.7, coverRepair: 0.5 } },
+  trench: { name: '교통호', desc: '엄폐물 뒤의 아군이 20% 빨리 공격한다', style: '요새', tier: 2, mods: { coverHaste: 0.2 } },
+  wire: { name: '철조망', desc: '지뢰 구역을 지나는 적이 35% 느려진다', style: '요새', tier: 1, mods: { wire: 0.35 } },
+  liaison: { name: '포병 연락관', desc: '화력 지원 +2회', style: '포병', tier: 2, mods: { support: 2 } },
+  he: { name: '고폭탄', desc: '박격포·수류탄·지뢰·화력 지원 피해 +40%', style: '포병', tier: 2, mods: { blast: 0.4 } },
+  grenades: { name: '수류탄 상자', desc: '수류탄에 드는 지휘력 -40%', style: '포병', tier: 1, mods: { grenadeCost: 0.4 } },
+  minefield: { name: '지뢰 지대', desc: '준비 단계마다 지뢰 2개를 더 받는다', style: '함정', tier: 1, mods: { mines: 2 } },
+  plates: { name: '방탄 플레이트', desc: '모든 아군의 최대 HP +20%', style: '지속', tier: 2, mods: { maxHp: 0.2 } },
+  kit: { name: '응급 키트', desc: '부상에서 40% 빨리 돌아오고 HP를 20% 더 회복한다', style: '지속', tier: 1, mods: { downSpeed: 0.4, downHp: 0.2 } },
+  convoy: { name: '보급로 확보', desc: '웨이브마다 보급 +2', style: '보급', tier: 1, mods: { income: 2 } },
+  promote: { name: '특별 진급', desc: '배치한 아군 1명이 바로 한 계급 오른다', style: '보급', tier: 3, mods: { promote: 1 } },
+  hq: { name: '지휘소', desc: '지휘력이 60% 빨리 찬다', style: '지휘', tier: 1, mods: { command: 0.6 } },
+}
+
+// 전투 코드가 그리는 v2 표식(연출 수치는 src/data-fx.ts)
+export const V2_FX = {
+  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2 },
+  focus: { color: 0xffd54a, r: 44, lineW: 4 },
+  pick: { color: 0xffd54a, alpha: 0.18 },
+  sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
+  rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
+  bar: { w: 72, h: 5, gap: 22 },
+  down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
+  suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
+}

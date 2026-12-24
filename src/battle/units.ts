@@ -1,14 +1,17 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
+import { COMMAND, COVER, DOWN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
 import { playSfx } from '../audio'
-import { medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { coverFor, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
-import { hurtEnemy, type Enemy } from './enemies'
-import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, tracer, windWave } from './fx'
+import { hurtEnemy, suppress, type Enemy } from './enemies'
+import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
+import { bullet, critText, lob, scorch } from './fx-v2'
+import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
 
 // 배치 카드의 전투 상태. Unit 객체가 키라 이동·교환은 상태가 따라간다
-export type Combat = { hp: number; maxHp: number; alive: boolean; stun: number; cd: number; reviveUsed: number; protection: number; protectionMult: number; revived: boolean }
+export type Combat = { hp: number; maxHp: number; alive: boolean; stun: number; cd: number; reviveUsed: number; protection: number; protectionMult: number; revived: boolean; downs: number; downLeft: number; hold: number }
+// downs: 이번 웨이브에 쓰러진 횟수, downLeft: 스스로 돌아오기까지 남은 초, hold: 전원 엄폐로 사격을 멈춘 남은 초
 // alive는 combat.alive의 사본(rules.engageTarget이 alive 필드를 읽는다). collectAllies가 매번 채운다
 // taunt: 제설병은 살아 있는 동안 늘 도발 중이다(GDD §5.2)
 export type Ally = { unit: Unit; combat: Combat; col: number; row: number; alive: boolean; y: number; taunt: boolean; tauntReach: number; view: GameObjects.Container }
@@ -47,7 +50,7 @@ function combatOf(unit: Unit): Combat {
   if (!c) {
     // ponytail: 전투 중 합성하면 새 카드는 전체 HP로 시작
     const hp = stats(unit.card, unit.rank, unit.spec).hp
-    c = { hp, maxHp: hp, alive: true, stun: 0, cd: 0, reviveUsed: 0, protection: 0, protectionMult: 1, revived: false }
+    c = { hp, maxHp: hp, alive: true, stun: 0, cd: 0, reviveUsed: 0, protection: 0, protectionMult: 1, revived: false, downs: 0, downLeft: 0, hold: 0 }
     states.set(unit, c)
   }
   return c
@@ -77,6 +80,53 @@ function drawBar(ally: Ally): void {
   const ratio = hp / maxHp
   bar.fillStyle(bg).fillRect(-w / 2, y, w, h)
   bar.fillStyle(ratio <= lowRatio ? low : ok).fillRect(-w / 2, y, w * ratio, h)
+}
+
+// 이번 판의 작전 카드 효과. BattleScene이 씬 데이터에 넣는다
+const modsOf = (scene: Scene): Mods => (scene.data.get('mods') as Mods | undefined) ?? orderMods([])
+
+// 부상 카운트다운 숫자. 일어나면 지운다
+function drawDown(ally: Ally): void {
+  let label = ally.view.getData('downText') as GameObjects.Text | undefined
+  if (ally.combat.alive) {
+    label?.destroy()
+    ally.view.setData('downText', undefined)
+    return
+  }
+  const { color, fontPx, dy } = V2_FX.down
+  const str = String(Math.ceil(ally.combat.downLeft))
+  if (!label) {
+    label = ally.view.scene.add.text(0, dy, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color }).setOrigin(0.5)
+    ally.view.add(label)
+    ally.view.setData('downText', label)
+  } else if (label.text !== str) label.setText(str)
+}
+
+// 다시 일어난다(의무병 처치·스스로 복귀 공용)
+function stand(scene: Scene, ally: Ally, hp: number): void {
+  const c = ally.combat
+  c.hp = Math.min(c.maxHp, hp)
+  c.alive = true
+  ally.alive = true
+  c.stun = 0
+  c.cd = 0
+  c.revived = true
+  restoreMotion(ally.view)
+  ally.view.setAlpha(1)
+  drawBar(ally)
+  drawDown(ally)
+  reviveFlash(scene, ally.view.x, ally.view.y, LAYOUT.cell - UI.card.inset * 2, LAYOUT.cell - UI.card.inset * 2)
+  healText(scene, ally.view.x, ally.view.y, c.hp)
+}
+
+// 전원 엄폐: 잠시 사격을 멈추고 피해를 크게 줄인다. 의무병 보호와 같은 자리를 쓴다
+export function hunker(allies: Ally[]): void {
+  for (const a of allies) {
+    if (!a.combat.alive) continue
+    a.combat.hold = COMMAND.coverSec
+    a.combat.protection = Math.max(a.combat.protection, COMMAND.coverSec)
+    a.combat.protectionMult = COMMAND.coverMult
+  }
 }
 
 // 도발 고리: 제설병 카드 발밑 금색 가산 고리가 천천히 맥동한다. 전투 중에만 있고 endWave가 지운다
@@ -117,13 +167,16 @@ export function damageAlly(scene: Scene, ally: Ally, base: number, quiet = false
       return false
     })
     if (!downMotion(ally.view, true)) ally.view.setAlpha(UI.fx.fallenAlpha)
+    c.downs += 1
+    c.downLeft = downSec(c.downs, medics.some((m) => m.alive && withinReach(m.col - ally.col, m.row - ally.row, CARDS.medic.range)), modsOf(scene))
+    drawDown(ally)
   }
   drawBar(ally)
   return !c.alive
 }
 
 // 웨이브 시작: 살아 있는 취사병마다 자기를 뺀 인접 아군의 최대 HP를 올린다
-export function startWave(allies: Ally[]): void {
+export function startWave(allies: Ally[], mods: Mods = orderMods([])): void {
   const scene = allies[0]?.view.scene
   if (scene) clearAlliedActions(scene)
   for (const a of allies) {
@@ -131,13 +184,18 @@ export function startWave(allies: Ally[]): void {
     a.combat.protection = 0
     a.combat.protectionMult = 1
     a.combat.revived = false
+    a.combat.downs = 0
+    a.combat.hold = 0
+    a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + mods.maxHp)
+    a.combat.hp = a.combat.maxHp
+    drawBar(a)
   }
   for (const cook of allies) {
     if (cook.unit.card !== 'cook' || !cook.combat.alive) continue
     for (const a of allies) {
       if (a === cook || !withinReach(a.col - cook.col, a.row - cook.row, CARDS.cook.range)) continue
       // ponytail: 인접 취사병 중복은 효과 한 번(add가 아니라 set)
-      a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + ABILITY.cookBuff)
+      a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + mods.maxHp) * (1 + ABILITY.cookBuff)
       a.combat.hp = a.combat.maxHp
       drawBar(a)
     }
@@ -160,6 +218,9 @@ export function endWave(allies: Ally[]): void {
     c.protection = 0
     c.protectionMult = 1
     c.revived = false
+    c.downs = 0
+    c.hold = 0
+    drawDown(a)
     restoreMotion(a.view)
     a.view.setAlpha(1)
     const ring = a.view.getData('ring') as GameObjects.Ellipse | undefined
@@ -178,13 +239,34 @@ export function synergyCounts(allies: Ally[]): Record<CardKey, number> {
 }
 
 // 아군 한 틱. allies는 이번 틱에 한 번 모은 배열(ally.alive는 사본이라 combat.alive를 읽는다)
-export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number }, dt: number): void {
-  const { scene, enemies, allies } = ctx
+export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number }, dt: number): void {
+  const { scene, enemies, allies, covers, focus, mods } = ctx
   const counts = synergyCounts(allies)
   const chems = chemsOf(allies)
   const signals = allies.filter((a) => a.unit.card === 'signal').map((a) => ({ col: a.col, row: a.row, rank: a.unit.rank, spec: a.unit.spec, alive: a.combat.alive }))
   const pending = actionsOf(scene)
   for (const a of allies) a.combat.protection = Math.max(0, a.combat.protection - dt)
+  // 부상: 시간이 지나면 스스로 돌아온다. 의무병이 처치하면 더 빠르다
+  for (const a of allies) {
+    if (a.combat.alive) continue
+    a.combat.downLeft -= dt
+    if (a.combat.downLeft <= 0) stand(scene, a, a.combat.maxHp * (DOWN.hpRatio + mods.downHp))
+    else drawDown(a)
+  }
+  // 집중 사격 표적이 사거리 안이면 먼저 고른다
+  const seek = (a: Ally, range: number): Enemy | null => (focus && focus.hp > 0 && !focus.gone && dist(a, focus) <= range ? focus : pickTarget(a, enemies, range))
+  // 직사 한 발: 작전 카드·집중 사격·치명타를 곱하고, 잔해에 막히고, 제압을 쌓는다
+  const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => {
+    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0))
+    if (e === focus) dmg *= COMMAND.focusMult
+    if (e.supp.left > 0) dmg *= 1 + mods.suppressedDmg
+    const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit
+    if (crit) dmg *= 2
+    if (o.block) dmg = absorb(covers, coverFor(rubble(covers), a, e, COVER.rubbleReach), dmg)
+    hurtEnemy(scene, e, dmg)
+    if (crit) critText(scene, e.view.x, e.view.y, dmg)
+    suppress(scene, e, (SUPPRESS.perHit[a.unit.card] ?? 0) * (1 + mods.suppress))
+  }
   // 처치 예약은 대상 하나당 하나. 재배치·합성으로 참조가 사라지거나 거리가 벌어져도 취소한다.
   pending.channels = pending.channels.filter((channel) => {
     const source = allies.find((a) => a.unit === channel.source)
@@ -197,22 +279,11 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (source.combat.stun > 0) return true
     channel.left -= dt
     if (channel.left > COMBAT.tieEps) return true
-    const c = target.combat
-    c.hp = Math.min(c.maxHp, channel.hp)
-    c.alive = true
-    target.alive = true
-    c.stun = 0
-    c.cd = 0
-    c.protection = channel.protect
-    c.protectionMult = channel.protectionMult
-    c.revived = true
+    stand(scene, target, channel.hp)
+    target.combat.protection = channel.protect
+    target.combat.protectionMult = channel.protectionMult
     source.combat.reviveUsed += 1
     playSfx(BATTLE_AUDIO.attack.medic)
-    restoreMotion(target.view)
-    target.view.setAlpha(1)
-    drawBar(target)
-    reviveFlash(scene, target.view.x, target.view.y, LAYOUT.cell - UI.card.inset * 2, LAYOUT.cell - UI.card.inset * 2)
-    healText(scene, target.view.x, target.view.y, c.hp)
     channel.mark.destroy()
     return false
   })
@@ -229,6 +300,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         shell.mark.setVisible(true)
         const source = allies.find((a) => a.unit === shell.source && a.combat.alive)
         if (source) {
+          lob(scene, source.view.x, source.view.y, shell.mark.x, shell.mark.y, shell.left, 'shell')
           muzzle(scene, source.view.x, source.view.y - UI.fx.muzzleDy)
           playAct(source.view, artKey('ally', 'mortar', 'attack'), mortarDelay(source.unit.rank))
         }
@@ -238,10 +310,12 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (shell.left > COMBAT.tieEps) return true
     playSfx(BATTLE_AUDIO.attack.mortar)
     for (const e of mortarHits(shell, enemies, shell.radius)) {
-      hurtEnemy(scene, e, shell.atk)
+      hurtEnemy(scene, e, shell.atk * (1 + mods.blast))
       if (shell.vuln > 0) e.vuln = Math.max(e.vuln, shell.vuln)
     }
+    blastCovers(covers, shell, shell.radius, shell.atk)
     explosion(scene, shell.mark.x, shell.mark.y)
+    scorch(scene, shell.mark.x, shell.mark.y, shell.radius * LAYOUT.cell)
     shake(scene, 'light')
     shell.mark.destroy()
     return false
@@ -256,8 +330,14 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     }
     c.cd = Math.max(0, c.cd - dt)
     const { card, rank, spec } = a.unit
-    const iv = interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row))
+    const covered = mods.coverHaste > 0 && sandbags(covers).some((b) => b.hp > 0 && b.col === a.col && a.y > b.y && a.y - b.y <= COVER.allyReach)
+    const iv = (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row))
     anticipateMotion(a.view, c.cd, iv)
+    // 전원 엄폐 중에는 쏘는 병과만 멈춘다(치료는 계속)
+    if (c.hold > 0) {
+      c.hold -= dt
+      if (CARDS[card].atk > 0) continue
+    }
     if (c.cd > 0) continue
     const mx = a.view.x
     const my = a.view.y - UI.fx.muzzleDy
@@ -288,19 +368,19 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         break
       }
       case 'antitank': {
-        const first = pickTarget(a, enemies, CARDS.antitank.range)
+        const first = seek(a, CARDS.antitank.range)
         if (!first) break
         playSfx(BATTLE_AUDIO.attack.antitank)
         const behind = rank >= ABILITY.sergeant ? enemies.filter((e) => e !== first && e.hp > 0 && !e.gone && onRay(a, first, e, COMBAT.pierceWidth)).sort((p, q) => dist(a, p) - dist(a, q)) : []
         const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
         for (const e of [first, ...behind]) {
-          hurtEnemy(scene, e, antitankDamage(atk, e.type, counts.antitank, spec, e !== first))
+          shoot(a, e, antitankDamage(atk, e.type, counts.antitank, spec, e !== first), {}) // 대전차탄은 잔해를 뚫는다
           e.stun = Math.max(e.stun, antitankStun(rank))
           burst(scene, 'spark', e.view.x, e.view.y)
         }
         muzzle(scene, mx, my)
         const last = behind[behind.length - 1] ?? first
-        tracer(scene, mx, my, last.view.x, last.view.y, 0)
+        bullet(scene, mx, my, last.view.x, last.view.y, { side: 'ally', kind: 'heavy' })
         act()
         c.cd = iv
         break
@@ -308,7 +388,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
       case 'rifle':
       case 'miner':
       case 'chem': {
-        const target = pickTarget(a, enemies, attackRange(card, spec))
+        const target = seek(a, attackRange(card, spec))
         if (!target) break
         playSfx(BATTLE_AUDIO.attack[a.unit.card])
         const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
@@ -318,16 +398,16 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         // ponytail: 점사 피해를 한 틱에 적용, 연출만 시차
         for (let i = 0; i < shots; i++) {
           if (target.hp <= 0) break
-          hurtEnemy(scene, target, card === 'rifle' ? rifleDamage(atk, dist(a, target), spec) : atk)
+          shoot(a, target, card === 'rifle' ? rifleDamage(atk, dist(a, target), spec) : atk, { crit: true, small: true, block: true })
           if (card === 'chem' && spec === 'B' && target.hp > 0) target.poison = SPECIALTIES.chem.B.poisonSec
-          tracer(scene, mx, my, target.view.x, target.view.y, i * ABILITY.burstGap)
+          bullet(scene, mx, my, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ABILITY.burstGap })
         }
         c.cd = iv
         break
       }
       case 'sniper': {
         // 가장 가까운 적을 향해 쏘고, 그 사선(폭 pierceWidth) 위 뒤쪽 적을 가까운 순으로 관통한다
-        const first = pickTarget(a, enemies, CARDS.sniper.range)
+        const first = seek(a, CARDS.sniper.range)
         if (!first) break
         playSfx(BATTLE_AUDIO.attack.sniper)
         const behind = enemies
@@ -339,7 +419,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         targets.forEach((e, k) => {
           const dmg = sniperDamage(atk, k, rank, tier, spec)
           if (dmg <= 0) return
-          hurtEnemy(scene, e, dmg)
+          shoot(a, e, dmg, { crit: true }) // 저격은 잔해에 막히지 않는다
           burst(scene, 'spark', e.view.x, e.view.y) // 관통한 적마다 불꽃
         })
         act()
