@@ -281,7 +281,7 @@ export function synergyCounts(allies: Ally[]): Record<SoldierKey, number> {
 export const branchesOf = (allies: Ally[]) => activeBranches(allies.map((a) => a.unit.card))
 
 // 아군 한 틱. allies는 이번 틱에 한 번 모은 배열(ally.alive는 사본이라 combat.alive를 읽는다)
-export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind; rockets: Rocket[]; strike: EliteCtx['strike'] }, dt: number): void {
+export function tickAllies(ctx: { charge?: Enemy | null; scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind; rockets: Rocket[]; strike: EliteCtx['strike'] }, dt: number): void {
   const { scene, allies, covers, focus, mods } = ctx
   const enemies = ctx.enemies.filter((e) => !e.hidden) // 숨은 침투조는 겨누지 못한다
   const ground = enemies.filter((e) => !isAir(e.type)) // 박격포와 대전차탄은 하늘의 적에게 닿지 않는다
@@ -433,6 +433,16 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (c.cd > 0) continue
     const mx = a.view.x
     const my = a.view.y - UI.fx.muzzleDy
+    // T-147 전원 돌격: 적 초소만 남으면 사거리가 닿지 않는 병사도 초소를 쏜다
+    if (ctx.charge && CARDS[card].atk > 0 && dist(a, ctx.charge) > (card === 'blower' ? blowerRange(counts.blower) : attackRange(card, spec))) {
+      playAt(BATTLE_AUDIO.attack[card as SoldierKey] ?? BATTLE_AUDIO.attack.rifle, a.col)
+      playAct(a.view, artKey('ally', card, 'attack'), iv)
+      muzzle(scene, mx, my, rank)
+      bullet(scene, mx, my, ctx.charge.view.x, ctx.charge.view.y, { side: 'ally', kind: card === 'antitank' || card === 'mortar' ? 'heavy' : 'rifle', rank })
+      shoot(a, ctx.charge, statsOf(a.unit).atk * chemDamageMult(chems, a.col, a.row), {})
+      c.cd = iv
+      continue
+    }
     const act = () => playAct(a.view, artKey('ally', card, 'attack'), iv) // 공격하는 순간 1회 재생
     switch (a.unit.card) {
       case 'medic': {

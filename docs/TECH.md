@@ -167,7 +167,7 @@ show(slot):
 
 ```ts
 export type Phase = 'prep' | 'fight' | 'settle'
-export type Hud = { wave: number; waves: number; defcon: 2 | 1; supply: number; lines: boolean[]; phase: Phase; prepLeft: number; speed: 1 | 2; synergies: { card: string; count: number; on: boolean }[]; support?: number }  // lines: 열마다 저지선이 남았는가, support: 남은 K9 포격 횟수(GDD §5.8). v2에서 더한 선택 필드는 src/ui/screens.ts가 기준이다
+export type Hud = { wave: number; waves: number; defcon: 2 | 1; supply: number; lines: boolean[]; phase: Phase; prepLeft: number; speed: 1 | 2; synergies: { card: string; count: number; on: boolean }[]; support?: number }  // lines: 열마다 저지선이 남았는가, support: 남은 포병대 지원 횟수(GDD §5.8). v2에서 더한 선택 필드는 src/ui/screens.ts가 기준이다
 export type Offer = { card: string; cost: number } | null
 
 export function hud(h: Hud): void                                              // 매 프레임이 아니라 값이 바뀔 때만
@@ -189,7 +189,7 @@ export type BattleCtl = {
   quit(): void          // 포기 → A가 결과 화면(result)으로 간다
   adReroll(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 무료 리롤 1회를 적용한다
   adSupply(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 보급 +5를 적용한다
-  fireSupport?(): void  // M3(선택, Phase 5부터 A가 넘긴다): HUD "K9 포격" 버튼. A가 열 고르기를 시작한다(전투 단계·남은 횟수 > 0일 때만 동작)
+  fireSupport?(): void  // M3(선택, Phase 5부터 A가 넘긴다): HUD "포병대 지원" 버튼. A가 열 고르기를 시작한다(전투 단계·남은 횟수 > 0일 때만 동작)
 }
 export function bindBattle(ctl: BattleCtl | null): void
 export function lobby(): void  // M3: A가 결과 화면 "생활관"에서 battle 씬을 멈춘 뒤 부른다. B가 로비를 그리고, 전투 투입하면 B가 battle 씬을 다시 시작한다(T-105)
@@ -242,7 +242,7 @@ v2에서 더한 것(2026-12-25 기준, **정확한 모양은 `src/ui/screens.ts`
 | `?fps=1` | FPS·활성 오브젝트 수 | B |
 | `?safe=1` | Safe Area 표시 | B |
 | `?guide=1` | 처음 만나는 적 안내를 이미 본 적도 다시 띄운다(`&wave=6&unlock=all`처럼 새 적이 나오는 웨이브와 함께) | A(T-136) |
-| `?support=9` | K9 포격 횟수를 정해 시작한다. 웨이브마다 채우지 않는다 | A |
+| `?support=9` | 포병대 지원 횟수를 정해 시작한다. 웨이브마다 채우지 않는다 | A |
 | `?rank=4` / `?spec=A` | `?deck=`로 주는 카드의 계급(1 이등병~4 병장)과 특기 | A |
 | `?training=1` / `&step=5` | `?scene=battle`과 함께: 훈련을 연다. `step`은 1~10단계 | A(T-138) |
 | `?coach=1` / `?coach=0` | 첫 판 말풍선을 늘 켠다 / 말풍선·훈련·병사 소개를 끈다 | A(T-130) |

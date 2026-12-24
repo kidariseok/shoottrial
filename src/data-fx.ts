@@ -462,14 +462,109 @@ const BRIDGE_SKY: SkyStages = [
   [0, 0xf0c98a, 0.46, 0.22],
 ]
 
+// 철책 돌파: 늦은 오후 → 노을(4~6) → 밤(7~10) → 넘어선 새벽
+const FENCE_SKY: SkyStages = [
+  [0, 0xffd59a, 0.12, 0.04],
+  [0.05, 0xffc27a, 0.16, 0.05, 0x2a1c3a],
+  [0.1, 0xffae62, 0.2, 0.06, 0x2a1c3a],
+  [0.16, 0xff8f4a, 0.34, 0.1, 0x2c1d44],
+  [0.22, 0xff7a45, 0.36, 0.1, 0x2c1d44],
+  [0.32, 0xf0685a, 0.3, 0.06, 0x221a44],
+  [0.44, 0x5a5aa8, 0.14, 0.02, 0x0e1230],
+  [0.48, 0x3c4f90, 0.12, 0, 0x0a1028],
+  [0.52, 0x34508a, 0.1, 0, 0x081024],
+  [0.48, 0x4a68a8, 0.16, 0.02, 0x081024],
+  [0.16, 0x9fb8e6, 0.32, 0.12, 0x182448],
+]
+// 완충지대: 한밤이 길게 이어진다 → 지원군이 오면 동트는 빛(11) → 적이 무너지면 붉은 새벽(12) → 해돋이(13)
+const BUFFER_SKY: SkyStages = [
+  [0.46, 0x2c4478, 0.08, 0, 0x070d20],
+  [0.48, 0x2c4478, 0.08, 0, 0x070d20],
+  [0.5, 0x2c4478, 0.08, 0, 0x070d20],
+  [0.5, 0x33508a, 0.08, 0, 0x070d20],
+  [0.52, 0x33508a, 0.1, 0, 0x070d20],
+  [0.52, 0x33508a, 0.1, 0, 0x070d20],
+  [0.54, 0x3a5490, 0.1, 0, 0x070d20],
+  [0.54, 0x3a5490, 0.1, 0, 0x070d20],
+  [0.56, 0x40589a, 0.1, 0, 0x070d20],
+  [0.56, 0x4a5fa0, 0.12, 0, 0x070d20],
+  [0.34, 0x7f8fc8, 0.3, 0.06, 0x141c3c],
+  [0.18, 0xf09a68, 0.36, 0.08, 0x2a2448],
+  [0, 0xffc978, 0.42, 0.2],
+]
+
 // 전선마다의 바닥(stages.ts StageDef.ground). bg 그림이 있으면 쓰고, 없으면 draw로 그린다(720×1560 한 장). grid는 칸 색
 // cover: 엄폐물에 얹는 눈. gate의 grid는 UI.colors 그대로다
-export type GroundId = 'gate' | 'hill' | 'bridge'
+export type GroundId = 'gate' | 'hill' | 'bridge' | 'fence' | 'buffer'
 export type CoverLook = { tint: number; snow: number; shade: number } | null
 export const GROUNDS: Record<GroundId, { bg: string; draw: boolean; sky: SkyStages; grid: { entry: number; mine: number; deployCell: number; bench: number }; alpha: number; label: string; cover: CoverLook }> = {
   gate: { bg: 'bg_gate', draw: false, sky: GATE_SKY, grid: { entry: UI.colors.entry, mine: UI.colors.mine, deployCell: UI.colors.deployCell, bench: UI.colors.bench }, alpha: ART.gridAlpha, label: UI.text.lineLabelColor, cover: null },
   hill: { bg: 'bg_hill', draw: true, sky: HILL_SKY, grid: { entry: 0x4a5f7c, mine: 0x55657e, deployCell: 0x40587a, bench: 0x26344a }, alpha: 0.28, label: '#fff1c2', cover: { tint: 0xd6e4f4, snow: 0xe9f3fd, shade: 0xa9c0d8 } },
   bridge: { bg: 'bg_bridge', draw: true, sky: BRIDGE_SKY, grid: { entry: 0x4f6472, mine: 0x5a6a70, deployCell: 0x4a5a4c, bench: 0x28323a }, alpha: 0.2, label: '#f2ead0', cover: null },
+  fence: { bg: 'bg_fence', draw: true, sky: FENCE_SKY, grid: { entry: 0x5f5a42, mine: 0x6b654a, deployCell: 0x55583f, bench: 0x2f2c24 }, alpha: 0.18, label: '#fff0cc', cover: null },
+  buffer: { bg: 'bg_buffer', draw: true, sky: BUFFER_SKY, grid: { entry: 0x4a5a58, mine: 0x55645c, deployCell: 0x47584a, bench: 0x222a2c }, alpha: 0.18, label: '#e6eefc', cover: null },
+}
+
+// 철책 돌파와 완충지대의 배경을 코드로 그릴 때 쓰는 자리와 색(battle/field.ts). 절반 크기 좌표(360×780)
+type FieldProp = readonly ['hut' | 'bags', number, number]
+type Field = {
+  w: number; h: number; seed: number; patches: number; tufts: number; stones: number
+  trenches: readonly (readonly [number, number, number])[]; craters: readonly (readonly [number, number, number])[] // [y, 왼쪽, 오른쪽], [x, y, 크기]
+  fence: { y: number; tall: number; gap: number } | null; hills: readonly { y: number; amp: number; waves: number; phase: number; color: number }[]; props: readonly FieldProp[]
+  c: Record<'soil' | 'soilDark' | 'soilLit' | 'path' | 'pathDark' | 'pathLit' | 'hole' | 'grass' | 'grassDark' | 'grassLit' | 'stone' | 'stoneLit' | 'outline' | 'wood' | 'woodDark' | 'bag' | 'bagLit' | 'wire' | 'wireDark' | 'wireLit' | 'post', number>
+}
+export const FIELDS: Record<'fence' | 'buffer', Field> = {
+  fence: {
+    w: 360, h: 780, seed: 23, patches: 90, tufts: 520, stones: 120,
+    trenches: [[236, 0, 92], [262, 268, 360], [470, 0, 60], [520, 300, 360]], craters: [[58, 330, 12], [306, 186, 14], [40, 560, 10], [322, 610, 13], [148, 300, 8]],
+    fence: { y: 138, tall: 30, gap: 62 }, hills: [], props: [['bags', 40, 214], ['bags', 322, 420], ['hut', 322, 700], ['bags', 36, 690]],
+    c: {
+      soil: 0x6f6442, soilDark: 0x5c5236, soilLit: 0x847850, path: 0x5a5138, pathDark: 0x4c4430, pathLit: 0x686044, hole: 0x342e22, grass: 0x9a8a52, grassDark: 0x5d5534, grassLit: 0xb8a564,
+      stone: 0x7c7a6c, stoneLit: 0x9c9a88, outline: 0x231f18, wood: 0x6a5436, woodDark: 0x4a3a26, bag: 0x857650, bagLit: 0x978860, wire: 0x9aa2a0, wireDark: 0x59605e, wireLit: 0xc6cecb, post: 0x707876,
+    },
+  },
+  buffer: {
+    w: 360, h: 780, seed: 31, patches: 110, tufts: 640, stones: 70,
+    trenches: [[300, 0, 70], [330, 296, 360]], craters: [[60, 210, 15], [300, 236, 13], [44, 420, 12], [326, 470, 15], [210, 178, 9], [150, 350, 10], [70, 640, 12]],
+    fence: null, hills: [], props: [['hut', 54, 150], ['bags', 316, 160], ['bags', 34, 520], ['bags', 324, 640]],
+    c: {
+      soil: 0x4a5848, soilDark: 0x3c493c, soilLit: 0x5c6b56, path: 0x47503f, pathDark: 0x3a4335, pathLit: 0x555f4b, hole: 0x262e28, grass: 0x6d8060, grassDark: 0x3c4a38, grassLit: 0x8a9c76,
+      stone: 0x6c7672, stoneLit: 0x8a9692, outline: 0x182019, wood: 0x5a4c38, woodDark: 0x3e3428, bag: 0x716a4e, bagLit: 0x857d5e, wire: 0x8f9a98, wireDark: 0x4e5856, wireLit: 0xb8c4c0, post: 0x66706c,
+    },
+  },
+}
+
+// T-147 나아가는 싸움의 연출(battle/advance.ts)
+type Dot = readonly [number, number, number, number, 'line' | 'log' | 'logDark' | 'bag' | 'bagDark' | 'bagLit' | 'roof' | 'roofLit' | 'dark' | 'gun' | 'ash'] // [x, y, 폭, 높이, 색]
+const postBags = (y: number, n: number, x0: number): Dot[] => Array.from({ length: n }, (_, k): Dot[] => [[x0 + k * 7, y, 8, 6, 'line'], [x0 + 1 + k * 7, y + 1, 6, 4, k % 3 ? 'bag' : 'bagLit'], [x0 + 1 + k * 7, y + 4, 6, 1, 'bagDark']]).flat()
+export const ADVANCE_FX = {
+  // 초소: 통나무 벽과 지붕, 총안, 앞에 두 겹 모래주머니. 도트 한 칸이 4px(64×64칸)
+  post: {
+    key: 'foe_post', size: 256, dot: 4,
+    c: { line: '#1c1712', log: '#6b5234', logDark: '#4b3823', bag: '#8a7a54', bagDark: '#665a3d', bagLit: '#a29166', roof: '#4d5340', roofLit: '#687056', dark: '#14110d', gun: '#4a5258', ash: '#35302a' } as Record<Dot[4], string>,
+    frames: [
+      [
+        [8, 10, 48, 36, 'line'], [10, 12, 44, 32, 'log'], ...[17, 23, 29, 35, 41].map((y): Dot => [10, y, 44, 1, 'logDark']), [10, 12, 2, 32, 'logDark'], [52, 12, 2, 32, 'logDark'],
+        [4, 6, 56, 10, 'line'], [6, 8, 52, 6, 'roof'], [6, 8, 52, 2, 'roofLit'], ...[14, 24, 34, 44].map((x): Dot => [x, 8, 1, 6, 'line']),
+        [18, 24, 28, 9, 'line'], [20, 26, 24, 5, 'dark'], [29, 27, 6, 14, 'line'], [30, 28, 4, 12, 'gun'],
+        ...postBags(40, 8, 3), ...postBags(45, 8, 6), ...postBags(50, 9, 0),
+      ],
+      [
+        [8, 26, 20, 20, 'line'], [10, 28, 16, 16, 'log'], [10, 33, 16, 1, 'logDark'], [10, 39, 16, 1, 'logDark'], [44, 32, 12, 14, 'line'], [46, 34, 8, 11, 'log'],
+        [24, 38, 24, 10, 'ash'], [28, 34, 5, 12, 'line'], [29, 35, 3, 10, 'logDark'], [34, 40, 16, 4, 'line'], [35, 41, 14, 2, 'log'], [14, 42, 14, 5, 'line'], [15, 43, 12, 3, 'roof'],
+        ...postBags(45, 3, 3), ...postBags(47, 2, 44), ...postBags(51, 4, 0), ...postBags(51, 3, 40), [30, 50, 8, 4, 'ash'],
+      ],
+    ] as readonly (readonly Dot[])[],
+  },
+  // 우리 깃발: 실제 깃발이 아니라 부대 신호기처럼 단순한 색 띠다
+  flag: { dx: 34, dy: 40, pole: 178, w: 96, h: 58, strips: 12, sway: 9, waveHz: 0.9, riseSec: 1.1, c: { outline: 0x14201c, pole: 0xc9d2cf, cloth: 0x2f8f72, shade: 0x277b62, band: 0xffe9a8 } },
+  step: { hz: 5, lift: 9 },
+  heli: { color: 0x04080f, alpha: 0.42, over: 260, ms: 3400, drift: 60, turns: 9, flight: [[330, 0, 1.25], [130, 420, 1], [560, 700, 1.05]] as readonly (readonly [number, number, number])[] },
+  sun: {
+    key: 'sun_glow', size: 256, w: 1500, from: -320, to: -40, alpha: 0.95, ms: 3200, reach: 1900, sweep: 3, ray: 0xffd890,
+    stops: [[0, 'rgba(255,246,214,1)'], [0.14, 'rgba(255,226,150,0.9)'], [0.4, 'rgba(255,176,92,0.38)'], [1, 'rgba(255,150,70,0)']] as readonly (readonly [number, string])[],
+    rays: [[-46, 5, 0.1], [-28, 7, 0.13], [-9, 5, 0.12], [8, 8, 0.14], [27, 5, 0.12], [45, 7, 0.1]] as readonly (readonly [number, number, number])[],
+  },
 }
 
 // bg_hill 그림이 없을 때 코드로 그리는 눈마루 고지(battle/hill.ts). 절반 크기 좌표(360×780). 자리와 크기는 모두 여기 있다

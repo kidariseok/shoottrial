@@ -1083,7 +1083,7 @@ export function result(
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
-  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? `작전 성공 — ${placeOf(front)} 사수` : `작전 실패 — ${placeOf(front)} 함락`
+  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? `작전 성공 — ${stageOf(front).words?.won ?? `${placeOf(front)} 사수`}` : `작전 실패 — ${stageOf(front).words?.lost ?? `${placeOf(front)} 함락`}`
 
   const body = document.createElement('div')
   body.className = 'modal-body'
@@ -1480,7 +1480,8 @@ export function enemyGuide(items: EnemyGuideItem[] | null, onClose?: () => void)
   for (const it of items) {
     const row = el('div', 'enemy-guide-row')
     const img = el('span', 'enemy-guide-img')
-    img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    if (artKeys.size === 0 || artKeys.has(it.img)) img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    else img.textContent = it.name.split(' ').at(-1)![0]! // 아직 그림이 없는 적
     const text = el('div', 'enemy-guide-text')
     text.append(el('b', '', it.name), el('span', '', it.act), el('span', 'enemy-guide-tip', it.tip))
     row.append(img, text)

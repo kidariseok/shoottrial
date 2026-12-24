@@ -373,7 +373,7 @@ export function commandView(id: CommandId, h: Hud): CommandView {
       const aiming = h.aiming === 'build'
       return {
         label: aiming ? '취소' : '엄폐물',
-        sub: aiming ? '칸을 누르기' : cost(h.buildCost, '보급'),
+        sub: aiming ? '칸을 누르기' : h.buildCost === 0 ? '무료' : cost(h.buildCost, '보급'),
         ready: aiming || (h.phase === 'prep' && h.supply >= (h.buildCost ?? 0)),
         aiming,
       }

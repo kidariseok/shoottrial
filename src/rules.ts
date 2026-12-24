@@ -48,11 +48,11 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   SAPPER,
   SUPPRESS,
   type Mods,
-  ENEMY_KEYS, AIR, HEAVY, HIDE, TANK,
+  ENEMY_KEYS, AIR, HEAVY, HIDE, POST, TANK,
 } from './data'
 import { levelMult } from './career'
 import { FRONT_UNLOCKS } from './data-career'
-import { BLIZZARD, STAGE1, WAVES, type StageDef, type Wind } from './stages'
+import { BLIZZARD, STAGE1, WAVES, type Leg, type StageDef, type WaveDef, type Wind } from './stages'
 
 export type Unit = { card: CardKey; rank: number; spec?: Specialty; copies?: number } // copies: 겹친 장수. 없으면 그 계급이 되는 데 드는 장수로 본다
 export type Cell = { x: number; y: number; free: boolean }
@@ -199,8 +199,29 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
       t += gap
     }
   }
-  return out
+  // 적 초소는 난수를 쓰지 않고 맨 앞에 붙인다: 웨이브가 시작될 때 이미 서 있다
+  return def.post > 0 ? [{ t: 0, col: POST.col, type: 'post' }, ...out] : out
 }
+
+// ---- T-147 나아가는 싸움 ----
+
+// 이 웨이브를 싸우는 땅. 나아가지 않는 전선은 null
+export const legOf = (stage: Pick<StageDef, 'legs'>, wave: number): Leg | null => stage.legs?.filter((l) => l.from <= wave).at(-1) ?? null
+// 이 웨이브를 준비하러 새 땅으로 나아가는가(첫 땅에는 이미 서 있다)
+export const marchTo = (stage: Pick<StageDef, 'legs'>, wave: number): Leg | null => (wave > 1 ? stage.legs?.find((l) => l.from === wave) ?? null : null)
+export const rubbleOf = (stage: Pick<StageDef, 'legs' | 'rubble'>, wave: number): Leg['rubble'] => legOf(stage, wave)?.rubble ?? stage.rubble
+// 지금 땅에 아직 부수지 않은 초소가 서 있는가(그 땅의 마지막 웨이브에 싸운다)
+export function postAhead(stage: Pick<StageDef, 'legs' | 'waves'>, wave: number): boolean {
+  const end = stage.legs?.find((l) => l.from > wave)?.from ?? (stage.legs ? stage.waves.length + 1 : wave + 1)
+  return stage.waves.slice(wave - 1, end - 1).some((w) => w.post > 0)
+}
+// 전원 돌격: 나올 적이 다 나왔고 초소만 남았으면 그 초소
+export function chargeAt<T extends { type: EnemyType; hp: number; gone: boolean }>(enemies: readonly T[], allOut: boolean): T | null {
+  const live = enemies.filter((e) => e.hp > 0 && !e.gone)
+  return allOut && live.length > 0 && live.every((e) => e.type === 'post') ? live[0]! : null
+}
+// 총공세의 다음 파도: at초부터 나온다
+export const surgePlan = (def: WaveDef, rand: () => number, at: number): SpawnEvent[] => spawnPlan(1, rand, true, [def]).map((ev) => ({ ...ev, t: ev.t + at }))
 
 // board.ts(phaser)를 import할 수 없어 여기서 정의한다. board.ts의 Zone과 같은 모양이다
 export type FlowPhase = 'prep' | 'fight' | 'settle'
@@ -1074,7 +1095,8 @@ export function focusTarget<T extends Foe>(ally: Pos, enemies: T[], range: numbe
 
 // 오래 멈춰 쏜 적의 줄어든 사거리(칸). 붙어 싸우는 거리보다 짧아지지 않는다
 export function pressRange(type: EnemyType, held: number): number {
-  const { range } = ENEMIES[type]
+  const { range, speed } = ENEMIES[type]
+  if (speed === 0) return range // 초소는 다가올 수 없으니 사거리가 줄지 않는다
   return Math.min(range, Math.max(COMBAT.meleeReach, range - Math.max(0, held - ENEMY_COMBAT.pressAfter) * ENEMY_COMBAT.pressRate))
 }
 
@@ -1193,7 +1215,7 @@ export function gunMult(card: CardKey, type: EnemyType, sameCol = false): number
 }
 // 위에서 떨어지는 정예의 포탄은 전차의 정면 장갑을 지나친다
 export const topMult = (type: EnemyType): number => type === 'tank' ? ELITE.top : 1
-export const isHeavy = (type: EnemyType): boolean => HEAVY.includes(type)
+export const isHeavy = (type: EnemyType): boolean => type === 'post' || (HEAVY as readonly EnemyType[]).includes(type)
 // "전차 2대 · 장갑차 1대". 없으면 빈 글
 export function heavyText(types: readonly EnemyType[]): string { // 이름과 수는 줄이 바뀌어도 붙어 다닌다(\u00a0)
   return (['tank', 'boss'] as const).map((k) => ({ k, n: types.filter((t) => t === k).length })).filter(({ n }) => n > 0).map(({ k, n }) => `${ENEMIES[k].name}\u00a0${n}대`).join(' · ')

@@ -118,7 +118,7 @@ export function nextGoal(s: Progress, unlocked: readonly CardKey[], front = fron
   const next = nextUnlock(unlocked, front)
   if (next) return { text: `${UNLOCK.atWave}웨이브에 도달하면 ${CARDS[next].name}`, unit: '해금한 병과', now: unlocked.length, of: CARD_KEYS.length }
   const waves = stageOf(front).waves.length
-  if (!frontDone(s, front)) return { text: `${FRONTS[front]!.name}에서 ${waves}웨이브 막아 내기`, unit: '막아 낸 웨이브', now: heldOf(s)[front]!, of: waves }
+  if (!frontDone(s, front)) return { text: stageOf(front).legs ? `${FRONTS[front]!.name}: ${waves}웨이브까지 나아가기` : `${FRONTS[front]!.name}에서 ${waves}웨이브 막아 내기`, unit: '막아 낸 웨이브', now: heldOf(s)[front]!, of: waves }
   const elite = ELITES[front]!
   const proven = elitesOf(s)
   if (!proven.includes(elite.id)) return { text: `${proofText(elite.lines)} 이기면 ${elite.name}`, unit: '증명한 정예 병과', now: proven.length, of: ELITES.length }
