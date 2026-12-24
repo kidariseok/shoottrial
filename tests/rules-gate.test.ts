@@ -144,7 +144,7 @@ describe('기관총사수와 공병', () => {
 
   it('정보창이 새 보직의 수치와 계급 능력을 보여 준다', () => {
     const mg = new Map(unitInfoRows({ card: 'mg', rank: 4, spec: 'A' }))
-    expect(mg.get('사거리')).toBe('4칸')
+    expect(mg.get('사거리')).toBe('5칸')
     expect(mg.get('한 발 제압')).toContain('모래주머니 뒤')
     expect(mg.has('상병 능력') && mg.has('병장 능력')).toBe(true)
     const eng = new Map(unitInfoRows({ card: 'engineer', rank: 1 }))

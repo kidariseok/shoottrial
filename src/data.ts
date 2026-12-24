@@ -59,7 +59,7 @@ export const CARDS: Record<
   mortar: { name: '박격포병', initial: '박', color: 0x808046, cost: 3, hp: 70, atk: 45, interval: 3, range: 8 },
   antitank: { name: '대전차병', initial: '대', color: 0x6a7992, cost: 3, hp: 80, atk: 100, interval: 4, range: 5 },
   signal: { name: '통신병', initial: '통', color: 0x4c9c9a, cost: 2, hp: 80, atk: 0, interval: 0, range: 1 },
-  mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 110, atk: 7, interval: 0.35, range: 4 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
+  mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 150, atk: 7, interval: 0.35, range: 5 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
   engineer: { name: '공병', initial: '공', color: 0x7a8a4e, cost: 2, hp: 110, atk: 0, interval: 2, range: 1 }, // interval마다 모래주머니 수리(ENGINEER)
 }
 
