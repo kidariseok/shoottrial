@@ -1,8 +1,10 @@
 // 다시 할 이유(T-140): 왜 졌는지와 다음 목표를 고른다. 화면·저장 없이 계산만 한다
 import { AIM_TIP, CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
+import { daysLeft, elitesOf, frontDone, frontOf, frontOpen, frontsDone, heldOf, type Gain } from './career'
+import { CAREER, ELITES, FRONTS, type EliteId, type MedalId } from './data-career'
 import { newEnemies, nextUnlock, type PlayRun } from './rules'
 import type { Save } from './save'
-import { WAVES } from './stages'
+import { stageOf, WAVES } from './stages'
 
 // 저지선을 잃은 사건. 전투가 아직 남기지 않는 버전의 기록도 읽으므로 모양을 직접 확인한다
 type AnyEvent = { e: string; wave?: unknown; col?: unknown; type?: unknown }
@@ -62,10 +64,10 @@ function answer(enemy: EnemyType, unlocked: readonly CardKey[]): CardKey | undef
 }
 
 // 실제로 뚫은 적(by)을 알면 그 적부터, 모르면 그 웨이브에 처음 나온 적, 많이 나온 적 순으로 보고 지금 할 수 있는 대응 하나를 고른다
-export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: readonly CardKey[], by: readonly EnemyType[] = []): string | null {
-  const def = WAVES[wave - 1]
+export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: readonly CardKey[], by: readonly EnemyType[] = [], waves = WAVES): string | null {
+  const def = waves[wave - 1]
   if (!def) return null
-  const fresh = newEnemies(wave)
+  const fresh = newEnemies(wave, [], waves)
   const byCount = ENEMY_KEYS.filter((k) => def[k] > 0 && !fresh.includes(k)).sort((a, b) => def[b] - def[a])
   for (const enemy of [...by, ...fresh, ...byCount]) {
     // 어떤 적이 뚫었는지 모르면서 그 적 탓인 것처럼 적지 않는다
@@ -103,20 +105,68 @@ export const clock = (sec: number): string => (sec < 60 ? `${Math.round(sec)}초
 // 다음 목표 하나. now/of는 진행 막대, unit은 막대 옆에 적는 말이다
 export type Goal = { text: string; unit: string; now: number; of: number; done?: true } // done: 더 남은 목표가 없다
 export const goalLabel = (g: Goal): string => (g.done ? '목표 달성' : '다음 목표')
-type Progress = Pick<Save, 'bestWave' | 'wins' | 'bestLines' | 'wonWith'>
+type Progress = Pick<Save, 'bestWave' | 'wins' | 'bestLines' | 'wonWith' | 'held' | 'front' | 'elites'>
 
-// 해금 → 완주 → 저지선을 더 남기기 → 다른 편성. 최고 웨이브는 "도달"이라 막아 낸 웨이브는 하나 적다
-export function nextGoal(s: Progress, unlocked: readonly CardKey[]): Goal {
-  const next = nextUnlock(unlocked)
+// 받침이 ㄹ이거나 없으면 "로", 아니면 "으로"
+const toward = (word: string): string => {
+  const last = (word.charCodeAt(word.length - 1) - 0xac00) % 28
+  return word + (last === 0 || last === 8 ? '로' : '으로')
+}
+
+// 해금 → 그 전선 완주 → 정예 증명 → 다음 전선 → 다른 편성. front: 싸운 전선. 생략하면 이번에 나갈 전선
+export function nextGoal(s: Progress, unlocked: readonly CardKey[], front = frontOf(s)): Goal {
+  const next = nextUnlock(unlocked, front)
   if (next) return { text: `${UNLOCK.atWave}웨이브에 도달하면 ${CARDS[next].name}`, unit: '해금한 병과', now: unlocked.length, of: CARD_KEYS.length }
-  const waves = WAVES.length
-  if (!s.wins) return { text: `${waves}웨이브를 막아 내기`, unit: '막아 낸 웨이브', now: Math.min(waves - 1, Math.max(0, s.bestWave - 1)), of: waves }
-  const left = s.bestLines ?? 0
-  if (left < LAYOUT.cols) return { text: left > 0 ? `저지선 ${left}개 넘게 남기고 이기기` : '저지선을 남기고 이기기', unit: '남긴 저지선', now: left, of: LAYOUT.cols }
+  const waves = stageOf(front).waves.length
+  if (!frontDone(s, front)) return { text: `${FRONTS[front]!.name}에서 ${waves}웨이브 막아 내기`, unit: '막아 낸 웨이브', now: heldOf(s)[front]!, of: waves }
+  const elite = ELITES[front]!
+  const proven = elitesOf(s)
+  if (!proven.includes(elite.id)) return { text: `저지선 ${elite.lines}개 이상 남기고 이기면 ${elite.name}`, unit: '증명한 정예 병과', now: proven.length, of: ELITES.length }
+  const far = frontsDone(s)
+  if (far !== front && frontOpen(s, far)) return { text: `${toward(FRONTS[far]!.name)} 나아가기`, unit: '끝낸 전선', now: far, of: FRONTS.length }
   const won = CARD_KEYS.filter((c) => s.wonWith?.includes(c)).length
   const all = { unit: '함께 이긴 병과', now: won, of: CARD_KEYS.length }
   return won < all.of ? { text: '다른 편성으로 이기기', ...all } : { text: '모든 병과와 함께 이겼습니다', ...all, done: true }
 }
+
+// 그 전선에서 도달해 본 웨이브. 저장에는 막아 낸 수만 있다. 하나도 못 막았으면 견줄 기록이 없는 것으로 본다
+export function reachedOf(s: Progress, front: number): number {
+  const held = heldOf(s)[front]!
+  return held && Math.min(CAREER.waves, held + 1)
+}
+
+// 날이 줄지 않은 까닭과 다음에 할 일. s: 이번 판을 더한 저장, held: 이번 판에 막아 낸 웨이브
+export function stillText(s: Progress, front: number, held: number): string {
+  if (frontDone(s, front)) {
+    const far = frontsDone(s)
+    const todo = far >= FRONTS.length ? '전쟁은 이미 끝났습니다.' : frontOpen(s, far) ? `${toward(FRONTS[far]!.name)} 나아가면 줄어듭니다.` : `다음 전선 ${josa(FRONTS[far]!.name, '은', '는')} 준비 중입니다.`
+    return `이미 끝낸 전선이라 날이 줄지 않습니다. ${todo}`
+  }
+  const next = heldOf(s)[front]! + 1
+  const days = CAREER.dayPerWave + (next === CAREER.waves ? CAREER.dayPerFront : 0)
+  return `${held > 0 ? '이미 막아 본 웨이브라 날이 줄지 않았습니다.' : '막아 낸 웨이브가 없습니다.'} ${next}웨이브를 막으면 ${days}일이 줄어듭니다.`
+}
+
+// 결과 화면에서 한 장씩 축하할 처음 있는 일. done: 끝낸 전선 수(CAREER_RANKS의 순서)
+export type Moment =
+  | { kind: 'rank'; done: number }
+  | { kind: 'medal'; id: MedalId }
+  | { kind: 'elite'; id: EliteId }
+  | { kind: 'front'; front: number; open: boolean }
+export function momentsOf(after: Progress, c: { gain: Gain; medals: readonly MedalId[]; elite: EliteId | null }): Moment[] {
+  const done = frontsDone(after)
+  return [
+    ...(c.gain.rank ? [{ kind: 'rank', done } as const] : []),
+    ...c.medals.map((id) => ({ kind: 'medal', id }) as const),
+    ...(c.elite ? [{ kind: 'elite', id: c.elite } as const] : []),
+    ...(c.gain.rank && done < FRONTS.length ? [{ kind: 'front', front: done, open: frontOpen(after, done) } as const] : []),
+  ]
+}
+// 이번 판 앞뒤의 남은 날
+export const daySpan = (before: Progress, gain: Gain): { from: number; to: number } => ({ from: daysLeft(before), to: daysLeft(before) - gain.days })
+
+// 결과 화면 제목에 쓰는 땅 이름. "철책 돌파 사수"가 되지 않게 한다
+export const placeOf = (front: number): string => FRONTS[front]!.name.replace(' 돌파', '')
 
 // 아직 함께 이기지 않은 병과. 첫 승리 전에는 모두 해당해 뜻이 없으므로 비운다
 export const notWonWith = (s: Progress): CardKey[] => (s.wins ? CARD_KEYS.filter((c) => !s.wonWith?.includes(c)) : [])

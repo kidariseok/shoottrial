@@ -1,7 +1,9 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
-import { betterText, clock, lossText, nextGoal, notWonWith, goalLabel, recordText, waveAdvice, worstWave } from '../src/goals'
+import { frontOpen, frontsDone, proveElite, recordHeld } from '../src/career'
+import { CAREER, CAREER_RANKS, ELITES, FRONTS } from '../src/data-career'
+import { betterText, clock, daySpan, lossText, momentsOf, nextGoal, notWonWith, goalLabel, placeOf, reachedOf, recordText, stillText, waveAdvice, worstWave } from '../src/goals'
 import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
 
@@ -105,21 +107,32 @@ describe('다음 목표', () => {
   })
 
   it('다 해금한 예전 저장은 완주가 목표다. 10웨이브에서 진 것은 막아 낸 것이 아니다', () => {
-    expect(nextGoal(parseSave(JSON.stringify(old)), ALL)).toEqual({ text: '10웨이브를 막아 내기', unit: '막아 낸 웨이브', now: 6, of: 10 })
-    expect(nextGoal({ ...old, bestWave: 10 }, ALL)).toMatchObject({ text: '10웨이브를 막아 내기', now: 9 })
+    expect(nextGoal(parseSave(JSON.stringify(old)), ALL)).toEqual({ text: '위병소에서 10웨이브 막아 내기', unit: '막아 낸 웨이브', now: 6, of: 10 })
+    expect(nextGoal({ ...old, bestWave: 10 }, ALL)).toMatchObject({ text: '위병소에서 10웨이브 막아 내기', now: 9 })
   })
 
-  it('첫 승리 뒤에는 저지선을 더 남기기, 하나도 안 잃으면 다른 편성이다', () => {
-    const first = recordWin(old, 3, ['rifle', 'mg'])
-    expect(nextGoal(first, ALL)).toEqual({ text: '저지선 3개 넘게 남기고 이기기', unit: '남긴 저지선', now: 3, of: 5 })
+  it('첫 승리 뒤에는 정예 증명, 그다음은 열린 다음 전선이거나 다른 편성이다', () => {
+    const first = recordWin(old, ELITES[0].lines - 1, ['rifle', 'mg'])
+    expect(nextGoal(first, ALL, 0)).toEqual({ text: '저지선 3개 이상 남기고 이기면 특임대원', unit: '증명한 정예 병과', now: 0, of: ELITES.length })
     const clean = recordWin(first, 5, ['rifle', 'cook'])
-    expect(nextGoal(clean, ALL)).toEqual({ text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: 3, of: 12 })
+    const next = nextGoal(clean, ALL, 0)
+    expect(next).toEqual(frontOpen(clean, 1)
+      ? { text: `${FRONTS[1].name}로 나아가기`, unit: '끝낸 전선', now: 1, of: FRONTS.length }
+      : { text: '다른 편성으로 이기기', unit: '함께 이긴 병과', now: 3, of: 12 })
     expect(clean).toMatchObject({ wins: 2, bestLines: 5, bestWave: 7, runs: 1 })
     expect(recordWin(clean, 1, []).bestLines).toBe(5)
   })
 
+  it('다른 전선에서는 그 전선의 해금과 진행을 본다', () => {
+    const s: Save = { ...old, held: [10, 3, 0, 0, 0], elites: [], wins: 1 }
+    expect(nextGoal(s, [...UNLOCK.base, 'mg', 'antitank', 'cook'], 1).text).toBe('5웨이브에 도달하면 공병')
+    expect(nextGoal(s, [...UNLOCK.base, 'mg', 'antitank', 'cook'], 0).text).toContain('특임대원') // 위병소에서 열 것은 다 열었다
+    expect(nextGoal(s, ALL, 1)).toMatchObject({ text: '눈마루 고지에서 10웨이브 막아 내기', now: 3 })
+  })
+
   it('열두 병과와 모두 이기면 다 이뤘다고 적고 같은 목표를 되풀이하지 않는다', () => {
-    const near = recordWin(old, 5, CARD_KEYS.slice(0, 8))
+    // 다음 전선이 열려 있어도 같은 답이 나오게 모든 전선을 끝낸 저장을 쓴다
+    const near: Save = { ...recordWin(old, 5, CARD_KEYS.slice(0, 8)), held: FRONTS.map(() => CAREER.waves), elites: ELITES.map((e) => e.id) }
     expect(notWonWith(near)).toEqual(CARD_KEYS.slice(8))
     expect(goalLabel(nextGoal(near, ALL))).toBe('다음 목표')
     const all = recordWin(near, 5, CARD_KEYS.slice(8))
@@ -139,5 +152,62 @@ describe('다음 목표', () => {
 describe('폭파조에게 뚫렸을 때', () => {
   it('조준하지 않는 적에게 조준을 끊으라고 하지 않는다', () => {
     expect(waveAdvice(4, ['rifle', 'blower', 'sniper'], ['rifle', 'blower', 'sniper'], ['sapper'])).not.toMatch(/폭파조[이가] 조준/)
+  })
+})
+
+describe('전역까지 나아간 만큼(T-143)', () => {
+  const at = (more: Partial<Save> = {}): Save => ({ ...defaultSave(), firstRun: false, ...more })
+  // 전투가 판 끝에 하는 순서 그대로
+  const end = (before: Save, front: number, held: number, win = false, lines = 0) => {
+    const { save, gain } = recordHeld(before, front, held)
+    const proof = win ? proveElite(save, front, lines) : null
+    const after = proof ? recordWin(proof.save, lines, ['rifle']) : save
+    return { before, after, gain, elite: proof?.elite ?? null }
+  }
+
+  it('5웨이브에서 지면 네 웨이브만큼 40일이 줄고, 축하할 일은 없다', () => {
+    const r = end(at(), 0, 4)
+    expect(daySpan(r.before, r.gain)).toEqual({ from: 1000, to: 960 })
+    expect(r.gain.merit).toBe(40)
+    expect(momentsOf(r.after, { ...r, medals: [] })).toEqual([])
+  })
+
+  it('예전 저장의 첫 승리는 남은 만큼만 줄고, 진급 → 훈장 → 정예 → 다음 전선 순으로 보여 준다', () => {
+    const r = end(at({ bestWave: 7 }), 0, 10, true, 5)
+    expect(daySpan(r.before, r.gain)).toEqual({ from: 940, to: 800 })
+    expect(momentsOf(r.after, { ...r, medals: ['gate', 'first', 'intact'] })).toEqual([
+      { kind: 'rank', done: 1 }, { kind: 'medal', id: 'gate' }, { kind: 'medal', id: 'first' }, { kind: 'medal', id: 'intact' },
+      { kind: 'elite', id: 'commando' }, { kind: 'front', front: 1, open: FRONTS[1].ready },
+    ])
+  })
+
+  it('다시 이긴 판은 날이 줄지 않고 다시 축하하지 않는다. 까닭과 할 일을 말한다', () => {
+    const won = end(at(), 0, 10, true, 5).after
+    const r = end(won, 0, 10, true, 5)
+    expect(r.gain).toEqual({ days: 0, merit: 10, rank: null })
+    expect(momentsOf(r.after, { ...r, medals: [] })).toEqual([])
+    expect(stillText(r.after, 0, 10)).toBe(`이미 끝낸 전선이라 날이 줄지 않습니다. ${FRONTS[1].ready ? '눈마루 고지로 나아가면 줄어듭니다.' : '다음 전선 눈마루 고지는 준비 중입니다.'}`)
+  })
+
+  it('날이 줄지 않는 까닭은 하나도 못 막은 판과 이미 막아 본 판이 다르다', () => {
+    expect(stillText(end(at(), 0, 0).after, 0, 0)).toBe('막아 낸 웨이브가 없습니다. 1웨이브를 막으면 10일이 줄어듭니다.')
+    expect(stillText(end(at({ held: [6, 0, 0, 0, 0] }), 0, 3).after, 0, 3)).toBe('이미 막아 본 웨이브라 날이 줄지 않았습니다. 7웨이브를 막으면 10일이 줄어듭니다.')
+    expect(stillText(at({ held: [9, 0, 0, 0, 0] }), 0, 9)).toContain('10웨이브를 막으면 110일')
+    expect(stillText(at({ held: FRONTS.map(() => CAREER.waves) }), 4, 10)).toContain('전쟁은 이미 끝났습니다')
+  })
+
+  it('마지막 전선을 끝내면 진급 장만 있고 다음 전선 장은 없다. 전선마다 계급이나 호칭이 바뀐다', () => {
+    const r = end(at({ held: [10, 10, 10, 10, 9] }), 4, 10, true, 0)
+    expect(daySpan(r.before, r.gain).to).toBe(0)
+    expect(momentsOf(r.after, { ...r, medals: [] })).toEqual([{ kind: 'rank', done: 5 }])
+    expect(frontsDone(r.after)).toBe(FRONTS.length)
+    expect(new Set(CAREER_RANKS.map((c) => c.title)).size).toBe(CAREER_RANKS.length)
+  })
+
+  it('도달 기록은 전선마다 따로다', () => {
+    const s = at({ bestWave: 10, held: [10, 3, 0, 0, 0] })
+    expect([0, 1, 2].map((f) => reachedOf(s, f))).toEqual([10, 4, 0])
+    expect(recordText(reachedOf(s, 1), 6)).toBe('최고 기록 4웨이브 → 6웨이브')
+    expect(FRONTS.map((_, i) => `${placeOf(i)} 사수`)).toContain('철책 사수')
   })
 })

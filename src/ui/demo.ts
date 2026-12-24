@@ -1,5 +1,12 @@
 import { LAYOUT } from '../data'
 import { debug } from '../debug'
+import { CAREER, ELITES, MEDAL_KEYS, type EliteId } from '../data-career'
+import { proveElite, recordHeld } from '../career'
+import { medalsEarned, type RunFacts } from '../medals'
+import { defaultSave, recordWin, type Save } from '../save'
+import { frontMapBody } from './front-map'
+import { adoptSave } from './lobby'
+import { eliteIcon, medalIcon } from './medal'
 import {
   askRevive,
   banner,
@@ -106,6 +113,17 @@ function demoShop(open: boolean, supply: number): void {
 
 // uiStep 이름 → 화면. 전장을 가리지 않는지 보려고 데모 조작 바는 띄우지 않는다
 const V2_STEPS: Record<string, () => void> = {
+  medals: sheet,
+  'end-lose': () => ended({}, { wave: 5 }, { unlocked: 'mg' }), // 첫 판, 5웨이브 패배
+  'end-first': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 2, fellBefore: true }), // 예전 저장으로 첫 승리
+  'end-clean': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 5 }), // 저지선을 하나도 잃지 않았다
+  'end-quit': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 3, lines: 5 }, { gaveUp: true }),
+  'end-again': () => ended(OLD_WIN, { wave: 10, win: true, lines: 4 }), // 다시 이긴 판
+  'end-none': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 4 }), // 막아 본 웨이브까지만 막고 졌다
+  'end-hill': () => ended({ ...OLD_WIN, held: [10, 2, 0, 0, 0] }, { wave: 6, front: 1 }),
+  'map-start': () => map({ bestWave: 5 }),
+  map: () => map({ ...OLD_WIN, held: [10, 0, 0, 0, 0] }),
+  'map-far': () => map({ ...OLD_WIN, held: [10, 10, 10, 4, 0], elites: ['commando', 'k9'] }),
   fight: () => v2Fight({}),
   poor: () => v2Fight({ command: 20, focusCooldown: 4, support: 0 }),
   last: () => v2Fight({ lines: [false, false, true, false, false] }), // 마지막 저지선
@@ -158,6 +176,58 @@ const V2_STEPS: Record<string, () => void> = {
       })
     }, 100)
   },
+}
+
+// 판이 끝난 화면(T-143). 전투가 하는 순서 그대로 계산해서 넘긴다. before: 이 판 전의 저장
+function ended(before: Partial<Save>, run: Partial<RunFacts> & { wave: number }, more: { gaveUp?: boolean; unlocked?: string } = {}): void {
+  const base: Save = { ...defaultSave(), firstRun: false, training: 'done', ...before }
+  const f: RunFacts = { front: 0, win: false, held: run.wave - 1, lines: 0, squad: ['rifle', 'mg', 'sniper'], fellBefore: false, counters: 0, armor: 0, events: [], ...run }
+  if (f.win) f.held = CAREER.waves
+  adoptSave(base)
+  v2Fight({ wave: run.wave, lines: lines(f.lines), defcon: 1, phase: 'settle' })
+  const { save, gain } = recordHeld(base, f.front, f.held)
+  const proof = f.win ? proveElite(save, f.front, f.lines) : null
+  const after = proof ? recordWin(proof.save, f.lines, f.squad) : save
+  result(
+    { win: f.win, wave: run.wave, kills: 14 * run.wave, ...more, ace: { name: '문기관', card: 'mg', kills: 5 * run.wave }, career: { front: f.front, gain, medals: medalsEarned(after, f), elite: proof?.elite ?? null } },
+    () => console.log('[result] onAgain()'),
+    () => console.log('[result] onLobby()'),
+  )
+}
+
+// 생활관의 창과 같은 틀에 지도를 넣는다
+function map(before: Partial<Save>): void {
+  document.querySelector('.demo-map')?.remove()
+  const wrap = document.createElement('div')
+  wrap.className = 'ui-lobby-overlay mode-panel demo-map'
+  const card = document.createElement('div')
+  card.className = 'lobby-panel-card'
+  card.append(frontMapBody({ ...defaultSave(), ...before }, (i) => console.log('[front-map] pick(%d)', i)))
+  wrap.append(card)
+  document.getElementById('ui')?.append(wrap)
+}
+
+const OPENED = ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook']
+const OLD_WIN: Partial<Save> = { unlocked: OPENED, bestWave: 10, wins: 1, bestLines: 4, wonWith: ['rifle'], medals: { gate: 800, first: 950 }, elites: ['commando'], held: [10, 0, 0, 0, 0] }
+
+// 훈장 14개와 정예 5종을 받은 것·못 받은 것, 세 크기로 한 화면에 모은다(?scene=ui&uiStep=medals)
+function sheet(): void {
+  const root = document.getElementById('ui')
+  if (!root) return
+  const box = document.createElement('div')
+  box.className = 'demo-medals'
+  const row = (px: number, nodes: HTMLElement[]): void => {
+    const line = document.createElement('div')
+    for (const n of nodes) n.style.width = `${px}px`
+    line.append(...nodes)
+    box.append(line)
+  }
+  row(160, MEDAL_KEYS.map((id) => medalIcon(id)))
+  row(48, MEDAL_KEYS.map((id) => medalIcon(id)))
+  row(72, MEDAL_KEYS.map((id) => medalIcon(id, false)))
+  const ids = ELITES.map((e): EliteId => e.id)
+  row(96, [...ids.map((id) => eliteIcon(id)), ...ids.map((id) => eliteIcon(id, false))])
+  root.append(box)
 }
 
 function v2Fight(over: Partial<Hud>): void {

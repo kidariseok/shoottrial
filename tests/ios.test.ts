@@ -532,6 +532,6 @@ describe('T-125 무광고 iOS UI(ads / lobby / screens)', () => {
     screens.result({ win: false, wave: 3, kills: 7, gaveUp: true }, vi.fn(), vi.fn())
     expect(ui.textContent).toContain('작전 중단 — 자발적 포기')
     screens.result({ win: false, wave: 4, kills: 12, gaveUp: false }, vi.fn(), vi.fn())
-    expect(ui.textContent).toContain('작전 실패 — 저지선 붕괴, 위병소 함락')
+    expect(ui.textContent).toContain('작전 실패 — 위병소 함락')
   })
 })
