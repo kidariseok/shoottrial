@@ -5,23 +5,49 @@ import type { Save } from './save'
 import { WAVES } from './stages'
 
 // 저지선을 잃은 사건. 전투가 아직 남기지 않는 버전의 기록도 읽으므로 모양을 직접 확인한다
-type AnyEvent = { e: string; wave?: unknown; col?: unknown }
-export type LineLoss = { wave: number; lost: number; col: number | null } // col: 가장 많이 잃은 열. 고르게 잃었으면 null
+type AnyEvent = { e: string; wave?: unknown; col?: unknown; type?: unknown }
+export type LineLoss = {
+  wave: number // 가장 많이 잃은 웨이브. 같으면 나중 웨이브
+  lost: number // 그 웨이브에서 잃은 수
+  cols: { col: number; n: number }[] // 그 웨이브에서 열마다 뚫린 횟수, 많은 순. 합은 lost와 같다
+  by: EnemyType[] // 그 웨이브에서 뚫은 적, 많은 순. 기록에 없으면 비어 있다
+  end: { wave: number; lost: number } // 진 웨이브와 거기서 잃은 수
+  total: number // 판 전체에서 잃은 수
+  revived: boolean // 저지선은 열마다 하나라, 그보다 많이 잃었으면 부활한 판이다
+}
 
-const count = (list: number[]): [number, number][] => [...new Set(list)].map((v) => [v, list.filter((x) => x === v).length])
+const count = <T>(list: readonly T[]): [T, number][] => [...new Set(list)].map((v) => [v, list.filter((x) => x === v).length])
+const isEnemy = (t: unknown): t is EnemyType => (ENEMY_KEYS as readonly unknown[]).includes(t)
 
-// 저지선을 가장 많이 잃은 웨이브. 같으면 나중 웨이브(판이 끝난 쪽)다. 사건이 없으면 null
-export function worstWave(events: readonly AnyEvent[]): LineLoss | null {
-  const losses = events.flatMap(({ e, wave, col }) => (e === 'line_lost' && typeof wave === 'number' && typeof col === 'number' ? [{ wave, col }] : []))
+// endWave: 판이 끝난 웨이브. 사건이 없으면 null
+export function worstWave(events: readonly AnyEvent[], endWave: number): LineLoss | null {
+  const losses = events.flatMap(({ e, wave, col, type }) => (e === 'line_lost' && typeof wave === 'number' && typeof col === 'number' ? [{ wave, col, type }] : []))
   const top = count(losses.map((l) => l.wave)).sort((a, b) => b[1] - a[1] || b[0] - a[0])[0]
   if (!top) return null
   const [wave, lost] = top
-  const cols = count(losses.filter((l) => l.wave === wave).map((l) => l.col)).sort((a, b) => b[1] - a[1])
-  return { wave, lost, col: cols.length === 1 || cols[0]![1] > cols[1]![1] ? cols[0]![0] : null }
+  const here = losses.filter((l) => l.wave === wave)
+  return {
+    wave,
+    lost,
+    cols: count(here.map((l) => l.col)).sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([col, n]) => ({ col, n })),
+    by: count(here.map((l) => l.type).filter(isEnemy)).sort((a, b) => b[1] - a[1]).map(([t]) => t),
+    end: { wave: endWave, lost: losses.filter((l) => l.wave === endWave).length },
+    total: losses.length,
+    revived: losses.length > LAYOUT.cols,
+  }
 }
 
-export const lossText = (l: LineLoss): string =>
-  `${l.wave}웨이브${l.col === null ? '' : ` ${l.col + 1}번째 열`}에서 저지선 ${l.lost}개를 잃었습니다.`
+// 웨이브에서 잃은 수와 열마다 뚫린 횟수를 나눠 적는다
+export function lossText({ wave, lost, cols, end, total, revived }: LineLoss): string {
+  const n = cols[0]!.n
+  const most = cols.filter((c) => c.n === n)
+  const names = `${most.map((c) => c.col + 1).join('·')}번째 열`
+  const where = cols.length === 1 ? `${lost > 1 ? '모두 ' : ''}${names}이 뚫렸습니다.` : `${names}이 ${n}번${most.length > 1 ? '씩' : '으로'} ${most.length < cols.length ? '가장 많이 ' : ''}뚫렸습니다.`
+  const out = [end.wave === wave ? `${wave}웨이브에서 저지선 ${lost}개를 잃었습니다.` : `${wave}웨이브에서 저지선을 가장 많이(${lost}개) 잃었습니다.`, where]
+  if (end.wave !== wave) out.push(end.lost > 0 ? `그 뒤 ${end.wave}웨이브에서 ${end.lost}개를 더 잃고 졌습니다.` : `판은 ${end.wave}웨이브에서 끝났습니다.`)
+  if (revived) out.push(`이 판에서 잃은 저지선은 부활 포함 ${total}개입니다.`)
+  return out.join(' ')
+}
 
 // 받침이 있으면 앞의 조사, 없으면 뒤의 조사
 export const josa = (word: string, on: string, off: string): string => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? on : off)
@@ -35,14 +61,15 @@ function answer(enemy: EnemyType, unlocked: readonly CardKey[]): CardKey | undef
   return fits.find((c) => c !== 'rifle') ?? fits[0]
 }
 
-// 그 웨이브에 처음 나온 적, 없으면 많이 나온 적부터 보고 지금 할 수 있는 대응 하나를 고른다
-export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: readonly CardKey[]): string | null {
+// 실제로 뚫은 적(by)을 알면 그 적부터, 모르면 그 웨이브에 처음 나온 적, 많이 나온 적 순으로 보고 지금 할 수 있는 대응 하나를 고른다
+export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: readonly CardKey[], by: readonly EnemyType[] = []): string | null {
   const def = WAVES[wave - 1]
   if (!def) return null
   const fresh = newEnemies(wave)
   const byCount = ENEMY_KEYS.filter((k) => def[k] > 0 && !fresh.includes(k)).sort((a, b) => def[b] - def[a])
-  for (const enemy of [...fresh, ...byCount]) {
-    const name = ENEMIES[enemy].name
+  for (const enemy of [...by, ...fresh, ...byCount]) {
+    // 어떤 적이 뚫었는지 모르면서 그 적 탓인 것처럼 적지 않는다
+    const name = `${by.includes(enemy) ? '저지선을 뚫은' : `${wave}웨이브에 나온`} ${ENEMIES[enemy].name}`
     const card = answer(enemy, unlocked)
     if (card) {
       const who = josa(CARDS[card].name, '이', '가')

@@ -1042,10 +1042,13 @@ export function result(
   const before = getLobbySave()
   const unlocked = squadUnlocked()
   const squad = squadPool(unlocked, debug.squad ?? before.squad)
-  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events)
+  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events, r.wave)
   if (loss) {
-    const advice = waveAdvice(loss.wave, unlocked, squad)
-    body.append(el('div', 'result-line result-tip result-why', [lossText(loss), advice].filter(Boolean).join(' ')))
+    const advice = waveAdvice(loss.wave, unlocked, squad, loss.by)
+    const why = el('div', 'result-line result-tip result-why')
+    why.append(el('div', '', lossText(loss)))
+    if (advice) why.append(el('div', 'result-advice', advice))
+    body.append(why)
   } else {
     const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
     if (tip) body.append(el('div', 'result-line result-tip', tip))
