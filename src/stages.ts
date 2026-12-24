@@ -112,12 +112,12 @@ export type Wind = { walk: number; fire: number }
 // 전선마다의 판(FRONTS 순서, V2-DESIGN §6.9). 아직 없는 전선은 위병소 표를 쓴다. 전선을 더하면 data-career.ts의 ready도 켠다
 // legs: 나아가며 싸우는 땅들. surges: 마지막 웨이브에 준비 없이 이어지는 파도
 // ground: 배경과 하늘(data-fx.ts의 GROUNDS). blizzard: 눈보라가 부는 웨이브 번호. lanes: 열마다 진입로의 걸음 배율
-export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain'; ground: 'gate' | 'hill' | 'bridge' | 'fence' | 'buffer'; blizzard: readonly number[]; lanes: readonly number[]; legs?: readonly Leg[]; surges?: readonly WaveDef[] }
+export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain'; ground: 'gate' | 'hill' | 'bridge' | 'fence' | 'buffer'; blizzard: readonly number[]; lanes: readonly number[]; legs?: readonly Leg[]; surges?: readonly WaveDef[]; words?: { line: string; won: string; lost: string } } // words: 나아가는 전선의 말. 없으면 방어선·사수·함락
 export const STAGES: readonly StageDef[] = [
   { waves: WAVES, rubble: RUBBLE, weather: 'none', ground: 'gate', blizzard: [], lanes: DRY },
   { waves: HILL_WAVES, rubble: HILL_RUBBLE, weather: 'snow', ground: 'hill', blizzard: [4, 7, 9], lanes: DRY },
   { waves: BRIDGE_WAVES, rubble: BRIDGE_RUBBLE, weather: 'rain', ground: 'bridge', blizzard: [], lanes: FORD },
-  { waves: FENCE_WAVES, rubble: FENCE_LEGS[0]!.rubble, weather: 'none', ground: 'fence', blizzard: [], lanes: DRY, legs: FENCE_LEGS },
-  { waves: BUFFER_WAVES, rubble: BUFFER_RUBBLE, weather: 'none', ground: 'buffer', blizzard: [], lanes: DRY, surges: BUFFER_SURGES },
+  { waves: FENCE_WAVES, rubble: FENCE_LEGS[0]!.rubble, weather: 'none', ground: 'fence', blizzard: [], lanes: DRY, legs: FENCE_LEGS, words: { line: '철책 돌파 출발선', won: '철책 돌파', lost: '철책 앞에서 후퇴' } },
+  { waves: BUFFER_WAVES, rubble: BUFFER_RUBBLE, weather: 'none', ground: 'buffer', blizzard: [], lanes: DRY, surges: BUFFER_SURGES, words: { line: '완충지대 출발선', won: '완충지대 확보', lost: '완충지대에서 후퇴' } },
 ]
 export const stageOf = (front: number): StageDef => STAGES[front] ?? STAGES[0]!

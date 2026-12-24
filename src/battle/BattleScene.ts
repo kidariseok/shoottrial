@@ -390,7 +390,7 @@ export class BattleScene extends Scene {
     this.board = createBoard(this, {
       dy,
       ground: this.stage.ground,
-      line: `${FRONTS[this.front]!.name} ${UI.text.line}`,
+      line: this.stage.words?.line ?? `${FRONTS[this.front]!.name} ${UI.text.line}`,
       keep: this.training,
       name: (card) => card === 'rifle' ? sv.name || ROOKIE.name : CHARACTERS[card].name,
       onSpecialty: (unit, done) => this.chooseSpecialty(unit, done),
