@@ -21,6 +21,7 @@ export interface DebugConfig {
   uiStep?: string
   coach?: boolean // ?coach=1|0: 첫 판 안내를 늘 켜거나 끈다. 없으면 저장된 첫 판 여부를 따른다
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
+  squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다
 }
 
 export function parseDeck(val: string): DeckItem[] {
@@ -79,6 +80,7 @@ export function parseDebugParams(search: string): DebugConfig {
   const coachParam = params.get('coach')
   const coach = coachParam === null ? undefined : coachParam === '1'
   const orders = params.get('orders')?.split(',').filter(Boolean)
+  const squad = params.get('squad')?.split(',').map((s) => s.trim()).filter(Boolean)
 
   return {
     scene,
@@ -96,6 +98,7 @@ export function parseDebugParams(search: string): DebugConfig {
     uiStep,
     coach,
     orders,
+    squad,
   }
 }
 
