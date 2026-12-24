@@ -30,7 +30,7 @@ export type Enemy = {
   dogMoved: boolean
   shocked: boolean
   supp: Suppression // v2 §3 제압
-  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다)
+  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line; ring: GameObjects.Ellipse } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다)
   held: number // 이번 출현에서 멈춰 쏜 누적 초(rules.pressRange)
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
   view: GameObjects.Container
@@ -69,23 +69,12 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
       s.setTint(ART.dogPlusTint)
       view.setData('tint', ART.dogPlusTint) // 피격 틴트가 끝나면 이 색으로 돌아간다
     }
-    if (ENEMIES[ev.type].tint !== undefined) {
-      s.setTint(ENEMIES[ev.type].tint!)
-      view.setData('tint', ENEMIES[ev.type].tint)
-    }
   } else {
     const body = scene.add.rectangle(0, 0, size, size, ENEMIES[ev.type].color)
     if (ev.type === 'dogPlus') body.setStrokeStyle(UI.enemyStroke, UI.colors.dogPlusStroke) // 강화 군견: 흰 테두리
     view.add(body)
   }
   view.setData('base', key)
-  if (ENEMIES[ev.type].tint !== undefined) {
-    const role = UI.enemyRole
-    view.add(scene.add.text(0, -size / 2 - role.gap, ENEMIES[ev.type].name, {
-      fontFamily: UI.text.fontFamily, fontSize: `${role.fontPx}px`, color: role.color, backgroundColor: role.background,
-    }).setOrigin(0.5))
-    if (ev.type === 'shield') view.add(scene.add.rectangle(0, size * role.shieldY, size * role.shieldWidth, size * role.shieldHeight, ENEMIES.shield.color, role.alpha).setStrokeStyle(UI.enemyStroke, ART.dogPlusTint))
-  }
   const serial = (scene.data.get('motionSerial') as number | undefined) ?? 0
   scene.data.set('motionSerial', serial + 1)
   setupMotion(view, key, motionPhase(debug.seed, serial), 1)
@@ -120,6 +109,7 @@ export function hurtEnemy(scene: Scene, e: Enemy, base: number): void {
 // 예고를 취소한다(끊기·이동·제거)
 export function dropAim(e: Enemy): void {
   e.aim?.mark.destroy()
+  e.aim?.ring.destroy()
   e.aim = null
 }
 
@@ -144,7 +134,7 @@ export function counter(scene: Scene, e: Enemy): boolean {
   return true
 }
 
-// 예고 표시: RPG는 떨어질 자리의 원, 지정사수는 조준선
+// 예고 표시: RPG는 떨어질 자리의 원, 지정사수는 조준선. 눌러야 할 적에게는 붉은 고리를 두른다
 function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
   const { aim } = V2_FX
   const p = ctx.board.toScreen(foe.col, foe.y)
@@ -152,7 +142,9 @@ function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
   const mark = r > 0
     ? ctx.scene.add.ellipse(p.x, p.y, r, r, aim.color, aim.fill).setStrokeStyle(aim.lineW, aim.color, aim.line)
     : ctx.scene.add.line(0, 0, e.view.x, e.view.y, p.x, p.y, aim.color, aim.line).setOrigin(0, 0).setLineWidth(aim.sniperW)
-  e.aim = { col: foe.col, y: foe.y, mark: mark.setDepth(UI.fx.fxDepth) }
+  const ring = ctx.scene.add.ellipse(0, 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
+  e.view.add(ring)
+  e.aim = { col: foe.col, y: foe.y, mark: mark.setDepth(UI.fx.fxDepth), ring }
 }
 
 // 로켓 착탄: 폭심은 전부, 가장자리는 일부. 모래주머니 뒤는 덜 다치지만 엄폐물이 두 배로 부서진다
@@ -247,7 +239,13 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
       if (!attack.fire && !e.aim && aimStarts(e.type, e.ready)) startAim(ctx, e, foe)
-      if (e.aim) e.aim.mark.setAlpha(V2_FX.aim.alphaFrom + (V2_FX.aim.alphaTo - V2_FX.aim.alphaFrom) * (1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))) // 쏠 때가 가까울수록 진해진다
+      if (e.aim) {
+        // 쏠 때가 가까울수록 진해지고 고리가 조여 든다
+        const near = 1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1)
+        const { alphaFrom, alphaTo, ringFrom } = V2_FX.aim
+        e.aim.mark.setAlpha(alphaFrom + (alphaTo - alphaFrom) * near)
+        e.aim.ring.setScale(ringFrom + (1 - ringFrom) * near)
+      }
       if (attack.fire) {
         const sound = BATTLE_AUDIO.enemy[e.type]
         if (sound) playSfx(sound)

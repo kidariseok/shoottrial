@@ -1,5 +1,5 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import {
+import { COACH,
   ABILITY,
   ART,
   BATTLE,
@@ -628,6 +628,20 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
     return `enemy_${e.id}_${state === 'act' ? e.act : state === 'move' ? e.move : state}`
   }
   return `${kind}_${who}_${state}`
+}
+
+// 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
+export type CoachId = keyof typeof UI.text.coach
+export function coachId(s: { phase: FlowPhase; wave: number; bench: number; deployed: number; aims: number; countered: boolean }): CoachId | null {
+  if (s.phase === 'prep') {
+    if (s.wave === 2) return 'build'
+    if (s.wave > 1) return null
+    if (s.bench > 0) return 'place'
+    return s.deployed > 1 ? 'go' : 'buy' // 신병 1명은 처음부터 서 있다
+  }
+  if (s.phase !== 'fight' || s.aims === 0) return null
+  if (!s.countered) return 'counter'
+  return s.aims >= COACH.crowd ? 'cover' : null
 }
 
 // 반복 재생하는 애니메이션 키(대기·걷기·달리기·가스). 나머지는 1회

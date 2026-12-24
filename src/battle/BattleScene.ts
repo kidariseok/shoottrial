@@ -1,8 +1,8 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playBgm, playSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -58,6 +58,9 @@ export class BattleScene extends Scene {
   public covers!: Covers
   public rockets: Rocket[] = []
   public command = 0 // 지휘력(소수)
+  public coaching: CoachId | null = null // 떠 있는 첫 판 안내
+  private coachSlow = 0 // 안내 때문에 시간을 더 늦출 수 있는 실제 초
+  public countered = false // 이번 판에 조준을 끊어 봤는가
   public focus: Enemy | null = null
   public focusLeft = 0
   public focusCd = 0
@@ -133,6 +136,9 @@ export class BattleScene extends Scene {
     this.support = sup === null ? SUPPORT.charges : Number(sup) || 0
     this.rockets = []
     this.command = COMMAND.start
+    this.coaching = null
+    this.coachSlow = COACH.slowSec
+    this.countered = false
     this.focus = null
     this.focusLeft = 0
     this.focusCd = 0
@@ -482,7 +488,10 @@ export class BattleScene extends Scene {
     const { r, lineW, color } = V2_FX.focus
     this.focusMark = this.add.ellipse(e.view.x, e.view.y, r * 2, r * 2).setStrokeStyle(lineW, color).setDepth(UI.fx.fxDepth)
     commandFx(this, 'focus', e.view.x, e.view.y)
-    if (counter(this, e)) this.command = Math.min(COMMAND.max, this.command + COMMAND.counterGain)
+    if (counter(this, e)) {
+      this.countered = true
+      this.command = Math.min(COMMAND.max, this.command + COMMAND.counterGain)
+    }
     this.log({ e: 'command', wave: this.wave, kind: 'focus' })
   }
 
@@ -762,7 +771,8 @@ export class BattleScene extends Scene {
     if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying || this.ordering) return
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
-    const dt = stopping(real) ? 0 : real * this.speed // 히트스톱 중에는 전투 시간이 흐르지 않는다
+    this.tickCoach(real)
+    const dt = stopping(real) ? 0 : real * this.speed * (this.coaching === 'counter' && this.coachSlow > 0 ? COACH.slow : 1) // 히트스톱 중에는 전투 시간이 흐르지 않는다
     // 새 카드(도형 포함)를 기존 보드 함수 변경 없이 찾아 몸 모션만 연결한다.
     // 유닛·적은 컨테이너뿐이다. 글자·도형·파티클 수백 개를 매 프레임 복사해 훑지 않는다
     for (const child of this.children.list.filter((c) => c.type === 'Container')) {
@@ -939,6 +949,8 @@ export class BattleScene extends Scene {
     this.log({ e: 'run_end', result: kind, wave: this.wave, sec })
     saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents })
     Object.assign(this.sv, afterRun(this.sv, this.wave))
+    if (this.countered || this.wave > COACH.doneWave) this.sv.firstRun = false
+    this.showCoach(null)
     void save(this.sv).catch(() => {})
     this.board.setPhase('settle')
     this.syncShop()
@@ -952,6 +964,25 @@ export class BattleScene extends Scene {
         ui.lobby()
       },
     )
+  }
+
+  // 첫 판 안내. 조준 끊기를 처음 가르치는 동안에만 시간을 늦춘다
+  private tickCoach(real: number) {
+    if (!(debug.coach ?? this.sv.firstRun) || this.inputBlocked()) return
+    const units = this.board.units()
+    this.showCoach(coachId({
+      phase: this.phase, wave: this.wave, countered: this.countered,
+      bench: units.filter((u) => u.zone === 'bench').length,
+      deployed: units.filter((u) => u.zone === 'deploy').length,
+      aims: this.enemies.filter((e) => e.aim && e.hp > 0).length,
+    }))
+    if (this.coaching === 'counter') this.coachSlow -= real
+  }
+
+  private showCoach(id: CoachId | null) {
+    if (this.coaching === id) return
+    this.coaching = id
+    ui.coach(id && { id, ...UI.text.coach[id] })
   }
 
   private bossHud() {

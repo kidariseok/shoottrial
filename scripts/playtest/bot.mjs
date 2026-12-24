@@ -128,7 +128,7 @@ const reset = async (o) => { const D = await import('/src/data.ts'); const dbg =
   if (!s.ready) throw new Error('재시작 실패 ' + JSON.stringify({ status: s.scene.settings.status, paused: s.paused, result: s.result, hidden: document.hidden, frame: s.game.loop.frame })); s.game.scene.pause('battle') }
 await Promise.all(Array.from({ length: +workers }, async () => { let p
   while (jobs.length) { const j = jobs.shift(); const o = { ...CASES[j.ci], seed: j.seed }
-    try { p ??= await page({ port, chromePort, path: '/?scene=battle&fx=low', w: 360, h: 780 }); await p.ev(`await (${reset.toString()})(${JSON.stringify(o)})`)
+    try { p ??= await page({ port, chromePort, path: '/?scene=battle&fx=low&coach=0', w: 360, h: 780 }); await p.ev(`await (${reset.toString()})(${JSON.stringify(o)})`)
       const r = await p.ev(`return await (${run.toString()})(${JSON.stringify(o)})`); if (p.errors.length) r.errors = p.errors.splice(0, 3); res[j.ci].push(r) }
     catch (e) { res[j.ci].push({ result: 'error', wave: 0, seed: j.seed, err: [String(e).slice(0, 300), ...(p?.errors ?? []).slice(0, 2)].join(' | ') }); await p?.close(); p = undefined } }
   await p?.close() }))

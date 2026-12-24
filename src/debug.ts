@@ -19,6 +19,7 @@ export interface DebugConfig {
   fps?: boolean
   safe?: boolean
   uiStep?: string
+  coach?: boolean // ?coach=1|0: 첫 판 안내를 늘 켜거나 끈다. 없으면 저장된 첫 판 여부를 따른다
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
 }
 
@@ -75,6 +76,8 @@ export function parseDebugParams(search: string): DebugConfig {
   const fps = params.get('fps') === '1'
   const safe = params.get('safe') === '1'
   const uiStep = params.get('uiStep') ?? undefined
+  const coachParam = params.get('coach')
+  const coach = coachParam === null ? undefined : coachParam === '1'
   const orders = params.get('orders')?.split(',').filter(Boolean)
 
   return {
@@ -91,6 +94,7 @@ export function parseDebugParams(search: string): DebugConfig {
     fps,
     safe,
     uiStep,
+    coach,
     orders,
   }
 }

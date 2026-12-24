@@ -35,6 +35,10 @@ describe('artKey: 키 이름 표(docs/ART.md §4)', () => {
     expect(artKey('enemy', 'dogPlus', 'act')).toBe('enemy_dog_bite')
     expect(artKey('enemy', 'rpg', 'move')).toBe('enemy_rpg_walk')
     expect(artKey('enemy', 'rpg', 'act')).toBe('enemy_rpg_fire')
+    for (const who of ['assault', 'shield', 'marksman']) {
+      expect(artKey('enemy', who, 'move')).toBe(`enemy_${who}_walk`)
+      expect(artKey('enemy', who, 'act')).toBe(`enemy_${who}_attack`)
+    }
   })
   it('보스 2종', () => {
     expect(artKey('boss', 'apc', 'hull')).toBe('boss_apc_hull')

@@ -230,6 +230,15 @@ export const UI = {
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
     bannerIntro: '적 침투 — 병력을 배치하라',
+    // 첫 판 안내 말풍선(rules.coachId가 고른다)
+    coach: {
+      buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
+      place: { anchor: 'field', text: '대기석의 병사를 끌어 전선에 놓으세요. 모래주머니 뒤가 안전합니다' },
+      go: { anchor: 'go', text: '배치가 끝나면 전투 투입!' },
+      build: { anchor: 'field', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다' },
+      counter: { anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다' },
+      cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
+    },
     bannerFlag: '대규모 적 접근!',
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
@@ -269,7 +278,6 @@ export const UI = {
   hold: { ms: 400, slop: 12 },
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
-  enemyRole: { fontPx: 15, gap: 22, color: "#ece6d3", background: "#111820", shieldWidth: 0.55, shieldHeight: 0.75, shieldY: 0.1, alpha: 0.9 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
   gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 150, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
@@ -397,7 +405,6 @@ export const ENEMIES: Record<
     firstShot: number
     armor: number
     splash: number
-    tint?: number
     color: number
     size: number
   }
@@ -407,9 +414,9 @@ export const ENEMIES: Record<
   rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
   boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
   dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
-  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, tint: 0xa2c4a4, color: 0x617971, size: 0.55 },
-  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, tint: 0xb6c7d4, color: 0x526c80, size: 0.65 },
-  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, tint: 0xc6bedb, color: 0x776b89, size: 0.55 },
+  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
+  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
+  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -574,9 +581,9 @@ export const ART = {
     dog: { id: 'dog', move: 'run', act: 'bite' },
     dogPlus: { id: 'dog', move: 'run', act: 'bite' },
     rpg: { id: 'rpg', move: 'walk', act: 'fire' },
-    assault: { id: 'inf', move: 'walk', act: 'attack' },
-    shield: { id: 'inf', move: 'walk', act: 'attack' },
-    marksman: { id: 'inf', move: 'walk', act: 'attack' },
+    assault: { id: 'assault', move: 'walk', act: 'attack' },
+    shield: { id: 'shield', move: 'walk', act: 'attack' },
+    marksman: { id: 'marksman', move: 'walk', act: 'attack' },
   },
 } as const
 
@@ -681,8 +688,11 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
 }
 
 // 전투 코드가 그리는 v2 표식(연출 수치는 src/data-fx.ts)
+// 첫 판 안내: 조준 끊기를 처음 배우는 동안 시간을 늦춘다. slowSec은 한 판에 늦출 수 있는 실제 초의 합
+export const COACH = { slow: 0.3, slowSec: 12, crowd: 2, doneWave: 3 } // doneWave: 이 웨이브를 넘겼거나 한 번 끊어 봤으면 다음 판부터 안내하지 않는다
+
 export const V2_FX = {
-  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1 },
+  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },

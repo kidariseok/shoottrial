@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { AIM, COMMAND, COMBAT, COVER, DOWN, ENEMIES, ENEMY_COMBAT, LAYOUT, ORDERS, ORDER_WAVES, SUPPRESS, type EnemyType } from '../src/data'
 import { RUBBLE } from '../src/stages'
 import { createRng } from '../src/debug'
-import { aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, focusTarget, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
+import { coachId, aimStarts, blastThrough, coverFor, downSec, enemyAttackStep, focusTarget, gainCommand, grenadeCost, grenadeDamage, hugsCover, orderMods, pressRange, rollOrders, splitCover, suppressHit, suppressTick } from '../src/rules'
 
 const none = orderMods([])
 
@@ -149,5 +149,25 @@ describe('v2 작전 카드', () => {
       expect(Object.values(o.mods).some((v) => v !== 0)).toBe(true)
     }
     expect(Object.keys(ORDERS).length).toBeGreaterThanOrEqual(ORDER_WAVES.length + 2)
+  })
+})
+
+describe('첫 판 안내', () => {
+  const s = { phase: 'prep' as const, wave: 1, bench: 0, deployed: 1, aims: 0, countered: false }
+  it('1웨이브 준비는 구매, 배치, 투입 순서로 안내한다', () => {
+    expect(coachId(s)).toBe('buy')
+    expect(coachId({ ...s, bench: 1 })).toBe('place')
+    expect(coachId({ ...s, deployed: 2 })).toBe('go')
+  })
+  it('2웨이브 준비에 엄폐를, 그 뒤 준비에는 아무것도 띄우지 않는다', () => {
+    expect(coachId({ ...s, wave: 2 })).toBe('build')
+    expect(coachId({ ...s, wave: 3 })).toBeNull()
+  })
+  it('조준이 뜨면 끊기를, 끊어 본 뒤 여럿이 조준하면 전원 엄폐를 안내한다', () => {
+    const f = { ...s, phase: 'fight' as const, wave: 3 }
+    expect(coachId(f)).toBeNull()
+    expect(coachId({ ...f, aims: 1 })).toBe('counter')
+    expect(coachId({ ...f, aims: 1, countered: true })).toBeNull()
+    expect(coachId({ ...f, aims: 2, countered: true })).toBe('cover')
   })
 })
