@@ -133,7 +133,7 @@ export function hurtEnemy(scene: Scene, e: Enemy, base: number, by?: Unit): void
   const dmg = enemyDirectDamage(e.type, base, e.vuln)
   if (by && e.hp > 0 && e.hp <= dmg) e.killer = by
   e.hp -= dmg
-  if (!hitSprite(e.view)) hitFlash(scene, e.view.x, e.view.y, bodySize(e.type), bodySize(e.type))
+  if (e.type !== 'post' && !hitSprite(e.view)) hitFlash(scene, e.view.x, e.view.y, bodySize(e.type), bodySize(e.type))
   dmgText(scene, e.view.x, e.view.y, dmg)
   drawBar(e)
 }

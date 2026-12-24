@@ -813,7 +813,7 @@ export const ADVANCE = {
 // 완충지대의 마지막 총공세. gap: 다음 파도까지 숨 돌리는 초. 마지막 파도에 지원군이 온다: volleys는 우리 포격이 시작되는 초, step은 옆 열로 옮겨 가는 간격, at은 포탄이 떨어지는 y(우리 병사 앞에서 멈춘다)
 export const SURGE = {
   gap: 2.5, text: '총공세', aid: '지원군 도착! 모두 일어나 밀어붙여라',
-  volleys: [6, 15] as readonly number[], cols: [2, 0, 4, 1, 3] as readonly number[], at: [0.6, 1.8, 3] as readonly number[], step: 0.45, damage: 0.5, winHoldSec: 4,
+  volleys: [6, 15] as readonly number[], cols: [2, 0, 4, 1, 3] as readonly number[], at: [0.6, 1.8, 3] as readonly number[], step: 0.45, damage: 0.5, line: 0.25, winHoldSec: 4,
 }
 // 박격포조: 자리를 잡는 y(칸), 포탄이 나는 초(이 동안 떨어질 자리가 계속 보인다)
 export const LOB = { top: 0.6, flight: 0.9 }

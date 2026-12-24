@@ -1004,7 +1004,7 @@ export class BattleScene extends Scene {
     heliShadows(this)
     this.board.sky.set(this.stage.waves.length + 1)
     for (const at of SURGE.volleys) SURGE.cols.forEach((col, k) => {
-      const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
+      const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha * SURGE.line)
       this.strikes.push({ col, left: at + k * SURGE.step, damage: supportDamage([], this.wave) * SURGE.damage, line, sent: 0, landed: 0, kills: 0, aid: true })
     })
   }
