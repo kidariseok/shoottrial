@@ -252,7 +252,7 @@ v2에서 더한 것(2026-12-25 기준, **정확한 모양은 `src/ui/screens.ts`
 | `?uiStep=locker` / `codex` / `px` / `board` / `map` | `?scene=walk`와 함께: 내 관물대·도감·PX·게시판·전선 지도 | B(T-142·T-143) |
 | `?held=10,3` | 전선마다 막아 낸 웨이브를 정해 연다. 값마다 따로 저장하므로 보통 기록은 바뀌지 않는다 | 총괄(6차) |
 | `?front=hill\|bridge\|fence\|buffer` | 그 전선에서 싸운다(열리지 않았어도) | A(T-141) |
-| `?elite=commando` / `?elite=none` | 저장과 상관없이 그 정예를 데려간다 / 데려가지 않는다 | A(T-144) |
+| `?elite=commando\|shingung\|k9\|ugv\|heli` / `?elite=none` | 저장과 상관없이 그 정예를 데려간다 / 데려가지 않는다 | A(T-144) |
 | `?level=3` | 모든 병과를 그 레벨로 본다 | A(T-144) |
 | `?scene=ui&uiStep=medals` | 화면 견본. 결과 화면은 `end-first`·`end-lose`·`end-clean`·`end-quit`·`end-again`·`end-none`·`end-hill`, 지도는 `map`·`map-start`·`map-far` | B(T-143) |
 | `?scene=lobby&brief=1` | 브리핑을 바로 연다 | B |
