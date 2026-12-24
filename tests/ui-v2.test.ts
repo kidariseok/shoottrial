@@ -269,11 +269,16 @@ describe('전투 화면 동작', () => {
   it('장갑차가 둘이면 열과 체력을 나눠 적고, 목록이 없으면 지금 막대로 돌아간다', () => {
     screens.bindBattle(v2())
     const boss = { name: '장갑차', ratio: 0.84 }
-    screens.hud({ ...FIGHT, boss, bosses: [{ col: 1, hp: 2010, maxHp: 2400 }, { col: 3, hp: 2400, maxHp: 2400 }] })
+    screens.hud({ ...FIGHT, boss, bosses: [{ name: '장갑차', col: 1, hp: 2010, maxHp: 2400 }, { name: '장갑차', col: 3, hp: 2400, maxHp: 2400 }] })
     expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['2열 84%', '4열 100%'])
     expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, false])
-    screens.hud({ ...FIGHT, bosses: [{ col: 3, hp: 1, maxHp: 2400 }] })
+    expect(ui.one('hud-boss').children[0]!.textContent).toBe('장갑차')
+    screens.hud({ ...FIGHT, bosses: [{ name: '장갑차', col: 3, hp: 1, maxHp: 2400 }] })
     expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['4열 1%'])
+    // 전차와 장갑차가 섞이면 칸마다 이름을 적는다
+    screens.hud({ ...FIGHT, bosses: [{ name: '전차', col: 1, hp: 30, maxHp: 60 }, { name: '장갑차', col: 2, hp: 60, maxHp: 60 }] })
+    expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['전차 2열 50%', '장갑차 3열 100%'])
+    expect(ui.one('hud-boss').children[0]!.textContent).toBe('')
     screens.hud({ ...FIGHT, boss })
     expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, true])
     expect(ui.one('hud-boss').textContent).toContain('84%')

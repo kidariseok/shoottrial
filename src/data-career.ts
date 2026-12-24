@@ -15,7 +15,7 @@ export const CAREER = {
 export const FRONTS = [
   { id: 'gate', name: '위병소', order: '위병소를 사수하라', about: '밤을 틈타 넘어온 적을 부대 정문에서 막는다.', ready: true },
   { id: 'hill', name: '눈마루 고지', order: '고지를 지켜라', about: '눈 덮인 능선. 눈보라가 불면 모두 느려진다.', ready: true },
-  { id: 'bridge', name: '안개천 교량', order: '다리를 넘겨주지 마라', about: '비 내리는 강가. 하나뿐인 다리를 지킨다.', ready: false },
+  { id: 'bridge', name: '안개천 교량', order: '다리를 넘겨주지 마라', about: '비 내리는 강가. 하나뿐인 다리를 지킨다.', ready: true },
   { id: 'fence', name: '철책 돌파', order: '이제 우리가 나아간다', about: '빼앗긴 초소를 하나씩 되찾으며 북으로 나아간다.', ready: false },
   { id: 'buffer', name: '완충지대', order: '전쟁을 끝내라', about: '마지막 총공세. 여기서 이기면 전쟁이 끝난다.', ready: false },
 ] as const satisfies readonly { id: string; name: string; order: string; about: string; ready: boolean }[]

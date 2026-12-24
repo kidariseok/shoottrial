@@ -69,7 +69,7 @@ export type Hud = {
   aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
-  bosses?: { col: number; hp: number; maxHp: number }[] // 살아 있는 장갑차마다 하나. col은 0부터. 없으면 boss로 그린다
+  bosses?: { name: string; col: number; hp: number; maxHp: number }[] // 살아 있는 전차·장갑차마다 하나. col은 0부터. 없으면 boss로 그린다
   training?: { no: number; of: number } // 훈련 중이면 웨이브 대신 몇 번째인지 보여 준다
 }
 export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
@@ -586,8 +586,8 @@ function openPauseModal(): void {
   r.pauseBackdrop.classList.remove('hidden')
 }
 
-// 장갑차가 여럿이면 한 줄을 나눠 열 번호와 체력을 따로 적는다. 대수가 같으면 칸을 다시 만들지 않아 막대가 이어서 줄어든다
-function drawBosses(list: HTMLElement, bosses: NonNullable<Hud['bosses']>): void {
+// 전차·장갑차가 여럿이면 한 줄을 나눠 열 번호와 체력을 따로 적는다. 섞여 있으면 칸마다 이름도 적는다. 대수가 같으면 칸을 다시 만들지 않아 막대가 이어서 줄어든다
+function drawBosses(list: HTMLElement, bosses: NonNullable<Hud['bosses']>, named: boolean): void {
   if (list.children.length !== bosses.length) {
     list.replaceChildren(
       ...bosses.map(() => {
@@ -603,7 +603,7 @@ function drawBosses(list: HTMLElement, bosses: NonNullable<Hud['bosses']>): void
     const part = list.children[i] as HTMLElement
     const ratio = b.maxHp > 0 ? Math.max(0, Math.min(1, b.hp / b.maxHp)) : 0
     part.style.setProperty('--boss', String(ratio))
-    part.children[1]!.textContent = `${b.col + 1}열 ${Math.ceil(ratio * 100)}%`
+    part.children[1]!.textContent = `${named ? `${b.name} ` : ''}${b.col + 1}열 ${Math.ceil(ratio * 100)}%`
   })
 }
 
@@ -666,7 +666,8 @@ export function hud(h: Hud): void {
 
   const bosses = h.bosses ?? []
   const split = bosses.length > 0
-  const boss = split ? { name: ENEMIES.boss.name, ratio: 0 } : h.boss ?? null
+  const kinds = new Set(bosses.map((b) => b.name))
+  const boss = split ? { name: kinds.size === 1 ? bosses[0]!.name : '', ratio: 0 } : h.boss ?? null
   r.hudEl.classList.toggle('has-boss', boss !== null)
   r.bossEl.classList.toggle('hidden', boss === null)
   if (boss) {
@@ -676,7 +677,7 @@ export function hud(h: Hud): void {
   }
   for (const one of [r.bossTrack, r.bossVal]) one.classList.toggle('hidden', split)
   r.bossList.classList.toggle('hidden', !split)
-  drawBosses(r.bossList, bosses)
+  drawBosses(r.bossList, bosses, kinds.size > 1)
 
   const orders = h.orders ?? []
   const chips = hudChips(h)
