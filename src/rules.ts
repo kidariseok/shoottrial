@@ -1139,7 +1139,7 @@ export function flashSpot(from: Pos, foes: readonly (Foe & { aiming: boolean })[
   }).filter((s) => s.aims > 0 || s.n >= crowd).sort((p, q) => q.aims - p.aims || q.n - p.n)[0] ?? null
 }
 // 신궁이 먼저 떨어뜨릴 로켓의 번호(가장 먼저 닿을 것). 폭파조의 폭약(coverDmg)은 날아오는 것이 아니다. 없으면 -1
-export function nextRocket(rockets: readonly { left: number; coverDmg?: number; shown?: { peak?: number } }[]): number { // 포물선(peak)으로 나는 포탄은 떨어뜨리지 못한다. 로켓과 드론만이다
+export function nextRocket(rockets: readonly { left: number; coverDmg?: number; shown?: { peak?: number } }[]): number { // 포물선(peak)으로 나는 박격포조의 포탄은 떨어뜨리지 못한다. RPG병과 적 초소의 로켓, 내리꽂는 드론은 된다
   let best = -1
   rockets.forEach((r, i) => { if (r.left > 0 && r.coverDmg === undefined && !r.shown?.peak && (best < 0 || r.left < rockets[best]!.left)) best = i })
   return best

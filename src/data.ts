@@ -737,6 +737,8 @@ export const ART = {
   hitMs: 120, // 피격 틴트 시간
   hitGapMs: 340, // 같은 몸이 다시 번쩍일 수 있을 때까지(실제 시간). 1초에 세 번을 넘지 않는다
   hitTint: 0xffffff,
+  hitBig: 128, // 그림 폭이 이보다 크면 하얗게 채우는 대신 hitGlow만큼 밝아진다
+  hitGlow: 0x3a3428,
   fallAngle: 80, // 쓰러질 때 기울기(도)
   dogPlusTint: 0x8a7468, // 강화 군견: 같은 그림에 진한 틴트
   gridAlpha: 0.35, // bg_gate가 있을 때 판 칸 색의 알파

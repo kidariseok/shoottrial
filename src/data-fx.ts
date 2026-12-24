@@ -170,7 +170,8 @@ export const FX2 = {
   muzzle: { px: 120, ms: 90, alpha: 0.5, color: 0xffd98a }, // 총구 불빛이 주변 땅을 잠깐 비춘다
 
   // ---- 폭발 ---- 한 곳에서 크게 터질 때만 더해지는 것(여러 칸이 한꺼번에 터지면 생략한다)
-  blast: { starPx: 300, starMs: 150, starColor: 0xfff0c0, starAlpha: 0.9, dust: { from: 60, to: 330, ms: 520, alpha: 0.4, color: 0xb7a787 } },
+  // smokeFrame: 섬광을 더 낼 수 없을 때 폭발 그림이 시작하는 장면(0부터. 앞의 넷은 밝다)
+  blast: { smokeFrame: 4, starPx: 300, starMs: 150, starColor: 0xfff0c0, starAlpha: 0.9, dust: { from: 60, to: 330, ms: 520, alpha: 0.4, color: 0xb7a787 } },
 
   // ---- 로켓·수류탄 ----
   rocket: { scale: 1.45, glowPx: 96, glowColor: 0xffa040, glowAlpha: 0.95, tail: 34, trailPx: 12, shadowDy: 36, shadowAlpha: 0.4, blastDust: 5 },

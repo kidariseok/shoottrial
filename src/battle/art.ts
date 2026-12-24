@@ -100,7 +100,9 @@ export function hitSprite(view: GameObjects.Container): boolean {
   const now = view.scene.game.loop.time
   if (now - ((view.getData('hitAt') as number | undefined) ?? -ART.hitGapMs) < ART.hitGapMs) return true
   view.setData('hitAt', now)
-  s.setTint(ART.hitTint).setTintMode(TintModes.FILL)
+  // 전차·장갑차처럼 큰 몸이 통째로 하얘지면 넓은 깜빡임이 된다. 큰 몸은 조금 밝아지기만 한다
+  if (s.width > ART.hitBig) s.setTint(ART.hitGlow).setTintMode(TintModes.ADD)
+  else s.setTint(ART.hitTint).setTintMode(TintModes.FILL)
   view.setData('hit', ART.hitMs / UI.fx.msPerSec)
   return true
 }
@@ -119,10 +121,10 @@ export function tickHit(view: GameObjects.Container, dt: number): void {
 }
 
 // 이펙트 그림 1회(반복 키면 계속) 재생. 그림이 없으면 false를 돌려 도형 경로가 이어지게 한다
-export function playFx(scene: Scene, key: string, x: number, y: number, scale = 1, alpha = 1): boolean {
+export function playFx(scene: Scene, key: string, x: number, y: number, scale = 1, alpha = 1, startFrame = 0): boolean {
   if (!hasArt(key)) return false
-  const s = scene.add.sprite(x, y, key, 0).setDepth(UI.fx.fxDepth).setScale(scale).setAlpha(alpha)
-  s.play(key)
+  const s = scene.add.sprite(x, y, key, startFrame).setDepth(UI.fx.fxDepth).setScale(scale).setAlpha(alpha)
+  s.play({ key, startFrame })
   if (!artLoops(key)) s.once('animationcomplete', () => s.destroy())
   return true
 }

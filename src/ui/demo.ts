@@ -243,7 +243,7 @@ const GROWN = (over: Partial<Save>): Save => ({
   ...defaultSave(), firstRun: false, training: 'done', runs: 40, bestWave: 10, wins: 6, bestLines: 5, held: [10, 10, 10, 4, 0], merit: 150,
   unlocked: ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal', 'miner'], squad: ['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook'],
   met: ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic', 'signal'], levels: { rifle: 5, mg: 4, sniper: 3, cook: 2 },
-  medals: { gate: 800, hill: 600, bridge: 400, first: 950, intact: 800 }, elites: ['commando', 'shingung', 'k9'], wonWith: ['rifle', 'sniper', 'blower', 'mg', 'cook', 'antitank'], ...over,
+  medals: { gate: 800, hill: 600, bridge: 400, first: 950, intact: 800 }, elites: ['commando', 'shingung', 'k9', 'ugv', 'heli'], wonWith: ['rifle', 'sniper', 'blower', 'mg', 'cook', 'antitank'], ...over,
 })
 const OPENED = ['rifle', 'blower', 'sniper', 'mg', 'antitank', 'cook']
 const OLD_WIN: Partial<Save> = { unlocked: OPENED, bestWave: 10, wins: 1, bestLines: 5, wonWith: ['rifle'], medals: { gate: 800, first: 950 }, elites: ['commando'], held: [10, 0, 0, 0, 0] }
