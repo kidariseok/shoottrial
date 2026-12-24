@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { blizzardSoon, gasPlan, newEnemies, nextUnlock, spawnPlan, windOf } from '../src/rules'
+import { blizzardSoon, gasPlan, laneWalk, newEnemies, nextUnlock, spawnPlan, windOf } from '../src/rules'
 import { FRONTS, FRONT_UNLOCKS } from '../src/data-career'
-import { LAYOUT, UNLOCK } from '../src/data'
+import { GRID, LAYOUT, UNLOCK } from '../src/data'
 import { createRng } from '../src/debug'
 import { BLIZZARD, RUBBLE, stageOf, NO_FOES, STAGES, WAVES } from '../src/stages'
 
@@ -54,6 +54,44 @@ describe('눈마루 고지', () => {
     expect([2, 3, 4, 5].map((w) => blizzardSoon(hill, w))).toEqual([null, 'next', 'now', null])
     expect(blizzardSoon(stageOf(0), 4)).toBeNull()
   })
+})
+
+describe('안개천 교량', () => {
+  const bridge = stageOf(FRONTS.findIndex((f) => f.id === 'bridge'))
+  const outer = [0, LAYOUT.cols - 1]
+
+  it('웨이브 10개, 깃발은 5·10, 비가 온다. 박격포조와 전차가 처음 나온다', () => {
+    expect(bridge.waves).toHaveLength(10)
+    expect(bridge.waves.flatMap((w, i) => (w.flag ? [i + 1] : []))).toEqual([5, 10])
+    expect(bridge.weather).toBe('rain')
+    const kinds = ['mortarteam', 'tank'] as const
+    for (const k of kinds) expect(STAGES.slice(0, 2).some((s) => s.waves.some((w) => w[k] > 0))).toBe(false)
+    expect(kinds.map((k) => bridge.waves.findIndex((w) => w[k] > 0) + 1)).toEqual([3, 5])
+  })
+
+  it('강물에는 숨을 곳이 없고 다리 위에만 엄폐물이 있다', () => {
+    expect(bridge.rubble.length).toBeGreaterThan(0)
+    for (const [c] of bridge.rubble) expect(outer).not.toContain(c)
+  })
+
+  it('물속에서는 느리고 다리 위에서는 빠르다. 뭍에 오르거나 하늘을 날면 그대로다', () => {
+    for (let col = 0; col < LAYOUT.cols; col++) {
+      const walk = laneWalk(bridge.lanes, { type: 'infantry', col, y: 1 })
+      expect(outer.includes(col) ? walk < 1 : walk > 1).toBe(true)
+      expect(laneWalk(bridge.lanes, { type: 'infantry', col, y: GRID.deployTop })).toBe(1)
+      expect(laneWalk(bridge.lanes, { type: 'drone', col, y: 1 })).toBe(1)
+      for (const s of STAGES.slice(0, 2)) expect(laneWalk(s.lanes, { type: 'infantry', col, y: 1 })).toBe(1)
+    }
+  })
+})
+
+// 새 적(T-145)은 한 웨이브에 한 종류씩 처음 만난다
+it('어느 전선이든 새 적은 한 웨이브에 하나씩 처음 나온다', () => {
+  const fresh = ['drone', 'infiltrator', 'mortarteam', 'tank'] as const
+  for (const s of STAGES) {
+    const first = fresh.map((k) => s.waves.findIndex((w) => w[k] > 0)).filter((i) => i >= 0)
+    expect(new Set(first).size).toBe(first.length)
+  }
 })
 
 // 전선마다 5웨이브에 닿을 때마다 그 전선의 병과가 하나씩 열린다

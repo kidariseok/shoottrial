@@ -518,7 +518,7 @@ export class BattleScene extends Scene {
     this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1, this.stage.waves) // 정찰 보고가 보여 준 그대로 나온다
     this.scout?.destroy()
     this.scout = scoutStrip(this, this.plan)
-    this.setForecast(blizzardSoon(this.stage, this.wave))
+    this.setForecast(this.wave === 1 && this.stage.lanes.some((n) => n !== 1) ? 'ford' : blizzardSoon(this.stage, this.wave))
     this.pool = shopPool(this.squad, this.newUnlock)
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
     if (this.wave === UNLOCK.atWave) this.unlockNext() // 새 카드는 다음 준비 단계 풀부터
@@ -1095,7 +1095,7 @@ export class BattleScene extends Scene {
     const allies = collectAllies(this.board)
     // 3. 적 행동, 방어선 도달 처리
     const wind = windOf(this.stage, this.wave)
-    const foes = { scene: this, board: this.board, enemies: this.enemies, allies: this.trainingId === 'line' ? [] : allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods, wind }
+    const foes = { scene: this, board: this.board, enemies: this.enemies, allies: this.trainingId === 'line' ? [] : allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods, wind, lanes: this.stage.lanes }
     const branches = branchesOf(allies)
     this.covers.guard = branches.includes('engineers') ? BRANCH_FX.coverDamage : 1
     const reached = tickEnemies(foes, dt)

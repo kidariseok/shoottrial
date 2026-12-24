@@ -34,6 +34,15 @@ function drawDrone(scene: Scene): string {
   return key
 }
 
+// 물속을 걷는 적은 그림자 대신 물거품을 두른다
+export function wade(e: Enemy, lanes: readonly number[]): void {
+  const wet = !ENEMIES[e.type].air && e.y < GRID.deployTop && (lanes[e.col] ?? 1) < 1
+  if (wet === (e.view.getData('wet') ?? false)) return
+  e.view.setData('wet', wet)
+  const { color, alpha } = wet ? ART.foam : ART.shadow
+  ;(e.view.getData('shadow') as GameObjects.Ellipse | undefined)?.setFillStyle(color, alpha)
+}
+
 // 드론 한 틱: 자기 열의 첫 아군 앞까지 날아가 겨누고 내리꽂힌다. 겨눈 자리는 바뀌지 않는다
 // 그 열에 아군이 없으면 저지선까지 날아간다. 방어선에 닿으면 true
 export function droneStep(ctx: Ctx, e: Enemy, walk: number, fire: number): boolean {

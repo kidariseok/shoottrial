@@ -2,7 +2,7 @@ import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, LOB, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
-import { isAir, isHeavy, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { isAir, isHeavy, laneWalk, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import type { Wind } from '../stages'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hitSprite, playAct, anticipateMotion } from './art'
@@ -11,7 +11,7 @@ import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash,
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
-import { droneStep, foeArt, frontPlate, hideStep, reveal, shellFx } from './foes'
+import { droneStep, foeArt, frontPlate, hideStep, reveal, shellFx, wade } from './foes'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -49,7 +49,7 @@ export type Enemy = {
 // coverDmg가 있으면 폭파조의 폭약이다: 반지름 안 피해가 고르고, 엄폐물 피해는 배율 없이 이 값이다
 export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number; over?: boolean } // over: 위에서 떨어져 모래주머니가 막아 주지 못한다
 
-export type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind }
+export type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods; wind: Wind; lanes: readonly number[] }
 
 // 몸통 변. 체력바 위치도 이 값에서 나온다
 const bodySize = (type: EnemyType) => ENEMIES[type].size * LAYOUT.cell
@@ -260,9 +260,10 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     if (e.hp <= 0 || e.gone) continue
     const haste = commandHaste(e, chiefs)
     ;(e.view.getData('hasteMark') as GameObjects.Triangle).setVisible(haste > 1)
-    const walk = haste * ctx.wind.walk // 눈보라는 걸음과 사격을 따로 늦춘다
+    const walk = haste * ctx.wind.walk * laneWalk(ctx.lanes, e) // 눈보라는 걸음과 사격을 따로 늦춘다
     const fire = haste * ctx.wind.fire
     moveMotion(e.view, ENEMIES[e.type].speed, false)
+    wade(e, ctx.lanes)
     const place = () => {
       const p = ctx.board.toScreen(e.col, e.y)
       e.view.y = p.y

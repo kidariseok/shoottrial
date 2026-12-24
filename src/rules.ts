@@ -1123,6 +1123,8 @@ export function heavyText(types: readonly EnemyType[]): string {
   return (['tank', 'boss'] as const).map((k) => ({ k, n: types.filter((t) => t === k).length })).filter(({ n }) => n > 0).map(({ k, n }) => `${ENEMIES[k].name} ${n}대`).join(' · ')
 }
 
+// 진입로에서 열마다 다른 걸음(도하). 배치 구역과 하늘에서는 그대로다
+export const laneWalk = (lanes: readonly number[], e: Pos & { type: EnemyType }): number => (e.y >= GRID.deployTop || isAir(e.type) ? 1 : lanes[e.col] ?? 1)
 // 숨은 침투조를 찾아냈는가: 산 아군이 HIDE.near칸 안에 있거나, 저격수·통신병이 더 멀리서 본다
 export function spotted(e: Pos, allies: readonly (Pos & { alive: boolean; card: CardKey })[]): boolean {
   return allies.some((a) => a.alive && dist(e, a) <= (HIDE.spotters[a.card] ?? HIDE.near) + COMBAT.tieEps)

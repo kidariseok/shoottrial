@@ -50,7 +50,7 @@ export function forecastStrip(scene: Scene, kind: Forecast): GameObjects.Contain
   const box = scene.add.container(0, 0).setScrollFactor(0).setDepth(UI.fx.labelDepth)
   const text = (str: string, y: number, px: number, color: string) => scene.add.text(x, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${px}px`, fontStyle: 'bold', color }).setOrigin(0.5)
   const title = text(head, h / 2, headPx, headColor)
-  const icons = [-1, 1].map((side) => {
+  const icons = kind === 'ford' ? [] : [-1, 1].map((side) => {
     const g = scene.add.graphics({ x: x + side * (title.width / 2 + flake * 2), y: h / 2 }).lineStyle(3, edge)
     for (let k = 0; k < 3; k++) g.lineBetween(-Math.cos((k * Math.PI) / 3) * flake, -Math.sin((k * Math.PI) / 3) * flake, Math.cos((k * Math.PI) / 3) * flake, Math.sin((k * Math.PI) / 3) * flake)
     return g

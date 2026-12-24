@@ -502,6 +502,7 @@ export const FORECAST = {
     next: { head: '다음 웨이브 눈보라', tip: 'K9 포격을 아껴 두세요' },
     now: { head: '눈보라가 온다', tip: '모두 걸음과 사격이 느려져요. 수류탄·K9은 그대로!' },
     storm: { head: '눈보라', tip: '' },
+    ford: { head: '도하', tip: '물속의 적은 느리고, 다리 위의 적은 빨라요' },
   },
   w: 640, h: 44, pad: 6, bg: 0x14202e, bgAlpha: 0.88, edge: 0x9fd4ff, headPx: 28, tipPx: 25, headColor: '#cfeaff', tipColor: '#ffffff', flake: 11,
 }
@@ -685,6 +686,7 @@ export const ART = {
   foot: 116 / 128,
   footY: 52,
   shadow: { w: 84, h: 24, alpha: 0.35, color: 0x000000 },
+  foam: { alpha: 0.55, color: 0xbfd6de }, // 물속을 걷는 적의 발밑
   hitMs: 120, // 피격 틴트 시간
   hitTint: 0xffffff,
   fallAngle: 80, // 쓰러질 때 기울기(도)

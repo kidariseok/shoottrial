@@ -45,15 +45,35 @@ export const HILL_WAVES: readonly WaveDef[] = [
 // 고지라 바위와 눈더미가 많다. 위병소(3개)와 다른 자리의 V자 다섯 개
 export const HILL_RUBBLE: readonly (readonly [number, number])[] = [[0, 1.5], [1, 2.6], [2, 1.6], [3, 2.6], [4, 1.5]]
 
+// 전선 3 안개천 교량(T-145). 박격포조(3)와 전차(5)가 처음 나온다. 눈마루를 거친 사람이 오므로 드론과 침투조는 앞에서부터 섞인다
+export const BRIDGE_WAVES: readonly WaveDef[] = [
+  { ...NO_FOES, infantry: 5, assault: 2 }, // 다리 위 척후
+  { ...NO_FOES, infantry: 3, dog: 5, drone: 3 }, // 강 위를 넘는 드론
+  { ...NO_FOES, infantry: 6, assault: 3, mortarteam: 2 }, // 첫 박격포조
+  { ...NO_FOES, infantry: 4, assault: 5, rpg: 2, infiltrator: 3 }, // 물안개 속 침투조
+  { ...NO_FOES, infantry: 6, shield: 3, rpg: 3, mortarteam: 1, tank: 1, flag: true }, // 첫 전차
+  { ...NO_FOES, infantry: 5, shield: 7, mgteam: 3, commander: 1, drone: 5, mortarteam: 2 }, // 방패 벽과 포격
+  { ...NO_FOES, assault: 9, dog: 10, sapper: 3, rpg: 5, gas: 1, drone: 4, infiltrator: 4 }, // 도하 돌격
+  { ...NO_FOES, infantry: 4, assault: 8, shield: 4, marksman: 7, rpg: 5, gas: 1, commander: 3, mortarteam: 4 }, // 강 건너의 저격과 포격
+  { ...NO_FOES, infantry: 5, shield: 8, dogPlus: 8, rpg: 7, gas: 2, mgteam: 5, commander: 3, convoys: 2, drone: 6, infiltrator: 4, mortarteam: 3 }, // 총공세
+  { ...NO_FOES, infantry: 4, assault: 6, shield: 8, marksman: 4, dogPlus: 6, rpg: 6, boss: 1, gas: 3, flag: true, mgteam: 4, sapper: 2, commander: 2, drone: 5, infiltrator: 4, mortarteam: 3, tank: 2 }, // 전차 둘과 장갑차
+]
+// 다리 위(가운데 세 열)에만 부서진 차가 있다. 물 위(양 끝)에는 숨을 곳이 없다
+export const BRIDGE_RUBBLE: readonly (readonly [number, number])[] = [[1, 1.3], [2, 2.5], [3, 1.3]]
+// 도하: 열마다 진입로에서 걸음에 곱한다. 양 끝 열은 강물이라 느리고, 다리 위 세 열은 빠르게 몰려온다. 드론은 강을 타지 않는다
+const DRY: readonly number[] = [1, 1, 1, 1, 1]
+export const FORD: readonly number[] = [0.6, 1.15, 1.15, 1.15, 0.6]
+
 // 눈보라: 정해진 웨이브 동안 양쪽 모두의 걸음(walk)과 사격(fire)에 곱한다. 적의 사거리, 수류탄, K9, 지뢰, 엄폐는 그대로다
 export const BLIZZARD = { walk: 0.7, fire: 0.8 }
 export type Wind = { walk: number; fire: number }
 
 // 전선마다의 판(FRONTS 순서, V2-DESIGN §6.9). 아직 없는 전선은 위병소 표를 쓴다. 전선을 더하면 data-career.ts의 ready도 켠다
-// ground: 배경과 하늘(data-fx.ts의 GROUNDS). blizzard: 눈보라가 부는 웨이브 번호
-export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain'; ground: 'gate' | 'hill'; blizzard: readonly number[] }
+// ground: 배경과 하늘(data-fx.ts의 GROUNDS). blizzard: 눈보라가 부는 웨이브 번호. lanes: 열마다 진입로의 걸음 배율
+export type StageDef = { waves: readonly WaveDef[]; rubble: readonly (readonly [number, number])[]; weather: 'none' | 'snow' | 'rain'; ground: 'gate' | 'hill' | 'bridge'; blizzard: readonly number[]; lanes: readonly number[] }
 export const STAGES: readonly StageDef[] = [
-  { waves: WAVES, rubble: RUBBLE, weather: 'none', ground: 'gate', blizzard: [] },
-  { waves: HILL_WAVES, rubble: HILL_RUBBLE, weather: 'snow', ground: 'hill', blizzard: [4, 7, 9] },
+  { waves: WAVES, rubble: RUBBLE, weather: 'none', ground: 'gate', blizzard: [], lanes: DRY },
+  { waves: HILL_WAVES, rubble: HILL_RUBBLE, weather: 'snow', ground: 'hill', blizzard: [4, 7, 9], lanes: DRY },
+  { waves: BRIDGE_WAVES, rubble: BRIDGE_RUBBLE, weather: 'rain', ground: 'bridge', blizzard: [], lanes: FORD },
 ]
 export const stageOf = (front: number): StageDef => STAGES[front] ?? STAGES[0]!
