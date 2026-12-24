@@ -1,5 +1,7 @@
 import { LAYOUT } from '../data'
 import { debug } from '../debug'
+import { ELITES, MEDAL_KEYS, type EliteId } from '../data-career'
+import { eliteIcon, medalIcon } from './medal'
 import {
   askRevive,
   banner,
@@ -106,6 +108,7 @@ function demoShop(open: boolean, supply: number): void {
 
 // uiStep 이름 → 화면. 전장을 가리지 않는지 보려고 데모 조작 바는 띄우지 않는다
 const V2_STEPS: Record<string, () => void> = {
+  medals: sheet,
   fight: () => v2Fight({}),
   poor: () => v2Fight({ command: 20, focusCooldown: 4, support: 0 }),
   last: () => v2Fight({ lines: [false, false, true, false, false] }), // 마지막 저지선
@@ -158,6 +161,26 @@ const V2_STEPS: Record<string, () => void> = {
       })
     }, 100)
   },
+}
+
+// 훈장 14개와 정예 5종을 받은 것·못 받은 것, 세 크기로 한 화면에 모은다(?scene=ui&uiStep=medals)
+function sheet(): void {
+  const root = document.getElementById('ui')
+  if (!root) return
+  const box = document.createElement('div')
+  box.className = 'demo-medals'
+  const row = (px: number, nodes: HTMLElement[]): void => {
+    const line = document.createElement('div')
+    for (const n of nodes) n.style.width = `${px}px`
+    line.append(...nodes)
+    box.append(line)
+  }
+  row(160, MEDAL_KEYS.map((id) => medalIcon(id)))
+  row(48, MEDAL_KEYS.map((id) => medalIcon(id)))
+  row(72, MEDAL_KEYS.map((id) => medalIcon(id, false)))
+  const ids = ELITES.map((e): EliteId => e.id)
+  row(96, [...ids.map((id) => eliteIcon(id)), ...ids.map((id) => eliteIcon(id, false))])
+  root.append(box)
 }
 
 function v2Fight(over: Partial<Hud>): void {
