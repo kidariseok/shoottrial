@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { BATTLE, CARDS, ECONOMY, SPECIALTIES, type CardKey } from '../data'
+import { CARDS, ECONOMY, REWARD, SPECIALTIES, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -31,8 +31,6 @@ import './battle-v2.css'
 // ponytail: 첫 상점이 열리기 전에 목록이 안 왔으면 그 판 첫 상점만 그림 없이 열린다, 그 뒤 렌더부터 적용
 let artKeys = new Set<string>()
 if (typeof window !== 'undefined') void fetchAvailableAssets().then((list) => (artKeys = new Set(list)))
-// 위병소 HP 막대의 최대치(시작 HP). 시작값이 data.ts에 있다
-let hpMax: number = BATTLE.baseHp
 
 export type Phase = 'prep' | 'fight' | 'settle'
 export type Hud = {
@@ -40,7 +38,7 @@ export type Hud = {
   waves: number
   defcon: 2 | 1
   supply: number
-  baseHp: number
+  lines: boolean[] // 열마다 저지선이 남았는가(왼쪽부터). 모두 쓰면 함락
   phase: Phase
   prepLeft: number
   speed: 1 | 2
@@ -130,7 +128,7 @@ interface UiRefs {
   waveBox: HTMLElement
   defconBadge: HTMLElement
   supplyVal: HTMLElement
-  hpVal: HTMLElement
+  linesPill: HTMLElement
   prepPill: HTMLElement
   supplyAdBtn: HTMLButtonElement
   speedBtn: HTMLButtonElement
@@ -200,14 +198,13 @@ function ensureRefs(): UiRefs | null {
   const waveLine = el('div', 'hud-line')
   waveLine.append(waveBox, defconBadge, prepPill)
 
-  const hpPill = el('div', 'hud-stat-pill hp-pill')
-  const hpVal = el('span', 'val', '20')
-  hpPill.append(el('span', '', '위병소 HP'), hpVal)
+  const linesPill = el('div', 'hud-stat-pill lines-pill')
+  linesPill.setAttribute('role', 'img')
   const supplyPill = el('div', 'hud-stat-pill')
   const supplyVal = el('span', 'val', '0')
   supplyPill.append(el('span', '', '보급'), supplyVal)
   const statLine = el('div', 'hud-line')
-  statLine.append(hpPill, supplyPill)
+  statLine.append(linesPill, supplyPill)
 
   const centerGroup = el('div', 'hud-center')
   centerGroup.append(waveLine, statLine)
@@ -396,7 +393,7 @@ function ensureRefs(): UiRefs | null {
     waveBox,
     defconBadge,
     supplyVal,
-    hpVal,
+    linesPill,
     prepPill,
     supplyAdBtn,
     speedBtn,
@@ -557,13 +554,12 @@ export function hud(h: Hud): void {
   r.defconBadge.className = `hud-defcon-badge defcon-${h.defcon}`
 
   r.supplyVal.textContent = String(h.supply)
-  r.hpVal.textContent = String(h.baseHp)
-  // 위병소 HP 막대: 시작 HP 대비 비율, 30% 이하면 붉게
-  hpMax = Math.max(hpMax, h.baseHp)
-  const hpPillEl = r.hpVal.parentElement
-  const isDanger = h.baseHp / hpMax <= 0.3
-  hpPillEl?.style.setProperty('--hp', `${Math.max(0, Math.min(100, (h.baseHp / hpMax) * 100))}%`)
-  hpPillEl?.classList.toggle('danger', isDanger)
+  // 저지선 5칸 + 남은 수. 하나 남으면 눈에 띄게 바꾼다
+  const left = h.lines.filter(Boolean).length
+  const isDanger = left <= 1
+  r.linesPill.replaceChildren(el('span', 'lines-label', isDanger && left > 0 ? '마지막 저지선' : '저지선'), ...h.lines.map((on) => el('i', `line-cell${on ? ' on' : ''}`)), el('span', 'val', String(left)))
+  r.linesPill.setAttribute('aria-label', `저지선 ${left}개 남음`)
+  r.linesPill.classList.toggle('danger', isDanger)
   if (isDanger && !baseDangerTriggered) {
     baseDangerTriggered = true
     triggerHaptic(() => hapticNotification('warning'))
@@ -914,7 +910,7 @@ export function result(
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
-  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? '작전 성공 — 위병소 사수' : '작전 실패 — 위병소 돌파됨'
+  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? '작전 성공 — 위병소 사수' : '작전 실패 — 저지선 붕괴, 위병소 함락'
 
   const body = document.createElement('div')
   body.className = 'modal-body'
@@ -990,14 +986,14 @@ export function askRevive(onYes: () => void, onNo: () => void): void {
 
   const header = document.createElement('div')
   header.className = 'modal-header lose'
-  header.textContent = '위병소 방어선 붕괴 — 긴급 부활'
+  header.textContent = '저지선 모두 소진 — 긴급 부활'
 
   const body = document.createElement('div')
   body.className = 'modal-body'
 
   const desc = document.createElement('div')
   desc.className = 'modal-stat-row'
-  desc.innerHTML = '<span class="modal-stat-label">부활 효과</span><span class="modal-stat-val">HP 10 + 저지선 복구</span>'
+  desc.innerHTML = `<span class="modal-stat-label">부활 효과</span><span class="modal-stat-val">가운데 저지선 ${REWARD.reviveLines.length}개 복구</span>`
 
   const note = document.createElement('div')
   note.className = 'modal-note'
@@ -1130,7 +1126,6 @@ export function lobby(): void {
   currentCtl = null
   shopOpen = false
   fighting = false
-  hpMax = BATTLE.baseHp
   baseDangerTriggered = false
   lastHud = null
   if (bannerTimer !== null) {

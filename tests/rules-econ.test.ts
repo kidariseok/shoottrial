@@ -136,7 +136,7 @@ describe('GDD 수치 고정 (3단계)', () => {
     expect(UNLOCK.atWave).toBe(5)
   })
   it('§10·§4.2 보상', () => {
-    expect(REWARD).toEqual({ adRerollMax: 3, adSupplyMax: 1, adSupplyAmount: 5, reviveHp: 10 })
+    expect(REWARD).toEqual({ adRerollMax: 3, adSupplyMax: 1, adSupplyAmount: 5, reviveLines: [1, 2, 3] })
   })
   it('§11 기록', () => {
     expect(LOG).toEqual({ runsKey: 'd2_playlog', unlockedKey: 'd2_unlocked', maxRuns: 50, recent: 10, lowRate: 0.05 })

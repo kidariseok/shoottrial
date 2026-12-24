@@ -8,7 +8,7 @@ const FIGHT: Hud = {
   waves: 10,
   defcon: 2,
   supply: 3,
-  baseHp: 20,
+  lines: [true, true, true, true, true],
   phase: 'fight',
   prepLeft: 0,
   speed: 1,
@@ -84,8 +84,8 @@ describe('병과 연계와 시너지 칩', () => {
 
 describe('결과 화면 한 줄', () => {
   it('마지막 HUD에서 확실한 것만 말한다', () => {
-    expect(resultHighlight(true, FIGHT)).toContain('피해 없이')
-    expect(resultHighlight(true, { ...FIGHT, baseHp: 7 })).toContain('HP 7')
+    expect(resultHighlight(true, FIGHT)).toContain('하나도 잃지 않고')
+    expect(resultHighlight(true, { ...FIGHT, lines: [false, false, true, true, false] })).toContain('저지선 2개')
     expect(resultHighlight(false, FIGHT)).toContain('소총수 4명')
     expect(resultHighlight(false, { ...FIGHT, synergies: [] })).toBeNull()
     expect(resultHighlight(false, null)).toBeNull()

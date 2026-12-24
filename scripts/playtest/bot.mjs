@@ -33,6 +33,7 @@ async function run(o) {
     }
   }
   const units = () => s.board.units()
+  const left = () => s.lineUsed.filter((u) => !u).length // 남은 저지선(T-136: 위병소 HP 대신)
   const merges = () => { for (;;) { const us = units(); let did = false
     for (let a = 0; a < us.length && !did; a++) for (let b = a + 1; b < us.length && !did; b++) {
       const x = us[a], y = us[b]
@@ -114,12 +115,12 @@ async function run(o) {
     if (s.modal) { const btn = [...document.querySelectorAll('.ui-modal-backdrop:not(.hidden) .modal-actions button')]
       if (o.ads && !revived) { revived = 1; s.revive(); document.querySelectorAll('.ui-modal-backdrop:not(.hidden)').forEach((e) => e.classList.add('hidden')); continue }
       btn[1].click(); continue }
-    if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, hp0: s.baseHp, units: s.board.deployed().length, sec: 0 }; continue }
+    if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, left0: left(), units: s.board.deployed().length, sec: 0 }; continue }
     if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 열 하나에 적이 많이 쌓이면 화력 지원
       const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' ? 4 : 1
       const c = by.indexOf(Math.max(...by)); if (by[c] >= 5 && s.wave >= 5) { s.fireSupport(); s.pickColumn(c) } }
-    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1 }
-    if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.hp1 = Math.max(0, s.baseHp); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
+    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1; if (e.y >= D.GRID.lineY) { cur.reach ??= {}; cur.reach[e.type] = (cur.reach[e.type] ?? 0) + 1 } }
+    if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.left = left(); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
     if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) { seen.supp++; if (e.type === 'shield') seen.shield++ } e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
         if (e.planted && !e.__boom) { e.__boom = true; seen.boom++ } if (e.lane != null && e.__lane == null) seen.lane++; e.__lane = e.lane
         seen.foe++; if (e.view.getData('hasteMark')?.visible) seen.fast++ }
@@ -133,7 +134,7 @@ async function run(o) {
   if (cur) waves.push(cur)
   const buys = {}, cmds = {}; for (const e of s.runEvents) { if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1; if (e.e === 'command') cmds[e.kind] = (cmds[e.kind] ?? 0) + 1 }
   const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
-  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, left: left(), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
 }
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
@@ -165,4 +166,7 @@ CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.seen); if (!rs.lengt
   const sum = (k) => { const m = {}; for (const r of rs) for (const x in r[k]) m[x] = (m[x] ?? 0) + r[k][x]; return JSON.stringify(m) }
   console.log(`   [${c.name}] 판당: 폭약 설치 ${avg((r) => r.seen.plant)}·폭발 ${avg((r) => r.seen.boom)}, 거치 시작 ${avg((r) => r.seen.setup)}·완료 ${avg((r) => r.seen.lane)}, 묶인 초 ${avg((r) => r.seen.pin / 10)}, 부서진 모래주머니 ${avg((r) => r.seen.broke)}, 처치 기관총조 ${avg((r) => r.seen.killed.mgteam)}·폭파조 ${avg((r) => r.seen.killed.sapper)}·지휘관 ${avg((r) => r.seen.killed.commander)}, 빨라진 적 ${avg((r) => (100 * r.seen.fast) / Math.max(1, r.seen.foe))}%, 제압 ${avg((r) => r.seen.supp)} (방패병 ${avg((r) => r.seen.shield)}), 수리 ${avg((r) => r.seen.fix)}·재건 ${avg((r) => r.seen.rebuilt)}, 평균 웨이브 ${avg((r) => r.wave)}, 구매 합 ${sum('buys')}`) })
 CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.aims); if (rs.length) console.log(`   [${c.name}] 조준/판(로켓병·지정사수): ${Object.keys(rs[0].aims).filter((k) => k !== 'burst').map((k) => `${k} ${(rs.reduce((m, r) => m + r.aims[k], 0) / rs.length).toFixed(1)}`).join(', ')}, 한 명 30초 최대 ${Math.max(...rs.map((r) => r.aims.burst))}`) })
+// §6.6 목표 지표: 병장이 나온 판, 10웨이브에 간 판 중 장갑차가 방어선에 직접 닿은 판(닿음)과 저지선에 쓸려 나간 것까지 센 판(빠짐)
+CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.waves), last = rs.filter((r) => r.wave === 10), hit = (k) => last.filter((r) => r.waves.some((w) => w.w === 10 && w[k]?.boss)).length
+  if (rs.length) console.log(`   [${c.name}] 병장이 나온 판 ${rs.filter((r) => r.team?.some((t) => t.endsWith('4'))).length}/${rs.length}, 10웨이브 장갑차 닿음 ${hit('reach')}/${last.length}·빠짐 ${hit('leak')}/${last.length}, 이긴 판이 쓴 저지선 ${JSON.stringify(rs.filter((r) => r.result === 'win').reduce((m, r) => { const n = Math.max(0, ...r.waves.map((w) => w.lines ?? 0)); m[n] = (m[n] ?? 0) + 1; return m }, {}))}`) })
 writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)

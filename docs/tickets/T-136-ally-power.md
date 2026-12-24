@@ -78,4 +78,6 @@
 
 ## 진행 기록
 
-- 브랜치:
+- 브랜치: `kidariseok/t-136` (시작 커밋 `a6a3f05`)
+- [x] 0. 기준: `npm run verify` 통과(테스트 530, 에셋 137키). 고치기 전 코드의 복사본에서 봇 48판을 다시 재어 비교 기준을 만든다
+- [x] 1. 패배 규칙: `rules.breachLines`(한 틱에 닿은 열 → 터지는 저지선)와 `baseFallen`. 위병소 HP(`BATTLE.baseHp`), 부활 HP, 적의 `baseDmg`를 지웠다. HUD는 저지선 5칸 + 숫자(`?uiStep=last`는 하나 남은 모습). 판 기록은 `lines`, 예전 `base_hp` 기록도 읽는다. 테스트 `tests/rules-lines.test.ts`

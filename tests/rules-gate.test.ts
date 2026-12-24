@@ -81,9 +81,8 @@ describe('위병소 새 적', () => {
     expect(WAVES.map((d) => d.marksman)).toEqual([0, 0, 0, 0, 0, 0, 2, 3, 4, 5])
   })
 
-  it('새 적은 위병소에 닿으면 2를 깎고 겨눌 수 있는 크기다', () => {
+  it('새 적은 장갑이 없다', () => {
     for (const k of ['mgteam', 'sapper', 'commander'] as const) {
-      expect(ENEMIES[k].baseDmg).toBe(2)
       expect(ENEMIES[k].armor).toBe(1)
     }
   })

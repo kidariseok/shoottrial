@@ -152,20 +152,46 @@
   font-weight: 800;
 }
 
-/* 위병소 HP 막대: --hp는 screens.ts가 시작 HP 대비 비율로 넣는다 */
-.hud-stat-pill.hp-pill {
+/* 저지선 5칸(docs/V2-DESIGN.md §6.6): 칸의 순서가 전장의 열과 같다 */
+.hud-stat-pill.lines-pill {
   flex: 1;
   min-width: 0;
-  justify-content: space-between;
-  background: linear-gradient(90deg, #5c7327 var(--hp, 100%), #0b0e12 var(--hp, 100%));
+  gap: 3px;
 }
 
-.hud-stat-pill.hp-pill .val {
+.lines-label {
+  margin-right: auto;
+}
+
+.line-cell {
+  flex: 0 1 15px;
+  height: 10px;
+  border-radius: 2px;
+  background: #2b333b;
+  box-shadow: inset 0 0 0 1px rgba(154, 148, 132, 0.45);
+}
+
+.line-cell.on {
+  background: linear-gradient(180deg, #ffe885, #c9a24a);
+  box-shadow: none;
+}
+
+.hud-stat-pill.lines-pill .val {
+  min-width: 10px;
+  color: #ffffff;
+  text-align: right;
+}
+
+/* 하나 남음: 경보라 붉은 바탕을 쓰고, 남은 칸은 크게 둔다(깜빡이지 않는다) */
+.hud-stat-pill.lines-pill.danger {
+  border-color: #ff8a7a;
+  background: #8f1f1f;
   color: #ffffff;
 }
 
-.hud-stat-pill.hp-pill.danger {
-  background: linear-gradient(90deg, #a32828 var(--hp, 100%), #0b0e12 var(--hp, 100%));
+.lines-pill.danger .line-cell.on {
+  height: 14px;
+  background: #ffffff;
 }
 
 /* 표시 줄: 시너지 · 작전 카드, 보스가 있으면 보스 체력이 시너지 자리를 쓴다 */

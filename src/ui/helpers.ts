@@ -1,4 +1,4 @@
-import { BATTLE, CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
+import { CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
 import { unitInfoRows } from '../rules'
 import type { Hud, Phase } from './screens'
 
@@ -366,7 +366,10 @@ export const ORDER_TIER_NAMES = { 1: '일반', 2: '희귀', 3: '특급' } as con
 // ponytail: 유닛별 처치·피해는 모른다, 전투가 그 값을 넘기게 되면 그것을 먼저 쓴다
 export function resultHighlight(win: boolean, last: Hud | null): string | null {
   if (!last) return null
-  if (win) return last.baseHp >= BATTLE.baseHp ? '위병소 피해 없이 사수' : `위병소 HP ${last.baseHp}을 남기고 사수`
+  if (win) {
+    const left = last.lines.filter(Boolean).length
+    return left === last.lines.length ? '저지선을 하나도 잃지 않고 사수' : `저지선 ${left}개를 남기고 사수`
+  }
   const top = sortSynergies(last.synergies).find((s) => s.on)
   if (top) return `${getCardName(top.card)} ${top.count}명이 전선의 중심`
   const orders = last.orders?.length ?? 0

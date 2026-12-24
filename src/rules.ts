@@ -551,12 +551,31 @@ export function colAt(x: number): number {
   return c >= 0 && c < LAYOUT.cols ? c : -1
 }
 
+// ---- 저지선(docs/V2-DESIGN.md §6.6) ----
+
+// 적이 col 열의 방어선에 닿았을 때 쓰는 저지선의 열. 자기 열이 이미 쓰였으면 가장 가까운 열(거리가 같으면 왼쪽)이 대신한다. 남은 것이 없으면 null
+export function spendLine(used: readonly boolean[], col: number): number | null {
+  return used.map((_, c) => c).filter((c) => !used[c]).sort((a, b) => Math.abs(a - col) - Math.abs(b - col) || a - b)[0] ?? null
+}
+// 한 틱에 방어선에 닿은 적들의 열 -> 터지는 저지선. 한 열에 여럿이 닿아도 하나만 쓴다. col은 쓸어내는 열, line은 쓴 저지선의 열
+export function breachLines(used: readonly boolean[], cols: readonly number[]): { col: number; line: number }[] {
+  const now = [...used]
+  return [...new Set(cols)].flatMap((col) => {
+    const line = spendLine(now, col)
+    if (line === null) return []
+    now[line] = true
+    return [{ col, line }]
+  })
+}
+// 저지선을 모두 썼으면 그 순간 함락이다
+export const baseFallen = (used: readonly boolean[]): boolean => used.every(Boolean)
+
 // ---- 3단계: 판 기록 ----
 
 export type RunResult = 'win' | 'lose' | 'quit'
 export type LogEvent =
   | { e: 'run_start'; run: number }
-  | { e: 'wave_clear'; wave: number; base_hp: number; supply: number }
+  | { e: 'wave_clear'; wave: number; lines?: number; base_hp?: number; supply: number } // lines: 남은 저지선. base_hp는 저지선 규칙 전의 기록에만 있다
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }

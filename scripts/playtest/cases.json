@@ -22,5 +22,20 @@
    "mg",
    "engineer"
   ]
+ },
+ {
+  "name": "사용자 편성",
+  "mode": "smart",
+  "support": true,
+  "unlocked": [
+   "rifle",
+   "sniper",
+   "blower",
+   "cook",
+   "miner",
+   "chem",
+   "medic",
+   "mg"
+  ]
  }
 ]

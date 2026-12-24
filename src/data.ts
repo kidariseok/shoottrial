@@ -271,7 +271,7 @@ export const UI = {
     bannerFlag: '대규모 적 접근!',
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
-    bannerRevive: '위병소 부활 — 최후 저지선 복구',
+    bannerRevive: '긴급 부활 — 저지선 3개 복구',
     // ?scene=log 기록 화면(GDD §11). 열마다 쓰는 짧은 말은 별도 키로 둔다
     logTitle: '판 기록',
     logRuns: '판 수',
@@ -428,7 +428,6 @@ export const ENEMIES: Record<
     speed: number
     dmg: number
     interval: number
-    baseDmg: number
     knock: number
     range: number
     firstShot: number
@@ -438,18 +437,18 @@ export const ENEMIES: Record<
     size: number
   }
 > = {
-  infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, baseDmg: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
-  dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.5, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x6a5f50, size: 0.45 },
-  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
-  boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
-  dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
-  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
-  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
-  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
+  infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
+  dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.5, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x6a5f50, size: 0.45 },
+  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
+  boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
+  dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
+  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
+  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
+  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
   // V2-DESIGN §6.2. 기관총조의 firstShot은 거치 시간(AIM.mgteam), 폭파조의 사격은 폭약을 쓴 뒤의 약한 사격이다
-  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
-  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
-  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, baseDmg: 2, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
+  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
+  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
+  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -469,13 +468,12 @@ export const SUPPORT = { charges: 2, damage: 200, delay: 1.0, pickSec: 5 }
 // GDD §5.6 군견. triggerGap은 배치 구역 윗변 앞 칸 수, laneMs는 열 옮김 트윈 시간(연출 보정값)
 export const DOG = { triggerGap: 0.5, laneMs: 250 }
 
-// GDD §4·§4.1·§4.2. 준비/정산 초, 위병소 HP, 데프콘 1(웨이브 7~) 규칙
+// GDD §4·§4.1·§4.2. 준비/정산 초, 데프콘 1(웨이브 7~) 규칙. 위병소 HP는 없다: 저지선(열마다 하나)을 모두 쓰면 함락된다(V2-DESIGN §6.6)
 // maxDt·slideSpeed는 연출·판정 보정값
 export const BATTLE = {
   prepFirst: 30,
   prepNext: 20,
   settleSec: 1.5,
-  baseHp: 20,
   defcon1From: 7,
   defcon1AllyInterval: 0.8,
   defcon1SpawnGap: 0.7,
@@ -568,12 +566,12 @@ export const SQUAD = { size: 8 } // 출전 편성: 한 판에 데려가는 병�
 // 같은 페이지에서 "다시 투입"할 때마다 난수 시드에 더하는 간격(판마다 다른 출현 순서)
 export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
 
-// GDD §10 보상형 광고 슬롯 횟수·양, §4.2 부활 HP
+// GDD §10 보상형 광고 슬롯 횟수·양, 부활이 되살리는 저지선(열 번호, V2-DESIGN §6.6)
 export const REWARD = {
   adRerollMax: 3,
   adSupplyMax: 1,
   adSupplyAmount: 5,
-  reviveHp: 10,
+  reviveLines: [1, 2, 3] as readonly number[],
 }
 
 // GDD §11. 키는 localStorage 키, maxRuns 최근 판 수, recent 목록 길이, lowRate 구매율 경고선

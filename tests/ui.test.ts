@@ -34,7 +34,7 @@ const sampleHud: Hud = {
   waves: 10,
   defcon: 2,
   supply: 7,
-  baseHp: 18,
+  lines: [true, true, true, true, true],
   phase: 'prep',
   prepLeft: 20,
   speed: 1,
