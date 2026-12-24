@@ -283,4 +283,3 @@ export function openLocker(): void {
   watch.observe(stage)
   paint()
 }
-
