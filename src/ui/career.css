@@ -26,7 +26,7 @@
 .ui-modal-card.result-card { width: min(360px, 100%); max-height: 100%; overflow: hidden; }
 .result-card .modal-header { flex: none; white-space: nowrap; font-size: clamp(16px, 4.8vw, 19px); }
 .result-card .modal-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
-.result-card .modal-actions { flex: none; }
+.result-card .modal-body > *, .result-card .modal-actions { flex: none; }
 
 .result-card .result-best { font-size: 15px; text-wrap: wrap; }
 .result-card .result-line, .days-still, .moment-text { text-wrap: balance; }
@@ -70,7 +70,10 @@
 .moment-kicker::before, .moment-kicker::after { content: ''; display: inline-block; width: 26px; height: 1.5px; margin: 0 10px 4px; background: linear-gradient(90deg, transparent, var(--gold)); }
 .moment-kicker::after { transform: scaleX(-1); }
 .moment-stage { position: relative; display: grid; place-items: center; width: 100%; height: min(290px, 42vh); flex: 0 1 auto; }
-.moment-rays { position: absolute; width: 560px; height: 560px; background: repeating-conic-gradient(rgba(255, 226, 140, 0.2) 0 7deg, transparent 7deg 20deg); -webkit-mask: radial-gradient(closest-side, #000 15%, transparent 78%); mask: radial-gradient(closest-side, #000 15%, transparent 78%); animation: moment-turn 40s linear infinite; pointer-events: none; }
+.moment-rays { position: absolute; width: 440px; height: 560px; background: radial-gradient(closest-side, rgba(255, 226, 140, 0.34), rgba(255, 226, 140, 0.1) 55%, transparent); pointer-events: none; }
+/* 위에서 내려오는 조명 두 줄기. 방사형 빛살은 욱일 무늬로 읽힐 수 있어 쓰지 않는다 */
+.moment-rays::before, .moment-rays::after { content: ''; position: absolute; inset: -160px 0 60px; background: linear-gradient(rgba(255, 240, 190, 0.3), rgba(255, 226, 140, 0.05) 85%, transparent); clip-path: polygon(8% 0, 18% 0, 84% 100%, 30% 100%); animation: moment-light 5s ease-in-out infinite alternate; }
+.moment-rays::after { clip-path: polygon(82% 0, 92% 0, 70% 100%, 16% 100%); animation-direction: alternate-reverse; }
 .result-moment.at-front .moment-rays { display: none; }
 .moment-art { position: relative; animation: moment-drop 0.55s cubic-bezier(0.2, 1.5, 0.4, 1) both; }
 .moment-art .medal { width: min(200px, 29vh); }
@@ -83,7 +86,7 @@
 .moment-skip { position: absolute; top: calc(var(--sa-top) + 6px); right: calc(var(--sa-right) + 8px); min-width: 80px; min-height: 44px; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #c9c2ab; cursor: pointer; }
 .moment-sparks { position: absolute; inset: 0; pointer-events: none; }
 .moment-sparks span { position: absolute; left: var(--x); top: -12px; width: 5px; height: 9px; border-radius: 1px; background: linear-gradient(#fff3c4, #d6a42c); animation: moment-fall 3.2s var(--d) linear infinite; }
-@keyframes moment-turn { to { transform: rotate(1turn); } }
+@keyframes moment-light { from { opacity: 0.65; } to { opacity: 1; } }
 @keyframes moment-drop { 0% { opacity: 0; transform: translateY(-40px) scale(1.5); } 100% { opacity: 1; transform: none; } }
 @keyframes moment-rise { 0% { opacity: 0; transform: translateY(10px); } 100% { opacity: 1; transform: none; } }
 @keyframes moment-fall { 0% { opacity: 0; transform: translateY(0) rotate(0); } 12% { opacity: 0.9; } 100% { opacity: 0; transform: translateY(92vh) rotate(1.5turn); } }
@@ -139,7 +142,7 @@
   .result-card .result-line { padding-top: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .result-moment *, .front-pin, .days-now { animation: none !important; }
+  .result-moment *, .result-moment *::before, .result-moment *::after, .front-pin, .days-now { animation: none !important; }
   .moment-sparks { display: none; }
   .days-new { transition: none; }
 }

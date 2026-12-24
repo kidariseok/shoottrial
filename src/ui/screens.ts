@@ -1017,6 +1017,7 @@ export function result(
   const refsObj = ensureRefs()
   if (!refsObj) return
   stopCount()
+  closeMoments = null
   const front = r.career?.front ?? 0
 
   if (r.win) {
@@ -1142,6 +1143,7 @@ export function result(
   againBtn.className = 'mil-btn action-go'
   againBtn.textContent = '다시 투입'
   againBtn.addEventListener('click', () => {
+    stopCount()
     refsObj.resultBackdrop.classList.add('hidden')
     onAgain()
   })
@@ -1151,6 +1153,7 @@ export function result(
   lobbyBtn.className = 'mil-btn'
   lobbyBtn.textContent = '생활관'
   lobbyBtn.addEventListener('click', () => {
+    stopCount()
     refsObj.resultBackdrop.classList.add('hidden')
     onLobby()
   })
@@ -1190,6 +1193,7 @@ function countDays(at: HTMLElement, from: number, to: number): void {
 
 // 처음 있는 일을 한 장씩 크게 보여 준다. 결과 창 위에 덮고, 다 보거나 건너뛰면 onDone을 부른다
 const MOMENT_GUARD_MS = 350 // 전투에서 누르던 손가락이 첫 장을 넘기지 않게 한다
+let closeMoments: (() => void) | null = null // 떠 있는 장면을 건너뛴다(뒤로가기)
 function showMoments(host: HTMLElement, list: Moment[], onDone: () => void): void {
   const layer = el('div', 'result-moment')
   layer.setAttribute('role', 'dialog')
@@ -1197,6 +1201,7 @@ function showMoments(host: HTMLElement, list: Moment[], onDone: () => void): voi
   let i = -1
   let shownAt = 0
   const close = (): void => {
+    closeMoments = null
     layer.remove()
     onDone()
   }
@@ -1240,6 +1245,7 @@ function showMoments(host: HTMLElement, list: Moment[], onDone: () => void): voi
   }
   layer.addEventListener('click', next) // 단추를 눌러도, 화면 아무 데나 눌러도 넘어간다
   next()
+  closeMoments = close
   host.append(layer)
 }
 
@@ -1540,6 +1546,7 @@ export function confirmExit(onYes: () => void, onNo: () => void): void {
 }
 
 export function handleBack(onExit: () => void): void {
+  if (closeMoments) return closeMoments()
   if (refs && !refs.cardInfoBackdrop.classList.contains('hidden')) {
     cardInfo(null)
     return

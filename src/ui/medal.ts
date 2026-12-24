@@ -62,7 +62,8 @@ const LOOKS: Record<MedalId, Look> = {
   buffer: {
     metal: 'royal', ribbon: ['#f3e4b0', '#c8982a', '#f7f3e6', '#3c6a86', '#f7f3e6'], bar: true, wreath: true,
     under: star(24, 37, 25), body: star(12, 30, 25), disc: 19.5, enamel: '#2f6d93',
-    emblem: 'M34 88A14 14 0 0 1 62 88ZM47 70.5L48 62.5L49 70.5ZM37.5 74.5L32.5 68L39.5 73ZM58.5 74.5L63.5 68L56.5 73ZM32 90H64V92.5H32ZM36 94.5H60V96.5H36Z',
+    // 전쟁이 끝난 자리의 철모에서 새싹이 돋는다. 뜨는 해와 빛살은 욱일 무늬로 읽힐 수 있어 쓰지 않는다
+    emblem: 'M34.5 92C34.5 77 61.5 77 61.5 92L64.5 95.5H31.5ZM47 81V72H49V81ZM47.6 74C40 75 35.5 70.5 35 64.500C42 64 47.6 67.5 47.6 74ZM48.4 72C48.4 65.5 53.5 62 61 62.500C60.5 69 55.5 72.5 48.4 72Z', fine: 'M36 90.5H60',
   },
   // ---- 업적 훈장: 무엇으로 받았는지 모양으로 말한다 ----
   first: {
@@ -83,7 +84,7 @@ const LOOKS: Record<MedalId, Look> = {
   counter: {
     metal: 'iron', ribbon: ['#23282c', '#d9a93a', '#23282c', '#23282c'],
     body: circle(25), disc: 20, enamel: '#4c4414',
-    emblem: 'M47 60.5H49V73H47ZM47 87H49V99.5H47ZM28.5 79H41V81H28.5ZM55 79H67.500V81H55ZM48 66.500A13.500 13.500 0 1 0 48 93.500A13.500 13.500 0 1 0 48 66.500ZM48 69A11 11 0 1 1 48 91A11 11 0 1 1 48 69Z', fine: 'M48 78.200V81.800M46.200 80H49.800',
+    emblem: 'M47 60.5H49V73H47ZM47 87H49V99.5H47ZM28.5 79H41V81H28.5ZM55 79H67.500V81H55ZM48 66.500A13.5 13.5 0 1 0 48 93.500A13.5 13.5 0 1 0 48 66.500ZM48 69A11 11 0 1 1 48 91A11 11 0 1 1 48 69Z', fine: 'M48 78.200V81.800M46.2 80H49.8',
   },
   veteran: {
     metal: 'gold', ribbon: ['#40502a', '#d9c98f', '#40502a', '#d9c98f', '#40502a'],
@@ -93,13 +94,13 @@ const LOOKS: Record<MedalId, Look> = {
   armor: {
     metal: 'iron', ribbon: ['#5c4a2a', '#23282c', '#c8b27a', '#23282c'],
     body: star(12, 28, 24), disc: 20.5, enamel: '#2c2f26',
-    emblem: 'M31 80L36 74.500H44L45.500 70H54L55.500 74.500H60L65 80V85H31ZM54.500 71.400H66V73.200H55ZM32.500 87A3.300 3.300 0 1 0 39.100 87A3.300 3.300 0 1 0 32.500 87ZM40.500 87A3.300 3.300 0 1 0 47.100 87A3.300 3.300 0 1 0 40.500 87ZM48.900 87A3.300 3.300 0 1 0 55.500 87A3.300 3.300 0 1 0 48.900 87ZM56.900 87A3.300 3.300 0 1 0 63.500 87A3.300 3.300 0 1 0 56.900 87Z',
-    fine: 'M50 64L46.500 73L51 76L45 84L49 87L46 95',
+    emblem: 'M31 80L36 74.500H44L45.5 70H54L55.5 74.500H60L65 80V85H31ZM54.5 71.400H66V73.200H55ZM32.5 87A3.3 3.3 0 1 0 39.1 87A3.3 3.3 0 1 0 32.5 87ZM40.5 87A3.3 3.3 0 1 0 47.1 87A3.3 3.3 0 1 0 40.5 87ZM48.9 87A3.3 3.3 0 1 0 55.5 87A3.3 3.3 0 1 0 48.9 87ZM56.9 87A3.3 3.3 0 1 0 63.5 87A3.3 3.3 0 1 0 56.9 87Z',
+    fine: 'M50 64L46.5 73L51 76L45 84L49 87L46 95',
   },
   gunner: {
     metal: 'bronze', ribbon: ['#2c3a4a', '#d99f45', '#d99f45', '#2c3a4a'],
     under: star(10, 32, 15), body: circle(21.5), disc: 16.5, enamel: '#2a2f38',
-    emblem: 'M43 91V77C43 71 45.600 66.500 48 63.500C50.400 66.500 53 71 53 77V91ZM41.800 92.500H54.200V95.500H41.800Z', fine: 'M43 78H53M43 87.500H53M37 74L34.500 71M59 74L61.500 71M36 82H33M60 82H63',
+    emblem: 'M43 91V77C43 71 45.6 66.5 48 63.500C50.4 66.5 53 71 53 77V91ZM41.8 92.500H54.200V95.500H41.800Z', fine: 'M43 78H53M43 87.500H53M37 74L34.5 71M59 74L61.5 71M36 82H33M60 82H63',
   },
   all: {
     metal: 'silver', ribbon: ['#334a3a', '#4c6f8a', '#c9a24a', '#8a8473', '#dcd6c4'],
@@ -109,7 +110,7 @@ const LOOKS: Record<MedalId, Look> = {
   mess: {
     metal: 'bronze', ribbon: ['#e9e2cf', '#b98a4a', '#e9e2cf', '#7a5a34'],
     body: 'M48 55C66 55 75 66 75 80S66 105 48 105S21 94 21 80S30 55 48 55Z', disc: 19.5, enamel: '#4a3320',
-    emblem: 'M33.500 83H62.500C62.500 92 57 97 48 97S33.500 92 33.500 83ZM32 80H64V82H32ZM59.500 63.500L62 65L53.500 79H50.500Z', fine: 'M40 76C38 73 42 71 40 67.500M46 76C44 73 48 71 46 67.500',
+    emblem: 'M33.5 83H62.500C62.5 92 57 97 48 97S33.5 92 33.5 83ZM32 80H64V82H32ZM59.5 63.500L62 65L53.5 79H50.500Z', fine: 'M40 76C38 73 42 71 40 67.500M46 76C44 73 48 71 46 67.5',
   },
 }
 
@@ -126,30 +127,30 @@ export function medalSvg(id: MedalId, got: boolean): string {
   const fill = (d: string, f: string, more = ''): string => `<path d="${d}" fill="${f}" ${more}/>`
   // 두께(아래로 밀린 어두운 판) → 금속 면 → 안쪽 빛 테두리
   const plate = (d: string): string =>
-    `<g transform="translate(0 2)">${fill(d, edge)}</g>${fill(d, `url(#${u}m)`, `stroke="${edge}" stroke-width="1.100" stroke-linejoin="round"`)}${fill(d, 'none', `stroke="url(#${u}r)" stroke-width="1.500" stroke-linejoin="round" transform="translate(48 80) scale(.945) translate(-48 -80)"`)}`
+    `<g transform="translate(0 2)">${fill(d, edge)}</g>${fill(d, `url(#${u}m)`, `stroke="${edge}" stroke-width="1.1" stroke-linejoin="round"`)}${fill(d, 'none', `stroke="url(#${u}r)" stroke-width="1.5" stroke-linejoin="round" transform="translate(48 80) scale(.945) translate(-48 -80)"`)}`
   const leaf = (deg: number, side: number): string => {
     const [x, y] = P(180 + side * deg, 28.5).split(' ')
-    return `<ellipse cx="${x}" cy="${y}" rx="2.600" ry="5.200" transform="rotate(${180 + side * (deg + 62)} ${x} ${y})" fill="url(#${u}m)" stroke="${edge}" stroke-width=".7"/>`
+    return `<ellipse cx="${x}" cy="${y}" rx="2.6" ry="5.2" transform="rotate(${180 + side * (deg + 62)} ${x} ${y})" fill="url(#${u}m)" stroke="${edge}" stroke-width=".7"/>`
   }
   const wreath = l.wreath ? [14, 32, 50, 68, 86, 104, 122].map((d) => leaf(d, 1) + leaf(d, -1)).join('') : ''
-  const relief = `<g transform="translate(0 1.300)">${fill(l.emblem, edge, 'opacity=".85" fill-rule="evenodd"')}</g><g transform="translate(0 -.7)">${fill(l.emblem, shine, 'fill-rule="evenodd"')}</g>${fill(l.emblem, `url(#${u}e)`, 'fill-rule="evenodd"')}`
+  const relief = `<g transform="translate(0 1.3)">${fill(l.emblem, edge, 'opacity=".85" fill-rule="evenodd"')}</g><g transform="translate(0 -.7)">${fill(l.emblem, shine, 'fill-rule="evenodd"')}</g>${fill(l.emblem, `url(#${u}e)`, 'fill-rule="evenodd"')}`
   return `<svg viewBox="0 0 96 120" aria-hidden="true"><defs>
 <linearGradient id="${u}m" gradientUnits="userSpaceOnUse" x1="24" y1="50" x2="74" y2="112"><stop offset="0" stop-color="${light}"/><stop offset=".2" stop-color="${base}"/><stop offset=".38" stop-color="${shine}"/><stop offset=".5" stop-color="${base}"/><stop offset=".78" stop-color="${dark}"/><stop offset="1" stop-color="${light}"/></linearGradient>
 <linearGradient id="${u}r" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${shine}"/><stop offset=".5" stop-color="${base}" stop-opacity=".2"/><stop offset="1" stop-color="${edge}"/></linearGradient>
 <linearGradient id="${u}e" x1="0" y1="0" x2=".3" y2="1"><stop offset="0" stop-color="${shine}"/><stop offset=".45" stop-color="${light}"/><stop offset="1" stop-color="${base}"/></linearGradient>
 <radialGradient id="${u}g" cx=".36" cy=".26" r=".8"><stop offset="0" stop-color="#fff" stop-opacity=".38"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".5"/></radialGradient>
 <linearGradient id="${u}f" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#000" stop-opacity=".42"/><stop offset=".22" stop-color="#fff" stop-opacity=".13"/><stop offset=".5" stop-color="#000" stop-opacity=".1"/><stop offset=".76" stop-color="#fff" stop-opacity=".1"/><stop offset="1" stop-color="#000" stop-opacity=".46"/></linearGradient>
-<pattern id="${u}w" width="2" height="1.600" patternUnits="userSpaceOnUse"><path d="M0 .4H2" stroke="#000" stroke-opacity=".2" stroke-width=".6"/></pattern>
+<pattern id="${u}w" width="2" height="1.6" patternUnits="userSpaceOnUse"><path d="M0 .4H2" stroke="#000" stroke-opacity=".2" stroke-width=".6"/></pattern>
 <clipPath id="${u}c"><path d="M31 3H65V34L48 46L31 34Z"/></clipPath></defs>
 <ellipse cx="48" cy="115" rx="21" ry="3" fill="#000" opacity=".28"/>
 <g clip-path="url(#${u}c)">${stripes}<rect x="31" y="2" width="34" height="46" fill="url(#${u}w)"/><rect x="31" y="2" width="34" height="46" fill="url(#${u}f)"/><path d="M31 34L48 46L65 34V28L48 40L31 28Z" fill="#000" opacity=".25"/></g>
 <path d="M31 3H65V34L48 46L31 34Z" fill="none" stroke="#000" stroke-opacity=".55" stroke-width=".9"/>
-<rect x="29" y="1.500" width="38" height="5" rx="1.500" fill="url(#${u}m)" stroke="${edge}" stroke-width=".9"/>
-${l.bar ? `<rect x="29.500" y="17" width="37" height="5.500" rx="1.200" fill="url(#${u}m)" stroke="${edge}" stroke-width=".9"/><path d="${star(5, 2.4, 1, 48, 19.8)}" fill="${edge}"/>` : ''}
-<circle cx="48" cy="48" r="4.600" fill="none" stroke="${edge}" stroke-width="3.400"/><circle cx="48" cy="48" r="4.600" fill="none" stroke="url(#${u}m)" stroke-width="2"/>
+<rect x="29" y="1.5" width="38" height="5" rx="1.5" fill="url(#${u}m)" stroke="${edge}" stroke-width=".9"/>
+${l.bar ? `<rect x="29.5" y="17" width="37" height="5.5" rx="1.2" fill="url(#${u}m)" stroke="${edge}" stroke-width=".9"/><path d="${star(5, 2.4, 1, 48, 19.8)}" fill="${edge}"/>` : ''}
+<circle cx="48" cy="48" r="4.6" fill="none" stroke="${edge}" stroke-width="3.4"/><circle cx="48" cy="48" r="4.6" fill="none" stroke="url(#${u}m)" stroke-width="2"/>
 ${l.under ? plate(l.under) : ''}${wreath}${plate(l.body)}
-${l.disc ? `<circle cx="48" cy="80" r="${l.disc}" fill="${enamel}" stroke="${edge}" stroke-width="1.200"/><circle cx="48" cy="80" r="${l.disc}" fill="url(#${u}g)"/><circle cx="48" cy="80" r="${l.disc - 1.6}" fill="none" stroke="${base}" stroke-width=".9" stroke-dasharray="1 1.300" opacity=".8"/>` : ''}
-${relief}${l.fine ? `<path d="${l.fine}" fill="none" stroke="${l.disc && id !== 'hill' && id !== 'armor' && id !== 'first' && id !== 'gunner' && id !== 'gate' ? light : edge}" stroke-width="1.300" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+${l.disc ? `<circle cx="48" cy="80" r="${l.disc}" fill="${enamel}" stroke="${edge}" stroke-width="1.2"/><circle cx="48" cy="80" r="${l.disc}" fill="url(#${u}g)"/><circle cx="48" cy="80" r="${l.disc - 1.6}" fill="none" stroke="${base}" stroke-width=".9" stroke-dasharray="1 1.3" opacity=".8"/>` : ''}
+${relief}${l.fine ? `<path d="${l.fine}" fill="none" stroke="${l.disc && id !== 'hill' && id !== 'armor' && id !== 'first' && id !== 'gunner' && id !== 'gate' && id !== 'buffer' ? light : edge}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
 </svg>`
 }
 

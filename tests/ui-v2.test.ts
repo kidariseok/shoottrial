@@ -442,5 +442,14 @@ describe('전투 화면 동작', () => {
       ui.one('moment-skip').click()
       expect(ui.all('result-moment')).toHaveLength(0)
     })
+
+    it('뒤로가기는 장면을 먼저 닫고, 앱을 끄는 창을 띄우지 않는다', () => {
+      show({ career: { front: 0, gain: none, medals: ['first'], elite: null } })
+      const exit = vi.fn()
+      screens.handleBack(exit)
+      expect(ui.all('result-moment')).toHaveLength(0)
+      expect(ui.one('result-card').parentElement!.classList.contains('hidden')).toBe(false)
+      expect(exit).not.toHaveBeenCalled()
+    })
   })
 })
