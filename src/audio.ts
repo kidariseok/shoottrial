@@ -541,6 +541,6 @@ export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1, ow
   }
   voices.add(voice)
   src.start()
-  if (def.duck) duckBgm(ac)
+  if (def.duck && gain >= 1) duckBgm(ac)
   return true
 }

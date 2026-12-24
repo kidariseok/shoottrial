@@ -1,5 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
-import { FX, GAS, LAYOUT, UI } from '../data'
+import { lanePan, playSfx } from '../audio'
+import { BATTLE_AUDIO, FX, GAS, LAYOUT, UI } from '../data'
+import { AUDIO } from '../data-audio'
 import { allyY, chemInterval, cleanseCells, emptyGas, gasCellsAfterDrop, gasHits, synergyTier, type Chem, type GasDrop, type LogEvent } from '../rules'
 import type { Board, Unit } from './board'
 import { hasArt } from './art'
@@ -84,6 +86,7 @@ export function tickGas(
     g.cells = r.cells
     ctx.log({ e: 'gas_drop', wave: ctx.wave, col: d.col, row: d.row })
     if (r.cleared > 0) ctx.log({ e: 'gas_clear', n: r.cleared })
+    playSfx(BATTLE_AUDIO.gasDrop, { pan: lanePan(d.col + (GAS.size - 1) / 2), gain: AUDIO.gasGain })
     shake(scene, 'light')
     g.next += 1
   }
