@@ -68,6 +68,7 @@ export class BattleScene extends Scene {
   public command = 0 // 지휘력(소수)
   public coaching: CoachId | null = null // 떠 있는 첫 판 안내
   private guideLeft = 0 // 처음 만나는 적 안내가 떠 있을 남은 실제 초
+  private guideQueue: ReturnType<typeof newEnemies> = [] // 아직 보여 주지 않은 종류
   private guideWave = 0 // 안내를 이미 살핀 웨이브
   private coachSlow = 0 // 안내 때문에 시간을 더 늦출 수 있는 실제 초
   // 훈련 한 판(V2-DESIGN §6.7). 단계는 TRAINING.steps의 번호이고, 넘어가는 조건은 rules.nextTraining이 정한다
@@ -173,6 +174,7 @@ export class BattleScene extends Scene {
     this.command = COMMAND.start
     this.coaching = null
     this.guideLeft = 0
+    this.guideQueue = []
     this.guideWave = 0
     this.coachSlow = COACH.slowSec
     this.countered = false
@@ -1184,22 +1186,31 @@ export class BattleScene extends Scene {
   // 처음 만나는 적 안내(V2-DESIGN §6.6). 작전 카드 창이 떠 있으면 update가 멈춰 있어 고른 뒤에 뜬다
   private tickGuide(real: number) {
     if (this.training || this.inputBlocked()) return
-    if (this.phase === 'prep' && this.guideWave !== this.wave) {
+    // 첫 판 말풍선이 떠 있는 준비에서는 미룬다: 작은 화면에서는 둘이 함께 뜨면 앞줄 병사를 가린다. 본 것으로 적지 않아 다음 준비에 나온다
+    if (this.phase === 'prep' && this.guideWave !== this.wave && !this.coaching) {
       this.guideWave = this.wave
       const forced = new URLSearchParams(location.search).get('guide') === '1' // ?guide=1: 이미 본 적도 다시 안내한다
       const fresh = newEnemies(this.wave, forced ? [] : this.sv.seen)
       if (fresh.length === 0) return
-      this.guideLeft = ENEMY_GUIDE.sec
-      ui.enemyGuide(fresh.map((k) => ({
-        id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
-        img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
-      })), () => { this.guideLeft = 0 })
+      this.guideQueue = [...fresh]
+      this.nextGuide()
       this.sv.seen = [...new Set([...(this.sv.seen ?? []), ...fresh])]
       void save(this.sv).catch(() => {})
     }
     if (this.guideLeft <= 0) return
-    this.guideLeft = this.phase === 'prep' ? this.guideLeft - real : 0
-    if (this.guideLeft <= 0) ui.enemyGuide(null)
+    this.guideLeft -= real
+    if (this.phase !== 'prep') this.guideQueue = []
+    if (this.phase !== 'prep' || this.guideLeft <= 0) this.nextGuide()
+  }
+
+  // 한 종류씩 보여 준다. 누르면 다음 종류로 넘어가고, 남은 것이 없으면 닫는다
+  private nextGuide() {
+    const k = this.guideQueue.shift()
+    this.guideLeft = k ? ENEMY_GUIDE.sec : 0
+    ui.enemyGuide(k ? [{
+      id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
+      img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
+    }] : null, () => this.nextGuide())
   }
 
   // 조준 끊기를 가르치는 동안 시간을 늦춘다. 훈련은 시킨 일을 할 때까지 계속 늦춘다
