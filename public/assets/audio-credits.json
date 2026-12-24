@@ -34,5 +34,101 @@
     "prompt": "Original stereo instrumental strategy game underscore, snowbound military outpost at midnight. Sober, restrained, cold analog synth bass, repeating low strings, distant muted brass. Soft recessed 2-5 kHz, room for foreground effects. No voices, no sound effects. Seamless loop, steady level, return to opening texture and tempo, no fade or final cadence. After battle, slow 64 bpm, calm ambivalent reflective cello, unresolved strings hover over a fading memory of soft military drums. Neither triumph nor defeat.",
     "date": "2026-12-24",
     "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_rifle": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Single 5.56 mm rifle shot at time zero, close outdoor perspective. Crisp rounded attack, brief bass punch, very short snow-damped reflection fading to silence. … (견본 기록에서 발췌)",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_rifle_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Several distinct LOUD sharp rifle cracks fired in succession at a deliberate pace one second apart. Powerful full close perspective 5.56 rifle with brief bass punch and tightly damped tail.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_mg": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three isolated bursts of a close fast machine gun, each precisely three or four quick tight staccato shots. Bursts at 0.1, 2.5, 4.9 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_mg_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three isolated bursts of a close fast machine gun, each precisely three or four quick tight staccato shots. Bursts at 0.1, 2.5, 4.9 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_mg_3": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three isolated bursts of a close fast machine gun, each precisely three or four quick tight staccato shots. Bursts at 0.1, 2.5, 4.9 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_sniper": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two enormous close heavy sniper rifle shots at 0.1 and 3.6 seconds. Deep sharp initial crack, distinct delayed hillside slapback echo rolling across the snowy valley for two seconds each.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_sniper_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two enormous close heavy sniper rifle shots at 0.1 and 3.6 seconds. Deep sharp initial crack, distinct delayed hillside slapback echo rolling across the snowy valley for two seconds each.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_enemy_rifle": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Series of five evenly spaced single rifle shots, one every second from a distance. Sharp dry muffled cracks in quick succession with subtle reflections across the snow.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_enemy_mg": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two distinct distant heavy machine gun bursts, slow low pitched chunky chugging four shots per burst, at 0.1 and 3.1 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_enemy_mg_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two distinct distant heavy machine gun bursts, slow low pitched chunky chugging four shots per burst, at 0.1 and 3.1 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_mortar_fire": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two takes, one at 0.1 and one at 2.1 seconds. Close hollow mortar launch tube deep FOOMP and air puff, launch only.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_at_fire": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two takes at 0.1 and 2.6 seconds. Close anti-tank rocket launcher, a blunt firing bang into a powerful rushing fiery jet whoosh away. Launch only.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_rpg_fire": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two takes at 0.1 and 2.6 seconds. Distant enemy rocket launch dry pop then high sibilant hissing rocket streak, launch only.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_rifle_3": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Several distinct LOUD sharp rifle cracks fired in succession at a deliberate pace one second apart. Powerful full close perspective 5.56 rifle with brief bass punch and tightly damped tail.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_enemy_rifle_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Series of five evenly spaced single rifle shots, one every second from a distance. Sharp dry muffled cracks in quick succession with subtle reflections across the snow.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_enemy_rifle_3": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Series of five evenly spaced single rifle shots, one every second from a distance. Sharp dry muffled cracks in quick succession with subtle reflections across the snow.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   }
 }

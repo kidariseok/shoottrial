@@ -96,6 +96,7 @@
 - 기준 브랜치: `kidariseok/v2-battle`
 - [x] 견본 4종(생성 6회): 배경음 `bgm_defcon2_a`, `sfx_rifle_a`, `sfx_sniper_a`, `sfx_boom_a`. 원본은 `marlin` 워크트리의 `art/inbox/sound/pilot/`
 - [x] kidariseok/a135-sound · 배경음 6곡 압축 및 반복 지점 청취. 견본 포함 11/60회, 남은 49회. 다음은 총·중화기 발사음.
+- [x] kidariseok/a135-sound · 총·중화기 발사음 16개 편집 및 음량 확인. 견본 포함 21/60회, 남은 39회. 다음은 포탄·지뢰·수류탄·화력 지원.
 
 ## 결과 보고
 
