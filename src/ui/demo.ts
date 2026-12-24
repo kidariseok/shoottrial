@@ -7,6 +7,7 @@ import { calculateLogicalHeight } from '../device'
 import { medalsEarned, type RunFacts } from '../medals'
 import { defaultSave, recordWin, type Save } from '../save'
 import { frontMapBody } from './front-map'
+import { showEnding } from './ending'
 import { adoptSave, previewLobby } from './lobby'
 import { eliteIcon, medalIcon } from './medal'
 import {
@@ -132,6 +133,12 @@ const V2_STEPS: Record<string, () => void> = {
   'end-hill': () => ended({ ...OLD_WIN, held: [10, 2, 0, 0, 0] }, { wave: 6, front: 1 }),
   'map-start': () => map({ bestWave: 5 }),
   map: () => map({ ...OLD_WIN, held: [10, 0, 0, 0, 0] }),
+  // 전쟁이 끝나는 날(T-148). -few: 기록이 적은 사람
+  ending: () => ending('cast', VETERAN),
+  'ending-report': () => ending('report', VETERAN),
+  'ending-report-few': () => ending('report', QUICK),
+  'ending-card': () => ending('card', VETERAN),
+  'ending-card-few': () => ending('card', QUICK),
   'map-far': () => map({ ...OLD_WIN, held: [10, 10, 10, 4, 0], elites: ['commando', 'k9'] }),
   fight: () => v2Fight({}),
   poor: () => v2Fight({ command: 20, focusCooldown: 4, support: 0 }),
@@ -202,6 +209,14 @@ function ended(before: Partial<Save>, run: Partial<RunFacts> & { wave: number },
     () => console.log('[result] onAgain()'),
     () => console.log('[result] onLobby()'),
   )
+}
+
+const VETERAN: Partial<Save> = { held: [10, 10, 10, 10, 10], runs: 87, wins: 41, wonWith: ['rifle', 'mg', 'cook', 'medic', 'signal', 'sniper', 'blower', 'mortar', 'antitank', 'engineer'], elites: ELITES.map((e) => e.id), medals: Object.fromEntries(MEDAL_KEYS.map((id) => [id, 0])) }
+const QUICK: Partial<Save> = { held: [10, 10, 10, 10, 10], runs: 6, wins: 5, medals: { gate: 800, hill: 600, bridge: 400, fence: 200, buffer: 0, first: 950 } }
+function ending(from: 'cast' | 'report' | 'card', over: Partial<Save>): void {
+  const save: Save = { ...defaultSave(), firstRun: false, training: 'done', ...over }
+  adoptSave(save)
+  showEnding(save, () => console.log('[ending] done()'), undefined, from)
 }
 
 // 생활관의 창과 같은 틀에 지도를 넣는다

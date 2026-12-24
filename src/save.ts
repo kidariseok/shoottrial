@@ -32,6 +32,7 @@ export type Save = {
   locker?: Record<string, string> // 관물대 자리 → 놓은 훈장이나 물건 id
   heard?: string[]             // 들은 이야기 id
   discharged?: number          // 전역한 횟수
+  dischargedAt?: number        // 처음 전역한 때(ms). 전역증에 적는다
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 
@@ -88,7 +89,7 @@ function readList<K extends 'squad' | 'seen' | 'met' | 'wonWith' | 'elites' | 'o
   return Array.isArray(raw) && raw.every((x) => typeof x === 'string') ? { [key]: [...raw] } : {}
 }
 
-const readCount = (key: 'wins' | 'bestLines' | 'front' | 'merit' | 'discharged', raw: unknown): Partial<Save> =>
+const readCount = (key: 'wins' | 'bestLines' | 'front' | 'merit' | 'discharged' | 'dischargedAt', raw: unknown): Partial<Save> =>
   isCount(raw) ? { [key]: raw } : {}
 
 const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 0
@@ -131,6 +132,7 @@ export function parseSave(raw: string): Save {
       ...readMap('locker', parsed.locker, (x) => typeof x === 'string'),
       ...readList('heard', parsed.heard),
       ...readCount('discharged', parsed.discharged),
+      ...readCount('dischargedAt', parsed.dischargedAt),
       ...(TRAINING.some((t) => t === parsed.training) ? { training: parsed.training } : {}),
       settings: { ...parsed.settings },
     }
