@@ -45,7 +45,7 @@ async function run(o) {
       s.board.stack(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
-  const rowsFor = (c) => c === 'commando' ? [1, 0, 2] : c === 'shingung' ? [1, 2, 0] : c === 'k9' ? [2, 1, 0] : o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
+  const rowsFor = (c) => c === 'commando' ? [1, 0, 2] : c === 'shingung' ? [1, 2, 0] : c === 'k9' ? [2, 1, 0] : c === 'ugv' ? [0, 1, 2] : o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
   const place = () => { for (const b of units().filter((u) => u.zone === 'bench')) { let done = false
     for (const r of rowsFor(b.unit.card)) { for (const c of (o.mode === 'smart' ? colOrder : [0, 1, 2, 3, 4])) { const i = r * C + c
       if (units().some((u) => u.zone === 'deploy' && u.i === i)) continue

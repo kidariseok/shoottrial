@@ -832,6 +832,7 @@ export function rankPerks(card: CardKey): { corporal: string; sergeant: string }
     commando: [`${ELITE.commando.flash}초마다 섬광탄 · ${ELITE.commando.radius}칸 안의 조준을 끊고 ${ELITE.commando.stun}초 정지`, eliteGrowth],
     shingung: [`${ELITE.shingung.sam}초에 한 번, 어디서든 날아오는 것을 격추`, eliteGrowth],
     k9: [`${CARDS.k9.interval}초마다 적이 가장 많은 열에 포탄 ${SUPPORT.at.length}발`, eliteGrowth],
+    ugv: [`${ELITE.ugv.taunt}칸 안의 적을 도발 · 공병만 고칠 수 있음`, eliteGrowth],
     engineer: [`수리량 ×${ENGINEER.corporalRepair}`, `작업 범위 +${ENGINEER.sergeantReach}칸`],
   }
   const [corporal, sergeant] = perks[card]
@@ -1131,6 +1132,11 @@ export function busiestCol(foes: readonly Foe[]): number {
     if (here.length > best.n || (here.length > 0 && here.length === best.n && y > best.y)) best = { col, n: here.length, y }
   }
   return best.col
+}
+// 포탑이 한 번에 max만큼 돈다(가까운 쪽으로)
+export function turnTo(now: number, want: number, max: number): number {
+  const gap = Math.atan2(Math.sin(want - now), Math.cos(want - now))
+  return Math.abs(gap) <= max ? want : now + Math.sign(gap) * max
 }
 // 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
 export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {

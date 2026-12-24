@@ -302,6 +302,12 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     summary: '자동 포격',
     tip: '판 어디든 닿으니 맨 뒷줄에 둔다. 포병대 지원 단추와는 따로 쏜다.',
   },
+  ugv: {
+    role: '정예',
+    tone: 'heavy',
+    summary: '최전방 방패',
+    tip: '맨 앞줄에 세워 적의 총을 대신 받게 한다. 곁에 공병을 두면 계속 고쳐 준다.',
+  },
   engineer: {
     role: '수리',
     tone: 'support',

@@ -9,6 +9,7 @@ import { dropAim, type Enemy, type Rocket } from './enemies'
 import { bullet, eliteMuzzle, flashbang, intercept, lob } from './fx-v2'
 import { muzzle } from './fx'
 import type { Ally } from './units'
+import { gunMouth, kickGun, turnGun } from './vehicles'
 
 // 정예 병과의 싸우는 법(docs/V2-DESIGN.md §6.9). 부상·기절·엄폐·공격 간격(iv)은 units.ts가 보통 병사와 똑같이 처리한 뒤에 부른다
 type Shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => void
@@ -37,6 +38,8 @@ export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: n
   } else if (a.unit.card === 'shingung') {
     skill(a.unit, ELITE.shingung.sam, dt, () => launch(ctx, a, atk))
     rifle(ctx, a, 'shingung', iv, atk, 1)
+  } else if (a.unit.card === 'ugv') {
+    machineGun(ctx, a, iv, atk, dt)
   } else if (a.combat.cd <= 0) {
     const col = busiestCol(ctx.enemies.filter((e) => !isAir(e.type))) // 포탄은 하늘의 적에게 닿지 않는다
     if (col < 0) return
@@ -60,6 +63,21 @@ function rifle(ctx: EliteCtx, a: Ally, kind: 'commando' | 'shingung', iv: number
     ctx.shoot(a, target, atk, { crit: true, small: true, block: true })
     bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ELITE_FX.burstGap, rank, color: ELITE_FX.shot[kind] })
   }
+  a.combat.cd = iv
+}
+
+// 무인전투차: 표적을 따라 포탑을 돌리며 쉬지 않고 쏜다. 겨눈 적이 없으면 앞을 본다
+function machineGun(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: number): void {
+  const target = focusTarget(a, ctx.enemies, CARDS.ugv.range, ctx.focus)
+  turnGun(a.view, 'ugv', target?.view ?? null, dt)
+  if (!target || a.combat.cd > 0) return
+  const { x, y } = gunMouth(a.view, 'ugv')
+  playAt(BATTLE_AUDIO.elite.ugv, a.col)
+  muzzle(ctx.scene, x, y)
+  kickGun(a.view)
+  playAct(a.view, artKey('ally', bodyCard('ugv'), 'attack'), iv)
+  ctx.shoot(a, target, atk, { crit: true, small: true, block: true })
+  bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'mg', rank: a.unit.rank, color: ELITE_FX.shot.ugv })
   a.combat.cd = iv
 }
 

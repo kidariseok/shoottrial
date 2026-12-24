@@ -342,7 +342,7 @@ export const scorchAlpha = (i: number, n: number): number => {
 
 // 정예 병과의 모습(T-144). standIn: 전용 그림(ally_<정예>_*)이 없을 때 빌려 쓰는 병장 그림과 그 위에 입히는 금색
 export const ELITE_FX = {
-  standIn: { commando: 'rifle', shingung: 'sniper', k9: 'mortar' },
+  standIn: { commando: 'rifle', shingung: 'sniper', k9: 'mortar', ugv: 'mg' },
   tint: 0xffd070,
   enterSec: 1.4, // 등장 장면의 길이(실제 초). enterGuard초 뒤부터 눌러서 넘긴다
   enterGuard: 0.3,
@@ -360,8 +360,14 @@ export const ELITE_FX = {
   bodyMin: 128, // 사람 그림의 높이
   bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
   // 총구와 탄 색: 특임대원 청백, 신궁 연두(붉은색은 적의 공격에만 쓴다)
-  shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0 },
+  shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0, ugv: 0xffe9a0 },
   muzzle: { star: { from: 40, to: 104, ms: 110, alpha: 0.95 }, ring: { from: 16, to: 70, ms: 170, alpha: 0.8 } },
+  // 코드로 그린 차량(battle/vehicles.ts). pivotY: 포탑 축의 그림 속 y, reach: 축에서 총구까지(px), swing: 좌우로 도는 한계(라디안), turn: 초당 도는 각, kick: 쏠 때 밀리는 px, track: 지나온 자국
+  vehicle: {
+    ugv: { pivotY: 122, reach: 62, swing: 2.2, turn: 7, kick: 5, kickSec: 0.09, track: { x: [-47, 47], w: 18, h: 66, gap: 9, alpha: 0.5 } },
+  },
+  paint: { ink: '#14170f', base: '#66733f', light: '#87965a', edge: '#b4c07f', dark: '#3a4227', camo: '#4c562f', tire: '#23262a', tread: '#43484d', steel: '#565c63', shine: '#a9b2b8', gold: '#ffcf4a', lamp: '#fff1b0', glass: '#8d9a78', lens: '#7fe3ff' },
+  clank: { hit: { n: 5, spread: 26, y: -14 }, wreck: { cinder: 9, cloud: 6 } },
   // 공중 격추: 꼬리 연기를 남기는 유도탄과 맞은 자리의 흰 고리
   sam: { scale: 1.1, tint: 0xeafff4, glowPx: 90, glowColor: 0xbfffe0, trailPx: 9, ring: { from: 30, to: 210, ms: 360, alpha: 0.95, color: 0xe8fff2 }, sparks: 12, blast: 0.7, text: '격추!', textDy: -70, textColor: '#d8ffe8' },
   // 자주포가 쏠 때: 포구(몸 중심에서)와 흙먼지, 내 포격과 헷갈리지 않게 옅은 예고선

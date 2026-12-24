@@ -1,9 +1,9 @@
 // T-144 병과 레벨과 정예 병과의 순수 계산
 import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
-import { CARD_KEYS, CARDS, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
+import { CARD_KEYS, CARDS, COMBAT, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, unitInfoRows, waveHp } from '../src/rules'
+import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, turnTo, unitInfoRows, waveHp } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -27,7 +27,7 @@ describe('병과 레벨', () => {
   })
 })
 
-const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9']
+const ELITES: readonly EliteKey[] = ['commando', 'shingung', 'k9', 'ugv']
 describe('정예 병과의 틀', () => {
   it('보통 병과 목록(상점·해금·시너지)에 섞이지 않는다', () => {
     expect(CARD_KEYS).toHaveLength(12)
@@ -98,5 +98,17 @@ describe('K9 자주포반의 표적', () => {
     expect(busiestCol([foe(0, 1), foe(3, 4)])).toBe(3)
     expect(busiestCol([foe(1, 1, 0)])).toBe(-1)
     expect(busiestCol([])).toBe(-1)
+  })
+})
+
+describe('무인전투차', () => {
+  it('제설병보다 단단하고 더 멀리서 눈길을 끈다', () => {
+    expect(CARDS.ugv.hp).toBeGreaterThan(CARDS.blower.hp)
+    expect(ELITE.ugv.taunt).toBeGreaterThan(COMBAT.meleeReach)
+  })
+  it('포탑은 가까운 쪽으로 돌고 지나치지 않는다', () => {
+    expect(turnTo(0, 1, 0.4)).toBeCloseTo(0.4)
+    expect(turnTo(0.9, 1, 0.4)).toBe(1)
+    expect(turnTo(3, -3, 0.1)).toBeCloseTo(3.1)
   })
 })

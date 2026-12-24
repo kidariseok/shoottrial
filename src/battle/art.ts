@@ -2,6 +2,7 @@ import { Math as PMath, TintModes, type GameObjects, type Scene } from 'phaser'
 import { ASSET_CONTRACTS } from '../assets'
 import { ART, DOG, UI, LAYOUT, CHARACTERS, RANK_VISUAL, isElite, type CardKey } from '../data'
 import { ELITE_FX, FX2, gunOffset, rankKey, turnPose } from '../data-fx'
+import { dressVehicle } from './vehicles'
 import { artKey, artLoops, frameCount, clipFps, motionEnabled, walkFps } from '../rules'
 
 // 실제 그림이 있는 키 모음. 없는 키는 도형이 그대로 쓰인다.
@@ -340,6 +341,7 @@ export function applyRankArt(view: GameObjects.Container, card: CardKey, rank: n
     view.setData('rankBody', body)
   }
   body.setScale(growth)
+  dressVehicle(view, card, body)
   ;(view.getData('rankDecoration') as GameObjects.Container | undefined)?.destroy()
   const decoration = view.scene.add.container(0, 0)
   view.addAt(decoration, 0)

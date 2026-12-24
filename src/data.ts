@@ -34,9 +34,9 @@ export const LAYOUT = {
 export const CARD_KEYS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
 export type SoldierKey = (typeof CARD_KEYS)[number]
 // 싸울 수 있는 정예. 무인전투차와 항공 관제관은 아직 싸우지 못해 판에 나올 수 없다
-export type EliteKey = Exclude<EliteId, 'ugv' | 'heli'>
+export type EliteKey = Exclude<EliteId, 'heli'>
 export type CardKey = SoldierKey | EliteKey
-const ELITE_KEYS = ['commando', 'shingung', 'k9'] as const satisfies readonly EliteKey[]
+const ELITE_KEYS = ['commando', 'shingung', 'k9', 'ugv'] as const satisfies readonly EliteKey[]
 export const isElite = (card: string): card is EliteKey => ELITE_KEYS.some((k) => k === card)
 
 // 어떤 일에 어떤 소리가 나는가. 크기·간격·우선순위는 src/data-audio.ts에 있다
@@ -54,7 +54,7 @@ export const BATTLE_AUDIO = {
     blower: 'sfx_wind', cook: 'sfx_heal', medic: 'sfx_heal', engineer: 'sfx_build', signal: null,
   },
   // 정예: 등장, 사격, 섬광탄, 유도탄 발사와 격추, 자주포 발사
-  elite: { enter: 'sfx_mortar_fire', stamp: 'sfx_order', commando: 'sfx_rifle', shingung: 'sfx_rifle', flash: 'sfx_grenade', launch: 'sfx_rpg_fire', intercept: 'sfx_boom', k9: 'sfx_mortar_fire' },
+  elite: { enter: 'sfx_mortar_fire', stamp: 'sfx_order', commando: 'sfx_rifle', shingung: 'sfx_rifle', flash: 'sfx_grenade', launch: 'sfx_rpg_fire', intercept: 'sfx_boom', k9: 'sfx_mortar_fire', ugv: 'sfx_mg', engine: 'sfx_engine' },
   explosion: 'sfx_boom', mine: 'sfx_mine', grenade: 'sfx_grenade', // 포탄·로켓·폭약의 착탄, 지뢰, 수류탄
   supportCall: 'sfx_radio', supportFall: 'sfx_support_whistle', supportBlast: 'sfx_support_blast',
   hit: 'sfx_hit', down: 'sfx_down', coverHit: 'sfx_cover_hit', coverBreak: 'sfx_cover_break', build: 'sfx_build',
@@ -84,6 +84,7 @@ export const CARDS: Record<
   commando: { name: '특임대원', initial: '특', color: 0x3a4650, cost: 6, hp: 95, atk: 4.5, interval: 1.3, range: 5 }, // 한 번에 ELITE.commando.burst발
   shingung: { name: '신궁 사수', initial: '신', color: 0x5a7a66, cost: 6, hp: 80, atk: 9, interval: 0.8, range: 4.5 }, // 날아오는 것이 없을 때의 소총
   k9: { name: 'K9 자주포반', initial: 'K9', color: 0x66724a, cost: 7, hp: 160, atk: 23, interval: 10, range: 12 }, // atk는 포탄 한 발. 판 전체에 닿는다
+  ugv: { name: '무인전투차', initial: '무', color: 0x5f6b40, cost: 6, hp: 260, atk: 2.6, interval: 0.3, range: 4.5 }, // 맨 앞에서 도발하며 버틴다
 }
 
 // 정예 병과(V2-DESIGN §6.9). 판에 한 번 보급 cost(CARDS)로 부른다. 겹치지 않고 팔 수 없고 특기도 없다
@@ -97,6 +98,8 @@ export const ELITE = {
   shingung: { sam: 4, flight: 0.14, airMult: 12 },
   // delay: 첫 포탄이 떨어지기까지(초). 떨어지는 자리·간격·장갑 배율은 플레이어의 포격(SUPPORT)과 같고 한 발 피해만 CARDS.k9.atk다
   k9: { delay: 1.0 },
+  // taunt: 도발하는 거리(칸)
+  ugv: { taunt: 2.5 },
 } as const
 
 // GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
@@ -121,6 +124,7 @@ export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: 
   commando: { does: '세 발씩 끊어 쏘고, 때가 되면 스스로 섬광탄을 던집니다.', good: '조준하는 적, 뭉쳐 있는 적', spot: '모래주머니 바로 뒤', row: 0 },
   shingung: { does: '날아오는 로켓을 공중에서 떨어뜨립니다. 없을 때는 소총을 쏩니다.', good: 'RPG병이 많이 올 때', spot: '가운뎃줄', row: 1 },
   k9: { does: '적이 가장 많은 줄에 포탄 세 발을 스스로 쏩니다.', good: '한 줄로 몰려오는 적', spot: '맨 뒷줄', row: 2 },
+  ugv: { does: '맨 앞에서 적의 눈길을 끌며 버티고, 기관총을 쉬지 않고 쏩니다. 상하면 공병이 고칩니다.', good: '한꺼번에 밀려오는 적', spot: '맨 앞줄', row: 0 },
   rifle: { does: '가까운 적을 쉬지 않고 쏩니다.', good: '보병, 군견', spot: '모래주머니 바로 뒤', row: 0 },
   sniper: { does: '멀리 있는 적을 한 발에 꿰뚫습니다.', good: '지휘관, 한 줄로 선 적', spot: '맨 뒷줄', row: 2 },
   blower: { does: '다가온 적을 밀어내고 대신 맞아 줍니다.', good: '군견, 돌격병', spot: '맨 앞줄', row: 0 },
@@ -149,6 +153,7 @@ export const CHARACTERS = {
   commando: { name: '흑표범', intro: '소리 없이 먼저 들어가는 특임대원', quotes: [] },
   shingung: { name: '매의눈', intro: '하늘을 가장 먼저 보는 신궁 사수', quotes: [] },
   k9: { name: '큰천둥', intro: '맨 뒤에서 전장을 울리는 자주포반', quotes: [] },
+  ugv: { name: '철거북', intro: '맨 앞을 혼자 지키는 무인전투차', quotes: [] },
   engineer: { name: '백공병', intro: '무너진 곳부터 살피는 야전 공병', quotes: ['무너지면 다시 쌓습니다.', '모래 한 포대도 허투루 안 씁니다.', '제가 있는 한 여긴 안 무너집니다.'] },
 } as const
 export const RANK_VISUAL = {
@@ -791,7 +796,7 @@ export const COVER = {
 export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2, drone: 1, mortarteam: 1.6, tank: 1.6 }
 // 전차의 정면 장갑: 같은 열에서 guns로 쏘면 front배만 들어간다. 옆 열에서 쏘면 그대로 뚫린다. textSec: '튕김' 글자의 간격(초), plate: 앞 장갑 표시
 export const TANK = {
-  front: 0.3, guns: ['rifle', 'mg', 'sniper', 'miner', 'chem', 'commando', 'shingung'] as readonly CardKey[],
+  front: 0.3, guns: ['rifle', 'mg', 'sniper', 'miner', 'chem', 'commando', 'shingung', 'ugv'] as readonly CardKey[],
   text: '튕김! 옆 열에서 쏘세요', textColor: '#e2f1fb', textSec: 3, textMs: 1300, textDy: 128, plate: { r: 74, y: 36, from: 40, to: 140, w: 7, color: 0xb9d3e6, alpha: 0.85 },
 }
 // 단단한 우두머리. 제압되지 않고, 지휘관의 영향을 받지 않고, 현궁이 어디서든 노린다
@@ -799,7 +804,7 @@ export const HEAVY: readonly EnemyType[] = ['boss', 'tank']
 // 박격포조: 자리를 잡는 y(칸), 포탄이 나는 초(이 동안 떨어질 자리가 계속 보인다)
 export const LOB = { top: 0.6, flight: 0.9 }
 // T-145 하늘을 나는 적. guns의 총은 mult배로 아프다. hover: 아군 위 이만큼(칸) 앞에서 멈춰 겨눈다, fall: 내리꽂는 초, lift: 땅에서 뜬 높이(px)
-export const AIR = { guns: ['rifle', 'mg', 'commando', 'shingung'] as readonly CardKey[], mult: 1.5, hover: 1, fall: 0.15, lift: 30 }
+export const AIR = { guns: ['rifle', 'mg', 'commando', 'shingung', 'ugv'] as readonly CardKey[], mult: 1.5, hover: 1, fall: 0.15, lift: 30 }
 // 숨어서 오는 침투조. near: 아군이 이 칸 안이면 들킨다, spotters: 멀리서 찾아내는 병과와 그 거리(칸), side: 노리는 뒷줄 아군의 좌우 폭(칸)
 // alpha: 숨은 동안의 윤곽, step: 발자국 간격(칸), print: 발자국 그림
 export const HIDE = {
@@ -820,7 +825,7 @@ export const SUPPRESS = {
   decay: 8, // 초당 감소
   sec: 1.6,
   immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
-  perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50, commando: 14, shingung: 20 } as Partial<Record<CardKey, number>>,
+  perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50, commando: 14, shingung: 20, ugv: 8 } as Partial<Record<CardKey, number>>,
   immune: ['boss', 'shield', 'tank'] as readonly EnemyType[],
 }
 // 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다

@@ -19,6 +19,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
+import { bakeVehicles } from './vehicles'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
@@ -304,6 +305,7 @@ export class BattleScene extends Scene {
     }
     this.logOnly = false
     setupArt(this)
+    bakeVehicles(this)
     this.training = data?.training ?? debug.training ?? false
     this.resetRun()
     if (this.training && data?.training === undefined) this.step = trainingAt(debug.step)
