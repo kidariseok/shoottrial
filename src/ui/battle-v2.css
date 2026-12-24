@@ -656,6 +656,59 @@
   to { outline-color: rgba(236, 230, 211, 1); }
 }
 
+/* ---- 처음 만나는 적 안내 ---- */
+.ui-enemy-guide {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sa-top) + var(--hud-h) + 8px);
+  transform: translateX(-50%);
+  width: min(340px, calc(100% - 24px));
+  padding: 6px 10px 8px;
+  border: 2px solid var(--gold);
+  border-radius: 8px;
+  background: rgba(20, 26, 32, 0.94);
+  color: #ece6d3;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.55);
+  z-index: 29;
+  cursor: pointer;
+}
+
+/* 첫 판 말풍선이 같은 자리에 있으면 그 아래로 내려간다 */
+.ui-coach.at-field:not(.hidden) + .ui-enemy-guide {
+  top: calc(var(--sa-top) + var(--hud-h) + 76px);
+}
+
+.enemy-guide-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gold);
+}
+
+.enemy-guide-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.enemy-guide-img {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  background: left center / auto 100% no-repeat;
+}
+
+.enemy-guide-text {
+  display: flex;
+  flex-direction: column;
+  font-size: 13px;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.enemy-guide-text b { font-size: 14px; }
+.enemy-guide-tip { color: #ffe066; }
+
 /* ---- 작전 카드 선택창 ---- */
 .order-backdrop {
   z-index: 45;

@@ -157,6 +157,7 @@ interface UiRefs {
   orderBackdrop: HTMLElement
   cardInfoBackdrop: HTMLElement
   coachEl: HTMLElement
+  guideEl: HTMLElement
   bannerEl: HTMLElement
   defconFlashEl: HTMLElement
   pauseBackdrop: HTMLElement
@@ -347,6 +348,10 @@ function ensureRefs(): UiRefs | null {
   const coachEl = el('div', 'ui-coach hidden')
   coachEl.setAttribute('aria-live', 'polite')
 
+  // 처음 만나는 적 안내
+  const guideEl = el('div', 'ui-enemy-guide hidden')
+  guideEl.setAttribute('role', 'status')
+
   // 중앙 배너
   const bannerEl = document.createElement('div')
   bannerEl.className = 'ui-banner hidden'
@@ -375,6 +380,7 @@ function ensureRefs(): UiRefs | null {
     hudEl,
     shopEl,
     coachEl,
+    guideEl,
     cardInfoBackdrop,
     specialtyBackdrop,
     orderBackdrop,
@@ -422,6 +428,7 @@ function ensureRefs(): UiRefs | null {
     specialtyBackdrop,
     orderBackdrop,
     coachEl,
+    guideEl,
     bannerEl,
     defconFlashEl,
     pauseBackdrop,
@@ -482,6 +489,7 @@ function dropChoices(): void {
   chooseSpecialty(null)
   chooseOrder(null)
   coach(null)
+  enemyGuide(null)
 }
 
 function openPauseModal(): void {
@@ -1051,7 +1059,7 @@ export type BattleCtl = {
   quit(): void          // 포기 → A가 결과 화면(result)으로 간다
   adReroll(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 무료 리롤 1회를 적용한다
   adSupply(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 보급 +5를 적용한다
-  fireSupport?(): void  // M3(선택): HUD "화력 지원" 버튼
+  fireSupport?(): void  // M3(선택): HUD "K9 포격" 버튼
   // v2(선택). 없으면 버튼을 그리지 않는다
   grenade?(): void      // 전투: 던질 지점 고르기 시작. 다시 누르면 취소
   takeCover?(): void    // 전투: 전원 엄폐 즉시 발동
@@ -1111,6 +1119,31 @@ export function coach(step: CoachStep | null): void {
   if (!r) return
   r.coachEl.textContent = step?.text ?? ''
   placeCoach()
+}
+
+// 처음 만나는 적 안내. 적 진입 구역 위에 뜨고, 누르면 닫힌다. null이면 닫는다. 그림은 가로로 이어진 프레임의 첫 장만 보인다
+export type EnemyGuideItem = { id: string; name: string; act: string; tip: string; img: string }
+export function enemyGuide(items: EnemyGuideItem[] | null, onClose?: () => void): void {
+  const r = ensureRefs()
+  if (!r) return
+  r.guideEl.replaceChildren()
+  r.guideEl.classList.toggle('hidden', !items?.length)
+  r.guideEl.onclick = null
+  if (!items?.length) return
+  r.guideEl.append(el('div', 'enemy-guide-title', '처음 만나는 적'))
+  for (const it of items) {
+    const row = el('div', 'enemy-guide-row')
+    const img = el('span', 'enemy-guide-img')
+    img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    const text = el('div', 'enemy-guide-text')
+    text.append(el('b', '', it.name), el('span', '', it.act), el('span', 'enemy-guide-tip', it.tip))
+    row.append(img, text)
+    r.guideEl.append(row)
+  }
+  r.guideEl.onclick = () => {
+    enemyGuide(null)
+    onClose?.()
+  }
 }
 
 export function bindBattle(ctl: BattleCtl | null): void {

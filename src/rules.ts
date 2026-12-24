@@ -44,6 +44,7 @@ import { COACH,
   SAPPER,
   SUPPRESS,
   type Mods,
+  ENEMY_KEYS,
 } from './data'
 import { STAGE1, WAVES } from './stages'
 
@@ -546,7 +547,7 @@ export function afterRun(prev: { bestWave: number; runs: number }, wave: number)
   return { bestWave: Math.max(prev.bestWave, wave), runs: prev.runs + 1 }
 }
 
-// ---- 5단계: 화력 지원 ----
+// ---- 5단계: K9 포격 ----
 
 // x(월드·논리 좌표) -> 열 0~4. 판 밖(왼쪽 여백·오른쪽 끝 너머)은 -1. 열 경계 x는 오른쪽 열
 export function colAt(x: number): number {
@@ -596,7 +597,7 @@ export type LogSummary = {
   winRate: number
   avgSec: number
   avgWave: number
-  supportAvg: number // 판당 평균 화력 지원 횟수
+  supportAvg: number // 판당 평균 K9 포격 횟수
   buys: number
   cards: { card: CardKey; buys: number; rate: number; low: boolean }[] // CARD_KEYS 순서, 구매 0인 카드도 포함
   recent: PlayRun[] // 최신이 앞, 최대 LOG.recent판
@@ -663,6 +664,11 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
     return `enemy_${e.id}_${state === 'act' ? e.act : state === 'move' ? e.move : state}`
   }
   return `${kind}_${who}_${state}`
+}
+
+// 이 웨이브에 처음 나오는 적. 이미 안내한 적(seen)은 뺀다
+export function newEnemies(wave: number, seen: readonly string[] = []): EnemyType[] {
+  return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
 }
 
 // 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
@@ -748,11 +754,11 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
     if (spec === 'B') rows.push(['위생 보호', '인접 아군 받는 피해 −10%'])
   } else if (card === 'signal') {
     rows.push(['지휘 범위', `${signalReach(rank)}칸`], ['아군 공격 간격', `×${num(spec === 'A' ? SPECIALTIES.signal.A.intervalMult : NEW_CARDS.signal.intervalMult)}`], ['지원 보너스', spec === 'B' ? '+2회 · 판당 출처별 1회' : '+1회 · 판당 출처별 1회'])
-    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', '화력 지원 +1회 · 판당 출처별 1회'])
+    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', 'K9 포격 +1회 · 판당 출처별 1회'])
   } else if (card === 'mortar') {
     rows.push(['사거리', `${NEW_CARDS.mortar.minRange}~${CARDS.mortar.range}칸`], ['폭발 반지름', `${num(mortarRadius(rank, spec))}칸`], ['낙하 지연', `${mortarDelay(rank)}초`])
   } else if (card === 'antitank') {
-    rows.push(['사거리', `${attackRange(card, spec)}칸`], ['장갑 배율', `×${num(antitankDamage(1, 'boss', synergyCount, spec))}`])
+    rows.push(['사거리', `${attackRange(card, spec)}칸`], ['장갑 배율', `×${num(antitankDamage(1, 'boss', synergyCount, spec, rank))}`])
   } else if (card === 'blower') rows.push(['사거리', `${blowerRange(synergyCount)}칸`], ['도발', `${blowerTaunt(spec)}칸`], ['취약', `${blowerVuln(spec)}초`])
   else if (card === 'engineer') rows.push(['수리', `${num(engineerRepair(rank, spec))} · 가장 상한 모래주머니`], ['다시 세우기', `${num(engineerRebuildSec(spec))}초 · HP ${num(ENGINEER.rebuildHp * UI.log.pct)}%`], ['작업 범위', `${engineerReach(rank)}칸`])
   else rows.push(['사거리', `${attackRange(card, spec)}칸`])
@@ -760,7 +766,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
   if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '사선 뒤 적에게 50% 관통 피해', signal: '화력 지원 피해 300', mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
   return rows
 }
 
@@ -799,10 +805,20 @@ export function mortarTarget<T extends Foe>(from: Pos, enemies: T[]): T | null {
 export function mortarHits<T extends Foe>(point: Pos, enemies: T[], radius: number): T[] {
   return enemies.filter((e) => e.hp > 0 && !e.gone && dist(point, e) <= radius + COMBAT.tieEps)
 }
-export function antitankDamage(atk: number, type: EnemyType, count = 1, spec?: Specialty, secondary = false): number {
-  const armored = armoredEnemy(type)
-  const armor = (spec === 'A' ? SPECIALTIES.antitank.A.armorMult : NEW_CARDS.antitank.armorMult) + (SYN_FX.antitankArmor[synergyTier('antitank', count)] ?? 0)
-  return atk * (armored ? armor : 1) * (secondary ? NEW_CARDS.antitank.pierceMult : 1)
+export function antitankDamage(atk: number, type: EnemyType, count = 1, spec?: Specialty, rank = 1): number {
+  const armor = (rank >= NEW_CARDS.antitank.missileRank ? NEW_CARDS.antitank.missileArmorMult : NEW_CARDS.antitank.armorMult) + (spec === 'A' ? SPECIALTIES.antitank.A.armorBonus : 0) + (SYN_FX.antitankArmor[synergyTier('antitank', count)] ?? 0)
+  return atk * (armoredEnemy(type) ? armor : 1)
+}
+
+// 먼저 노리는 적(V2-DESIGN §6.6). 사거리 안의 집중 사격 표적이 늘 우선이고, 그다음 저격수는 지휘관, 대전차병은 장갑, 나머지는 가장 가까운 적
+// 대전차병 병장(현궁)은 장갑차라면 사거리와 무관하게 노리고, 다른 장갑보다 먼저다
+export function hunterTarget<T extends Foe & { type: EnemyType }>(card: 'sniper' | 'antitank', rank: number, from: Pos, enemies: T[], focus: T | null): T | null {
+  const missile = card === 'antitank' && rank >= NEW_CARDS.antitank.missileRank
+  const reach = enemies.filter((e) => e.hp > 0 && !e.gone && (dist(from, e) <= CARDS[card].range || (missile && e.type === 'boss')))
+  if (focus && reach.includes(focus)) return focus
+  const first = (want: (e: T) => boolean) => pickTarget(from, reach.filter(want), Infinity)
+  if (card === 'sniper') return first((e) => e.type === 'commander') ?? first(() => true)
+  return (missile ? first((e) => e.type === 'boss') : null) ?? first((e) => armoredEnemy(e.type)) ?? first(() => true)
 }
 export function antitankStun(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.antitank.stunSec : 0 }
 export function signalReach(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.signal.corporalReach : NEW_CARDS.signal.reach }
@@ -824,9 +840,17 @@ export function supportGrant(previousSources: readonly SupportSource[], signals:
   const sources = [...new Set([...previousSources, ...supportSources(signals)])].slice(0, NEW_CARDS.signal.maxBonus)
   return { sources, bonus: Math.max(0, sources.length - new Set(previousSources).size) }
 }
-export function supportDamage(signals: AuraUnit[]): number {
-  return signals.some((u) => u.alive !== false && u.rank >= ABILITY.sergeant) ? NEW_CARDS.signal.sergeantDamage : SUPPORT.damage
+// K9 포탄 한 발의 피해. 적 HP와 같은 비율로 웨이브마다 오른다
+export function supportDamage(signals: AuraUnit[], wave = 1): number {
+  return waveHp(SUPPORT.damage, wave) * (signals.some((u) => u.alive !== false && u.rank >= ABILITY.sergeant) ? NEW_CARDS.signal.sergeantSupport : 1)
 }
+export const supportHit = (damage: number, type: EnemyType): number => damage * (armoredEnemy(type) ? SUPPORT.armorMult : 1)
+// 포탄이 떨어진 칸 단위 y에서 맞는 적. 그 열만 맞는다
+export function supportHits<T extends Foe>(col: number, y: number, enemies: T[]): T[] {
+  return enemies.filter((e) => e.col === col && e.hp > 0 && !e.gone && Math.abs(e.y - y) <= SUPPORT.radius + COMBAT.tieEps)
+}
+// 웨이브가 시작될 때의 기본 횟수. 남은 것에 더하되 max회를 넘지 않는다
+export const supportRefill = (left: number): number => Math.min(SUPPORT.max, left + SUPPORT.perWave)
 
 // ==== v2 전투(docs/V2-DESIGN.md §2~§5) ====
 

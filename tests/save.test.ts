@@ -54,6 +54,12 @@ describe('save.ts (TECH §5)', () => {
     expect('squad' in loaded).toBe(false)
   })
 
+  it('안내한 적은 저장하고, 틀리면 그 값만 버린다', () => {
+    const custom: Save = { ...defaultSave(), seen: ['dog'] }
+    expect(parseSave(JSON.stringify(custom))).toEqual(custom)
+    expect(parseSave(JSON.stringify({ ...custom, seen: [1] }))).toEqual(defaultSave())
+  })
+
   it('편성은 저장하고 다시 불러와도 같다', async () => {
     const custom: Save = { ...defaultSave(), squad: ['rifle', 'signal'] }
     await save(custom)

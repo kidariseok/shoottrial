@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { BATTLE, LAYOUT, REWARD } from '../src/data'
-import { baseFallen, breachLines, parsePlayLog, spendLine, summarizeLog } from '../src/rules'
+import { BATTLE, ENEMY_KEYS, LAYOUT, REWARD } from '../src/data'
+import { baseFallen, breachLines, newEnemies, parsePlayLog, spendLine, summarizeLog } from '../src/rules'
+import { WAVES } from '../src/stages'
 
 const used = (...cols: number[]) => Array.from({ length: LAYOUT.cols }, (_, c) => cols.includes(c))
 
@@ -39,5 +40,15 @@ describe('저지선(V2-DESIGN §6.6)', () => {
     const runs = parsePlayLog(JSON.stringify([run({ e: 'wave_clear', wave: 1, base_hp: 17, supply: 5 }), run({ e: 'wave_clear', wave: 1, lines: 4, supply: 5 })]))
     expect(runs).toHaveLength(2)
     expect(summarizeLog(runs).avgWave).toBe(3)
+  })
+})
+
+describe('처음 만나는 적(V2-DESIGN §6.6)', () => {
+  it('웨이브 표에서 처음 나오는 웨이브에 한 번씩만 안내한다', () => {
+    expect(newEnemies(1)).toEqual(['infantry'])
+    expect(newEnemies(5)).toEqual(['boss', 'mgteam'])
+    expect(newEnemies(5, ['boss'])).toEqual(['mgteam'])
+    expect(newEnemies(10)).toEqual([])
+    expect(WAVES.flatMap((_, i) => newEnemies(i + 1)).sort()).toEqual([...ENEMY_KEYS].sort())
   })
 })
