@@ -2,16 +2,16 @@ import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, LOB, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
-import { isAir, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { isAir, isHeavy, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import type { Wind } from '../stages'
 import { debug } from '../debug'
-import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
+import { addSprite, setupMotion, moveMotion, leanMotion, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board, Unit } from './board'
 import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash, shake, muzzle, snipeLine } from './fx'
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
-import { droneStep, foeArt, hideStep, reveal, shellFx } from './foes'
+import { droneStep, foeArt, frontPlate, hideStep, reveal, shellFx } from './foes'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -69,12 +69,13 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   const pos = board.toScreen(ev.col, 0)
   const bar = scene.add.graphics()
   const view = scene.add.container(pos.x, pos.y).setDepth(UI.fx.enemyDepth).setAlpha(0)
-  const { key, tint } = foeArt(scene, ev.type)
+  const { key, tint, turret } = foeArt(scene, ev.type)
   if (key) {
     // 그림이 있는 종류만 스프라이트. 보스는 몸체 위에 포탑(회전 없음)
-    const s = addSprite(scene, view, key, ev.type !== 'boss')
+    const s = addSprite(scene, view, key, !isHeavy(ev.type))
     if (isAir(ev.type)) s.y -= AIR.lift // 그림자는 땅에 남는다
-    if (ev.type === 'boss' && hasArt(artKey('boss', 'apc', 'turret'))) view.add(scene.add.image(0, 0, artKey('boss', 'apc', 'turret')))
+    if (turret) view.add(scene.add.image(0, 0, turret).setTint(tint ?? ART.hitTint))
+    if (ev.type === 'tank') view.add(frontPlate(scene))
     if (tint !== undefined) {
       s.setTint(tint)
       view.setData('tint', tint) // 피격 틴트가 끝나면 이 색으로 돌아간다
@@ -367,7 +368,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
           for (const a of ctx.allies) if (a.col === foe.col && a.combat.alive && !behindSandbag(sandbags(ctx.covers), a)) a.combat.pinned = PIN.sec
         }
         dropAim(e)
-        if (e.type !== 'boss') playAct(e.view, artKey('enemy', e.type, 'act'), ENEMIES[e.type].interval) // 때리는 순간 1회. 보스는 공격 그림이 없어 건너뛴다(없는 키로 artKey가 던지는 것을 막는다)
+        if (!isHeavy(e.type)) playAct(e.view, artKey('enemy', e.type, 'act'), ENEMIES[e.type].interval) // 때리는 순간 1회. 보스는 공격 그림이 없어 건너뛴다(없는 키로 artKey가 던지는 것을 막는다)
       }
     } else {
       e.ready = 0

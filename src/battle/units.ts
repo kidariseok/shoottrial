@@ -6,6 +6,7 @@ import type { Wind } from '../stages'
 import type { Board, Unit } from './board'
 import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
+import { deflect } from './foes'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, missile, scorch } from './fx-v2'
 import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
@@ -289,7 +290,8 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
   const seek = (a: Ally, range: number): Enemy | null => focusTarget(a, enemies, range, focus)
   // 직사 한 발: 작전 카드·집중 사격·치명타를 곱하고, 잔해에 막히고, 제압을 쌓는다
   const shoot = (a: Ally, e: Enemy, base: number, o: { crit?: boolean; small?: boolean; block?: boolean }) => {
-    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * gunMult(a.unit.card, e.type)
+    let dmg = base * (1 + (o.small ? mods.smallArms : 0) + (a.row === LAYOUT.deployRows - 1 ? mods.backRow : 0)) * gunMult(a.unit.card, e.type, a.col === e.col)
+    if (e.type === 'tank' && gunMult(a.unit.card, e.type, a.col === e.col) < 1) deflect(scene, e, ctx.clock)
     if (e === focus) dmg *= COMMAND.focusMult
     if (e.supp.left > 0) dmg *= 1 + mods.suppressedDmg
     const crit = !!o.crit && mods.crit > 0 && ctx.rand() < mods.crit

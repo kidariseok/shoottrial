@@ -1,6 +1,6 @@
 // T-145 새 적의 움직임과 임시 그림. 수치는 data.ts(ENEMIES·AIM·AIR), 판정 계산은 rules.ts에 있다
-import type { Scene } from 'phaser'
-import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, HIDE, LAYOUT, LOB, UI, V2_FX, type EnemyType } from '../data'
+import type { GameObjects, Scene } from 'phaser'
+import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, HIDE, LAYOUT, LOB, TANK, UI, V2_FX, type EnemyType } from '../data'
 import { playAt } from '../audio'
 import { artKey, droneTarget, enemyAttackDamage, spotted } from '../rules'
 import { hasArt, moveMotion } from './art'
@@ -9,11 +9,13 @@ import { lob, rocket } from './fx-v2'
 import { startAim, tightenAim, type Ctx, type Enemy } from './enemies'
 
 // 이 적을 그릴 그림과 색. 아직 그림이 없는 새 적은 빌려 쓰거나 코드로 그린다. 파일이 들어오면 저절로 바뀐다
-export function foeArt(scene: Scene, type: EnemyType): { key: string | null; tint?: number } {
-  const key = type === 'boss' ? artKey('boss', 'apc', 'hull') : artKey('enemy', type, 'move')
-  if (hasArt(key)) return { key, tint: type === 'dogPlus' ? ART.dogPlusTint : undefined }
+export function foeArt(scene: Scene, type: EnemyType): { key: string | null; tint?: number; turret?: string } {
+  const heavy = type === 'boss' ? 'apc' : type === 'tank' ? 'tank' : null
+  const turretOf = (who: string) => (hasArt(artKey('boss', who, 'turret')) ? artKey('boss', who, 'turret') : undefined)
+  const key = heavy ? artKey('boss', heavy, 'hull') : artKey('enemy', type, 'move')
+  if (hasArt(key)) return { key, tint: type === 'dogPlus' ? ART.dogPlusTint : undefined, turret: heavy ? turretOf(heavy) : undefined }
   const stand = ART.stand[type]
-  if (stand && hasArt(stand.key)) return stand
+  if (stand && hasArt(stand.key)) return { ...stand, turret: heavy ? turretOf('apc') : undefined }
   return { key: type === 'drone' ? drawDrone(scene) : null }
 }
 
@@ -88,4 +90,20 @@ export function shellFx(scene: Scene, x0: number, y0: number, x1: number, y1: nu
   const mark = scene.add.ellipse(x1, y1, r, r, color, fill).setStrokeStyle(lineW, color, line).setDepth(UI.fx.fxDepth)
   lob(scene, x0, y0, x1, y1, LOB.flight, 'shell')
   scene.tweens.add({ targets: mark, scale: 0.85, duration: LOB.flight * UI.fx.msPerSec, onComplete: () => mark.destroy() })
+}
+
+// 전차의 앞 장갑 표시: 정면(아래쪽)의 두꺼운 쇠빛 호
+export function frontPlate(scene: Scene): GameObjects.Graphics {
+  const { r, y, from, to, w, color, alpha } = TANK.plate
+  const g = scene.add.graphics({ x: 0, y }).lineStyle(w, color, alpha)
+  g.beginPath().arc(0, 0, r, (from * Math.PI) / 180, (to * Math.PI) / 180).strokePath()
+  return g
+}
+
+// 정면으로 쏜 총이 튕긴다. 답(옆 열)을 함께 알려 준다
+export function deflect(scene: Scene, e: Enemy, clock: number): void {
+  const last = (e.view.getData('deflect') as number | undefined) ?? -Infinity
+  if (clock >= last && clock - last < TANK.textSec) return
+  e.view.setData('deflect', clock)
+  floatText(scene, e.view.x, e.view.y + TANK.textDy, TANK.text, TANK.textColor, UI.fx.fxDepth, UI.fx.popupRise, TANK.textMs)
 }
