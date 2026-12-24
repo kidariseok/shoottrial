@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { AIM, COMMANDER, COVER, ENEMIES, PIN, SAPPER, type EnemyType } from '../src/data'
-import { aimStarts, behindSandbag, commanded, commandHaste, enemyAttackStep, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
+import { AIM, COMMANDER, COVER, ENEMIES, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
+import { aimStarts, behindSandbag, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
+import { WAVES } from '../src/stages'
 import { createRng } from '../src/debug'
 
 // T-133 위병소 묶음(docs/V2-DESIGN.md §6.2)
@@ -18,6 +19,16 @@ describe('위병소 새 적', () => {
     expect(aimStarts('mgteam', start.ready)).toBe(true)
     expect(enemyAttackStep('mgteam', start.ready, AIM.mgteam! - 0.05, false).fire).toBe(false)
     expect(enemyAttackStep('mgteam', start.ready, AIM.mgteam!, false).fire).toBe(true)
+  })
+
+  it('오래 버틴 기관총조는 더 다가가서 거치하고, 거치를 시작한 자리에서는 바로 풀리지 않는다', () => {
+    expect(mgteamRange(0, false)).toBe(ENEMIES.mgteam.range)
+    const held = ENEMY_COMBAT.pressAfter + 1
+    const reach = mgteamRange(held, false)
+    expect(reach).toBeLessThan(mgteamRange(held, true))
+    // 거치 시간과 몇 발을 쏠 동안 사거리가 그 자리보다 길게 남는다
+    expect(mgteamRange(held + AIM.mgteam! + 1, true)).toBeGreaterThan(reach)
+    expect(mgteamRange(999, false)).toBe(mgteamRange(999, true))
   })
 
   it('모래주머니 바로 뒤 두 줄만 사격 방해를 피한다', () => {
@@ -57,6 +68,17 @@ describe('위병소 새 적', () => {
     expect(commandHaste(chief, [chief, other])).toBe(COMMANDER.haste)
     expect(commandHaste(near, [])).toBe(1)
     expect(commanded(near, chief)).toBe(true)
+  })
+
+  it('폭파조 4, 기관총조 5, 지휘관 6웨이브부터 나오고, 처음 만나는 웨이브에는 한 종류씩만 새로 나온다', () => {
+    const from = { sapper: 4, mgteam: 5, commander: 6 } as const
+    for (const [k, w] of Object.entries(from) as [keyof typeof from, number][]) {
+      expect(WAVES.slice(0, w - 1).every((d) => d[k] === 0)).toBe(true)
+      expect(WAVES[w - 1]![k]).toBeGreaterThan(0)
+    }
+    // 원거리 적인 RPG병과 지정사수의 수는 새 적을 넣기 전 그대로다
+    expect(WAVES.map((d) => d.rpg)).toEqual([0, 0, 2, 0, 3, 4, 5, 6, 8, 8])
+    expect(WAVES.map((d) => d.marksman)).toEqual([0, 0, 0, 0, 0, 0, 2, 3, 4, 5])
   })
 
   it('새 적은 위병소에 닿으면 2를 깎고 겨눌 수 있는 크기다', () => {

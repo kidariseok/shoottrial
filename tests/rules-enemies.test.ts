@@ -76,6 +76,6 @@ describe('T-121 단계적 편성', () => {
   it('보병 일부를 교체해 전체 적 수를 유지하고 후반 병과가 늘어난다', () => {
     const expected = [6, 10, 10, 14, 21, 33, 31, 37, 49, 46]
     expected.forEach((count, i) => expect(spawnPlan(i + 1, createRng(7), i >= 6)).toHaveLength(count))
-    expect(new Set(spawnPlan(10, createRng(7), true).map((e) => e.type)).size).toBe(8)
+    expect(new Set(spawnPlan(10, createRng(7), true).map((e) => e.type)).size).toBe(11)
   })
 })

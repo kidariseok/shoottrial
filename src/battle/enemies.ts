@@ -1,7 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { behindSandbag, blastThrough, commanded, commandHaste, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { behindSandbag, blastThrough, commanded, commandHaste, mgteamRange, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
@@ -303,7 +303,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
     // 기관총조는 거치를 시작한 열만 노린다. 그 열이 비면 걷다가 다시 거치한다
     const lane = e.lane ?? (e.type === 'mgteam' ? e.aim?.col : undefined)
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), pressRange(e.type, e.held))
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), e.type === 'mgteam' ? mgteamRange(e.held, lane !== undefined) : pressRange(e.type, e.held))
     if (foe) {
       e.held += dt
       // 7. 교전 중이면 충격파(보스) 후 공격 준비

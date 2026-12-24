@@ -33,6 +33,7 @@ import { COACH,
   DOWN,
   MOD_KEYS,
   ORDERS,
+  PIN,
   ROCKET,
   SAPPER,
   SUPPRESS,
@@ -883,6 +884,11 @@ export function pressRange(type: EnemyType, held: number): number {
 }
 
 // ---- 위병소 묶음(docs/V2-DESIGN.md §6.2) ----
+
+// 기관총조의 사거리. 줄어들기 시작한 뒤에는 조금 더 다가가서 거치하고, 거치한 자리에서 resetSec초는 버틴다
+export function mgteamRange(held: number, set: boolean): number {
+  return pressRange('mgteam', !set && held > ENEMY_COMBAT.pressAfter ? held + PIN.resetSec : held)
+}
 
 // 살아 있는 모래주머니 바로 뒤(COVER.allyReach칸)에 있는가. 사수·사격 방향과 무관하다
 export function behindSandbag(sandbags: CoverPos[], at: Pos): boolean {

@@ -85,9 +85,9 @@ describe('nextUnlock (화학병)', () => {
 describe('spawnPlan (강화 군견)', () => {
   it('웨이브 9·10 구성', () => {
     const w9 = spawnPlan(9, createRng(7), false)
-    expect([count(w9, 'infantry'), count(w9, 'dog'), count(w9, 'dogPlus'), count(w9, 'rpg'), count(w9, 'boss')]).toEqual([17, 4, 4, 8, 0])
+    expect([count(w9, 'infantry'), count(w9, 'dog'), count(w9, 'dogPlus'), count(w9, 'rpg'), count(w9, 'boss')]).toEqual([14, 4, 4, 8, 0])
     const w10 = spawnPlan(10, createRng(7), false)
-    expect([count(w10, 'infantry'), count(w10, 'dog'), count(w10, 'dogPlus'), count(w10, 'rpg'), count(w10, 'boss')]).toEqual([7, 5, 5, 8, 2])
+    expect([count(w10, 'infantry'), count(w10, 'dog'), count(w10, 'dogPlus'), count(w10, 'rpg'), count(w10, 'boss')]).toEqual([4, 5, 5, 8, 2])
   })
   it('길이 = 보병 + 종대 + 군견 + 강화 군견 + RPG + 보스', () => {
     for (let w = 1; w <= WAVES.length; w++) {

@@ -632,7 +632,8 @@ export const COVER = {
 // §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
 export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2 }
 // §6.2 위병소 묶음의 적. 거리는 칸, 시간은 초
-export const PIN = { sec: 1, mult: 1.35 } // 기관총조가 쏘는 열에서 모래주머니 뒤에 있지 않은 아군의 공격 간격 배율
+// 기관총조가 쏘는 열에서 모래주머니 뒤에 있지 않은 아군의 공격 간격 배율. resetSec: 압박(ENEMY_COMBAT)으로 자리를 옮길 때 이만큼 더 나아가서 거치한다(거치 예고가 깜빡이지 않게)
+export const PIN = { sec: 1, mult: 1.35, resetSec: 4 }
 export const SAPPER = { sec: 1.5, radius: 1, dmg: 60, coverDmg: 600, gap: 0.4, backOff: 0.5 } // gap: 모래주머니 앞에 멈추는 간격, backOff: 폭약을 놓고 물러서는 칸
 export const COMMANDER = { radius: 1.6, haste: 1.25, stunSec: 1 } // stunSec: 쓰러지면 범위 안 적이 멈추는 시간
 export const ROCKET = { flight: 0.35, coreRadius: 0.5, edgeMult: 0.5 } // coreRadius(칸) 안은 전부, 그 밖은 edgeMult만큼 받는다
