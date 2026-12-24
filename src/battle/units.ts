@@ -1,11 +1,11 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, CRIT_MULT, DOWN, PIN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
 import { playSfx } from '../audio'
-import { behindSandbag, coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
-import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
+import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, scorch } from './fx-v2'
 import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
 
@@ -286,7 +286,10 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (o.block) dmg = absorb(covers, coverFor(rubble(covers), a, e, COVER.rubbleReach), dmg)
     hurtEnemy(scene, e, dmg)
     if (crit) critText(scene, e.view.x, e.view.y, dmg)
-    suppress(scene, e, (SUPPRESS.perHit[a.unit.card] ?? 0) * (1 + mods.suppress) * (e === focus ? COMMAND.focusSuppress : 1))
+    const { card, rank, spec } = a.unit
+    const o2 = { spec, behind: behindSandbag(sandbags(covers), a), mods }
+    suppress(scene, e, suppressAmount(card, { ...o2, focused: e === focus }))
+    if (card === 'mg' && rank >= ABILITY.corporal) for (const n of enemies) if (n !== e && dist(n, e) <= MG.splashRadius) suppress(scene, n, suppressAmount(card, o2) * MG.splashShare)
   }
   // 처치 예약은 대상 하나당 하나. 재배치·합성으로 참조가 사라지거나 거리가 벌어져도 취소한다.
   pending.channels = pending.channels.filter((channel) => {
@@ -341,6 +344,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     shell.mark.destroy()
     return false
   })
+  const busy = new Set<Cover>() // 이번 틱에 공병이 다시 세우고 있는 모래주머니
   for (const a of allies) {
     const c = a.combat
     if (a.taunt && c.alive) ensureRing(a)
@@ -359,6 +363,16 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
       c.hold -= dt
       if (CARDS[card].atk > 0) continue
     }
+    // 공병: 부서진 것은 쉬지 않고 다시 세우고, 상한 것은 간격마다 고친다
+    const bag = card === 'engineer' ? engineerTarget(sandbags(covers), a, engineerReach(rank), busy) : null
+    if (bag && bag.hp <= 0) {
+      busy.add(bag)
+      if (rebuildCover(bag, dt, engineerRebuildSec(spec), ENGINEER.rebuildHp)) {
+        playSfx(BATTLE_AUDIO.attack.engineer)
+        burst(scene, 'dustRing', bag.view.x, bag.view.y)
+        healText(scene, bag.view.x, bag.view.y, bag.hp)
+      }
+    }
     if (c.cd > 0) continue
     const mx = a.view.x
     const my = a.view.y - UI.fx.muzzleDy
@@ -375,6 +389,15 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         break
       }
       case 'signal':
+        break
+      case 'engineer':
+        if (!bag) break
+        act()
+        burst(scene, 'dust', bag.view.x, bag.view.y)
+        c.cd = iv
+        if (busy.has(bag)) break
+        playSfx(BATTLE_AUDIO.attack.engineer)
+        healText(scene, bag.view.x, bag.view.y, repairCover(bag, engineerRepair(rank, spec)))
         break
       case 'mortar': {
         const target = mortarTarget(a, enemies)
@@ -407,6 +430,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         break
       }
       case 'rifle':
+      case 'mg':
       case 'miner':
       case 'chem': {
         const target = seek(a, attackRange(card, spec))
@@ -419,9 +443,9 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         // ponytail: 점사 피해를 한 틱에 적용, 연출만 시차
         for (let i = 0; i < shots; i++) {
           if (target.hp <= 0) break
-          shoot(a, target, card === 'rifle' ? rifleDamage(atk, dist(a, target), spec) : atk, { crit: true, small: true, block: true })
+          shoot(a, target, card === 'rifle' ? rifleDamage(atk, dist(a, target), spec) : card === 'mg' ? mgDamage(atk, rank, target.supp.left > 0) : atk, { crit: true, small: true, block: true })
           if (card === 'chem' && spec === 'B' && target.hp > 0) target.poison = SPECIALTIES.chem.B.poisonSec
-          bullet(scene, mx, my, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ABILITY.burstGap })
+          bullet(scene, mx, my, target.view.x, target.view.y, { side: 'ally', kind: card === 'mg' ? 'mg' : 'rifle', delaySec: i * ABILITY.burstGap })
         }
         c.cd = iv
         break

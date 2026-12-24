@@ -11,7 +11,7 @@ export interface AssetContract {
   label: string
 }
 
-export const CARDS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal'] as const
+export const CARDS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
 
 function makeAllyContracts(): AssetContract[] {
   const contracts: AssetContract[] = []

@@ -68,16 +68,18 @@ describe('GDD 수치 고정 (4단계)', () => {
     expect(WAVES[9]!.dog).toBe(5)
   })
   it('§7 기존 해금 세 번째는 화학병', () => {
-    expect(UNLOCK.order.slice(0, 3)).toEqual(['cook', 'miner', 'chem'])
+    expect(UNLOCK.order.slice(0, 5)).toEqual(['mg', 'cook', 'engineer', 'miner', 'chem'])
   })
 })
 
 describe('nextUnlock (화학병)', () => {
-  it('cook -> miner -> chem, 전체 해금이면 null', () => {
+  it('mg -> cook -> engineer -> miner -> chem, 전체 해금이면 null', () => {
     const base = ['rifle', 'sniper', 'blower'] as const
-    expect(nextUnlock([...base])).toBe('cook')
-    expect(nextUnlock([...base, 'cook'])).toBe('miner')
-    expect(nextUnlock([...base, 'cook', 'miner'])).toBe('chem')
+    expect(nextUnlock([...base])).toBe('mg')
+    expect(nextUnlock([...base, 'mg'])).toBe('cook')
+    expect(nextUnlock([...base, 'mg', 'cook'])).toBe('engineer')
+    expect(nextUnlock([...base, 'mg', 'cook', 'engineer'])).toBe('miner')
+    expect(nextUnlock([...base, 'mg', 'cook', 'engineer', 'miner'])).toBe('chem')
     expect(nextUnlock([...CARD_KEYS])).toBeNull()
   })
 })

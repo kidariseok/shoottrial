@@ -14,7 +14,7 @@ async function run(o) {
   delete s.unlockNext
   if (o.unlocked) { s.unlockNext = () => {} /* 카드 목록을 정한 조건에는 5웨이브 해금이 새 카드를 섞지 않는다 */; s.unlocked = o.unlocked; s.pool = o.unlocked; refill(s.store, s.pool); s.syncShop() }
   let rs = o.seed * 7 + 1; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff }
-  const SPEC = { rifle: 'A', sniper: 'B', blower: 'A', cook: 'A', miner: 'A', chem: 'A', medic: 'A', mortar: 'A', antitank: 'A', signal: 'A' }
+  const SPEC = { rifle: 'A', sniper: 'B', blower: 'A', cook: 'A', miner: 'A', chem: 'A', medic: 'A', mortar: 'A', antitank: 'A', signal: 'A', mg: 'A', engineer: 'A' }
   const pick = () => {
     let g = 0
     while (s.selecting && g++ < 40) {
@@ -33,7 +33,7 @@ async function run(o) {
       s.board.promote(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
-  const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem'].includes(c) ? [1, 0, 2] : [2, 1, 0]
+  const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
   const place = () => { for (const b of units().filter((u) => u.zone === 'bench')) { let done = false
     for (const r of rowsFor(b.unit.card)) { for (const c of (o.mode === 'smart' ? colOrder : [0, 1, 2, 3, 4])) { const i = r * C + c
       if (units().some((u) => u.zone === 'deploy' && u.i === i)) continue
@@ -41,8 +41,8 @@ async function run(o) {
   const count = (c) => units().filter((u) => u.unit.card === c).length
   const score = (c) => { // 똑똑한 봇: 역할을 섞고 합성 가능한 카드를 우선
     if (o.mode !== 'smart') return -CARDS[c].cost
-    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2 }[c]
-    const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1 }[c]
+    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 5.5, engineer: 4.5 }[c]
+    const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1 }[c]
     const twin = units().some((u) => u.unit.card === c && u.unit.rank === 1)
     if (cap && count(c) >= cap && !twin) return -99
     return base + (twin ? 2 : 0) - count(c) * 0.3 }
@@ -126,7 +126,7 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'SPECIALTIES']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))

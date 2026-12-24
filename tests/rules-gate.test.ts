@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { AIM, COMMANDER, COVER, ENEMIES, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
-import { aimStarts, behindSandbag, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
+import { AIM, CARDS, COMMAND, COMMANDER, COVER, ENEMIES, ENGINEER, SUPPRESS, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
+import { aimStarts, attackRange, behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, interval, mgDamage, orderMods, suppressAmount, unitInfoRows, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
 import { WAVES } from '../src/stages'
 import { createRng } from '../src/debug'
 
@@ -86,5 +86,56 @@ describe('위병소 새 적', () => {
       expect(ENEMIES[k].baseDmg).toBe(2)
       expect(ENEMIES[k].armor).toBe(1)
     }
+  })
+})
+
+describe('기관총사수와 공병', () => {
+  it('기관총사수: 거치 사격은 모래주머니 뒤에서만 제압 ×1.5, 이동 사격은 빠르고 짧다', () => {
+    const base = SUPPRESS.perHit.mg!
+    expect(suppressAmount('mg')).toBe(base)
+    expect(suppressAmount('mg', { spec: 'A' })).toBe(base)
+    expect(suppressAmount('mg', { spec: 'A', behind: true })).toBeCloseTo(base * 1.5)
+    expect(suppressAmount('mg', { spec: 'B', behind: true })).toBe(base)
+    expect(suppressAmount('rifle', { spec: 'A', behind: true })).toBe(SUPPRESS.perHit.rifle)
+    expect(suppressAmount('cook')).toBe(0)
+    expect(suppressAmount('mg', { focused: true, mods: { ...orderMods([]), suppress: 0.5 } })).toBeCloseTo(base * 1.5 * COMMAND.focusSuppress)
+    expect(interval('mg', 1, 1, false, false, 'B')).toBeCloseTo(CARDS.mg.interval * 0.8)
+    expect(attackRange('mg', 'B')).toBe(CARDS.mg.range - 1)
+    expect(attackRange('mg', 'A')).toBe(CARDS.mg.range)
+  })
+
+  it('기관총사수 병장만 제압된 적에게 30% 더 준다', () => {
+    expect(mgDamage(10, 4, true)).toBeCloseTo(13)
+    expect(mgDamage(10, 4, false)).toBe(10)
+    expect(mgDamage(10, 3, true)).toBe(10)
+  })
+
+  it('공병: 특기·계급이 수리량, 다시 세우는 시간, 범위를 바꾼다', () => {
+    expect(engineerRepair(1)).toBe(ENGINEER.repair)
+    expect(engineerRepair(2, 'A')).toBeCloseTo(ENGINEER.repair * 1.5)
+    expect(engineerRepair(3, 'A')).toBeCloseTo(ENGINEER.repair * 2.25)
+    expect([engineerRebuildSec(), engineerRebuildSec('A'), engineerRebuildSec('B')]).toEqual([ENGINEER.rebuildSec, ENGINEER.rebuildSec, ENGINEER.rebuildSec / 2])
+    expect([1, 3, 4].map(engineerReach)).toEqual([1, 1, 2])
+  })
+
+  it('공병은 범위 안에서 가장 상한 것을 고르고, 남이 세우는 것과 멀쩡한 것은 건너뛴다', () => {
+    const bag = (col: number, row: number, hp: number) => ({ col, row, hp, maxHp: 100 })
+    const at = { col: 2, row: 1 }
+    const [down, worn, far, whole] = [bag(1, 0, 0), bag(2, 0, 40), bag(4, 1, 0), bag(3, 0, 100)]
+    const all = [whole, worn, far, down]
+    expect(engineerTarget(all, at, 1, new Set())).toBe(down)
+    expect(engineerTarget(all, at, 1, new Set([down]))).toBe(worn)
+    expect(engineerTarget(all, at, 2, new Set([down]))).toBe(far)
+    expect(engineerTarget([whole], at, 2, new Set())).toBeNull()
+  })
+
+  it('정보창이 새 보직의 수치와 계급 능력을 보여 준다', () => {
+    const mg = new Map(unitInfoRows({ card: 'mg', rank: 4, spec: 'A' }))
+    expect(mg.get('사거리')).toBe('4칸')
+    expect(mg.get('한 발 제압')).toContain('모래주머니 뒤')
+    expect(mg.has('상병 능력') && mg.has('병장 능력')).toBe(true)
+    const eng = new Map(unitInfoRows({ card: 'engineer', rank: 1 }))
+    expect(eng.get('다시 세우기')).toBe('6초 · HP 50%')
+    expect(eng.get('작업 범위')).toBe('1칸')
   })
 })

@@ -193,7 +193,7 @@ export function getCharacterIntro(card: string): string {
   return CHARACTERS[card as CardKey]?.intro ?? '—'
 }
 
-// T-126: 10종 병과 역할 배지·색상 계열·핵심 기능 1줄 요약·추천 활용 안내 (레인 A data.ts 무변경)
+// T-126: 병과 역할 배지·색상 계열·핵심 기능 1줄 요약·추천 활용 안내 (레인 A data.ts 무변경)
 export type CardRoleTone = 'dps' | 'ranged' | 'tank' | 'support' | 'blast' | 'heavy'
 export interface CardRoleMeta {
   role: string
@@ -262,6 +262,18 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     tone: 'support',
     summary: '공속 버프',
     tip: '인접 아군 공격 간격 단축 + 화력 지원 포격 강화. 고화력 병과 옆 배치 추천.',
+  },
+  mg: {
+    role: '제압',
+    tone: 'dps',
+    summary: '연속 제압',
+    tip: '쉬지 않고 쏴 적을 멈춰 세운다. 모래주머니 뒤에 두고 소총수와 함께 쓰면 좋다.',
+  },
+  engineer: {
+    role: '수리',
+    tone: 'support',
+    summary: '엄폐 수리',
+    tip: '전투 중에 모래주머니를 고치고 다시 세운다. 폭파조가 오는 웨이브에 가운데 두면 좋다.',
   },
 }
 

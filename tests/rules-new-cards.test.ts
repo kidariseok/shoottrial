@@ -7,13 +7,14 @@ const aura = (col = 0, row = 0, rank = 1, spec?: 'A' | 'B'): AuraUnit => ({ col,
 const foe = (col: number, y: number, hp = 100, gone = false) => ({ col, y, hp, gone })
 
 describe('GDD 새4종 데이터와 기존6종 회귀', () => {
-  it('10종 순서와 비용/HP/공격/간격/범위를 독립적인 수치로 고정한다', () => {
-    expect(CARD_KEYS).toEqual(['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal'])
+  it('12종 순서와 비용/HP/공격/간격/범위를 독립적인 수치로 고정한다', () => {
+    expect(CARD_KEYS).toEqual(['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'])
     const numeric = (card: CardKey) => { const c = CARDS[card]; return [c.cost, c.hp, c.atk, c.interval, c.range] }
     expect(CARD_KEYS.map(numeric)).toEqual([
       [1, 100, 10, 0.8, 3.5], [3, 70, 60, 2.5, 12], [2, 180, 4, 1.5, 2],
       [2, 90, 0, 2, 1], [2, 80, 6, 1, 3], [2, 90, 6, 1, 3],
       [2, 90, 0, 1, 1], [3, 70, 45, 3, 8], [3, 80, 100, 4, 5], [2, 80, 0, 0, 1],
+      [3, 110, 5, 0.35, 4], [2, 110, 0, 2, 1],
     ])
   })
   it('새4종도 HP/직접공격만 계급마다1.5배이며 두 명 시너지 한 단계뿐이다', () => {
@@ -166,20 +167,20 @@ describe('통신 오라와 판당 지원 출처', () => {
 })
 
 describe('해금 저장·균등 상점·정보창', () => {
-  it('구6종 저장 다음 의무→통신→박격포→대전차, 기본3종과 웨이브5 유지다', () => {
+  it('구6종 저장 다음 기관총→공병→의무→통신→박격포→대전차, 기본3종과 웨이브5 유지다', () => {
     const unlocked: CardKey[] = [...CARD_KEYS.slice(0, 6)]
-    expect(UNLOCK.order).toEqual(['cook', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'])
+    expect(UNLOCK.order).toEqual(['mg', 'cook', 'engineer', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'])
     expect(UNLOCK.base).toEqual(['rifle', 'blower', 'sniper'])
     expect(UNLOCK.atWave).toBe(5)
-    for (const next of ['medic', 'signal', 'mortar', 'antitank'] as const) {
+    for (const next of ['mg', 'engineer', 'medic', 'signal', 'mortar', 'antitank'] as const) {
       expect(nextUnlock(unlocked)).toBe(next); unlocked.push(next)
     }
     expect(nextUnlock(unlocked)).toBeNull()
     expect(parseUnlocked(JSON.stringify(CARD_KEYS.slice(0, 6)))).toEqual(CARD_KEYS.slice(0, 6))
     expect(mergeUnlocked(['signal', 'mortar', 'unknown'], '["chem"]')).toEqual(['rifle', 'sniper', 'blower', 'chem', 'mortar', 'signal'])
   })
-  it('10종이 모두 같은 폭의 난수 구간으로 추첨되며 새4종도 제외되지 않는다', () => {
-    for (let i = 0; i < 10; i++) expect(rollShop([...CARD_KEYS], () => (i + 0.5) / 10)).toEqual(Array(5).fill(CARD_KEYS[i]))
+  it('12종이 모두 같은 폭의 난수 구간으로 추첨되며 새4종도 제외되지 않는다', () => {
+    for (let i = 0; i < 12; i++) expect(rollShop([...CARD_KEYS], () => (i + 0.5) / 12)).toEqual(Array(5).fill(CARD_KEYS[i]))
   })
   it('정보 행은 특기·계급·시너지 계산을 반영하며 통신병은 직접 사격 없음으로 표시한다', () => {
     const rows = (card: CardKey, rank = 1, spec?: 'A' | 'B', count = 1) => Object.fromEntries(unitInfoRows({ card, rank, spec }, count))
