@@ -1,6 +1,7 @@
 import { Game, Scale, Scene, AUTO, type Types } from 'phaser'
 import { initAudio } from './audio'
 import { BattleScene } from './battle/BattleScene'
+import { LAYOUT, UI } from './data'
 import { debug, initDebugOverlays } from './debug'
 import {
   calculateLogicalHeight,
@@ -134,6 +135,7 @@ export function syncBattleCameraForShop(open = battleShopOpen, immediate = false
     logicalHeight: battle.scale.height,
     shopTopCss,
     shopOpen: true,
+    maxScrollY: battle.scale.height - LAYOUT.baseHeight + UI.shopScroll, // 화면이 길면 판 위가 비어 있어 그만큼 더 올려도 된다
   })
   setBattleCameraScrollY(targetY, immediate)
 }

@@ -5,14 +5,13 @@ import { debug } from '../debug'
 import { defaultSave, load, offersTraining, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
 import { squadPool } from '../squad'
-import { cardInfo, cardInfoDetail } from './screens'
+import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
   formatBriefingText,
   getCardInitial,
   getCardName,
   getCardRoleMeta,
-  getCodexRows,
   loadAlarmFx,
   mergeUnlockedCards,
   sanitizeRookieName,
@@ -331,6 +330,11 @@ export async function showLobby(): Promise<void> {
   closePanel()
   hideLobbyOverlay()
   onWalkCallback?.()
+  const card = debug.uiStep?.startsWith('card:') ? debug.uiStep.slice(5) : ''
+  if (card in CARDS) {
+    debug.uiStep = undefined
+    showSoldier(card as CardKey)
+  }
   if (debug.uiStep === 'squad') {
     debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
     deploy()
@@ -379,6 +383,9 @@ function cardIcon(card: CardKey): HTMLElement {
   return icon
 }
 
+// 도감과 출전 편성이 여는 병사 소개
+const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
+
 function codexBody(): HTMLElement {
   const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
   const grid = el('div', 'lobby-codex-grid')
@@ -389,15 +396,12 @@ function codexBody(): HTMLElement {
     item.disabled = !on
     const icon = on ? cardIcon(cardKey) : el('div', 'lobby-codex-icon', '🔒')
     if (on) {
-      item.addEventListener('click', () => cardInfoDetail(cardKey, 1, {
-        name: cardKey === 'rifle' ? currentSave.name : undefined,
-        rows: getCodexRows(cardKey),
-      }))
+      item.addEventListener('click', () => showSoldier(cardKey))
     }
     item.append(
       icon,
       el('div', 'lobby-codex-name', getCardName(cardKey)),
-      el('div', 'lobby-codex-sub', on ? '인물 · 능력 보기' : '웨이브 5 도달로 해금')
+      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : '웨이브 5 도달로 해금')
     )
     grid.appendChild(item)
   }
@@ -598,7 +602,14 @@ function openSquad(unlocked: CardKey[]): void {
       if (currentSave.settings.haptic) void hapticSelection()
       paint()
     })
-    grid.appendChild(item)
+    // 버튼 안에 버튼을 둘 수 없어 칸으로 감싸고 "i"를 위에 얹는다
+    const info = el('button', 'squad-info-btn', 'i') as HTMLButtonElement
+    info.type = 'button'
+    info.setAttribute('aria-label', `${getCardName(card)} 소개`)
+    info.addEventListener('click', () => showSoldier(card))
+    const cell = el('div', 'squad-cell')
+    cell.append(item, info)
+    grid.appendChild(cell)
   }
 
   paint()

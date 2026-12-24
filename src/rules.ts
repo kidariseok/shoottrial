@@ -768,6 +768,44 @@ export function dotTick(remaining: number, dt: number, dps: number, vuln = 0): {
 
 // 정산 호출자는 배치 유닛만 넘기고 클리어 때 한 번 가산한다(쓰러진 유닛 포함).
 export const cookWaveBonus = cookSupplyBonus
+// 상병·병장이 되면 달라지는 점. 소개 카드와 수치 표가 같은 문구를 쓴다. 숫자는 모두 data.ts에서 온다
+export function rankPerks(card: CardKey): { corporal: string; sergeant: string } {
+  const pct = (n: number) => `${Math.round(Math.abs(n) * 100)}%`
+  const { medic, mortar, antitank, signal } = NEW_CARDS
+  const perks: Record<CardKey, [string, string]> = {
+    rifle: [`한 번에 ${ABILITY.burstCount}발 사격`, `공격 간격 −${pct(1 - ABILITY.sergeantRifleInterval)}`],
+    sniper: ['여럿을 꿰뚫어도 피해가 줄지 않음', `처음 맞은 적 ${ABILITY.sniperStun}초 기절`],
+    blower: [`밀어낸 적 ${ABILITY.burnSec}초 화상 · 초당 ${ABILITY.burnDps}`, `기본 밀기 ${ABILITY.knockSergeant}칸`],
+    cook: [`${SPECIALTY_RULES.cookTargets}명 동시 회복`, `회복 범위 ${ABILITY.cookReachSergeant}칸`],
+    miner: [`장갑 지뢰 피해 ×${MINES.bossMult}`, `지뢰 토큰 +${MINES.sergeantBonus}`],
+    chem: [`제독 기본 범위 ${GAS.reach[1]}칸`, `인접 아군 직접 공격 +${pct(GAS.sgtBuff - 1)}`],
+    medic: [`소생 후 ${medic.protectionSec}초 받는 피해 −${pct(1 - medic.protectionMult)}`, `웨이브당 소생 ${medic.sergeantUses}회`],
+    mortar: [`${mortar.secondShotDelay}초 뒤 같은 위치에 두 번째 발사`, `폭발 반지름 +${mortar.sergeantRadius}칸 · 낙하 지연 ${mortar.sergeantDelay}초`],
+    antitank: [`명중 대상 ${antitank.stunSec}초 기절`, '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다'],
+    signal: [`버프 범위 ${signal.corporalReach}칸`, `K9 포격 피해 ×${signal.sergeantSupport}`],
+    mg: [`맞은 적 ${MG.splashRadius}칸 안의 적도 ${pct(MG.splashShare)}만큼 제압`, `제압된 적에게 피해 +${pct(MG.sergeantDmg)}`],
+    engineer: [`수리량 ×${ENGINEER.corporalRepair}`, `작업 범위 +${ENGINEER.sergeantReach}칸`],
+  }
+  const [corporal, sergeant] = perks[card]
+  return { corporal, sergeant }
+}
+
+// 병사 소개의 칸 그림: 가운데 열 row행에 선 이등병이 닿는 칸. 줄은 진입로 맨 위부터 배치 구역 맨 아래까지다
+export function reachCells(card: CardKey, row: number): { cells: boolean[][]; at: { col: number; row: number }; label: string } {
+  const at = { col: Math.floor(LAYOUT.cols / 2), row: GRID.deployTop + row }
+  const aura = { cook: cookReach(1, 1), medic: CARDS.medic.range, signal: signalReach(1), engineer: engineerReach(1) }[card as string]
+  const min = card === 'mortar' ? NEW_CARDS.mortar.minRange : 0
+  const max = attackRange(card)
+  const cells = Array.from({ length: GRID.deployTop + LAYOUT.deployRows }, (_, r) => Array.from({ length: LAYOUT.cols }, (_, c) => {
+    if (c === at.col && r === at.row) return false
+    if (aura !== undefined) return r >= GRID.deployTop && withinReach(c - at.col, r - at.row, aura) // 아군을 돕는 병과는 배치 구역 안에서만 쓸모가 있다
+    const d = Math.hypot(c - at.col, r - at.row)
+    return d <= max + COMBAT.tieEps && d >= min - COMBAT.tieEps
+  }))
+  const whole = max >= Math.hypot(LAYOUT.cols - 1, cells.length - 1)
+  return { cells, at, label: aura !== undefined ? `둘레 ${aura}칸` : min ? `${min}~${max}칸` : whole ? '판 전체' : `${max}칸` }
+}
+
 export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[]): [string, string][] {
   const { card, rank, spec } = unit
   const value = stats(card, rank, spec)
@@ -798,8 +836,9 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   if (card === 'mg') rows.push(['한 발 제압', `${num(suppressAmount(card, { spec, branches }))}${spec === 'A' ? ` · 모래주머니 뒤 ${num(suppressAmount(card, { spec, behind: true, branches }))}` : ''}`], ['방패병 제압', `절반(×${num(MG.shieldShare)}) · 다른 총은 못 묶음`])
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
-  if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: `웨이브당 소생 ${NEW_CARDS.medic.sergeantUses}회`, mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
+  const perks = rankPerks(card)
+  if (rank >= ABILITY.corporal) rows.push(['상병 능력', perks.corporal])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', perks.sergeant])
   return rows
 }
 

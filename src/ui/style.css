@@ -32,7 +32,7 @@
   --canvas-left-gap: 0px;
   --canvas-right-gap: 0px;
   /* 상점 높이: 1단 버튼 44px + 카드. 대기석을 넘지 않게 화면 비율로 묶는다 (T-131) */
-  --shop-max-height: max(112px, min(calc(var(--game-scale) * 263px), calc(var(--game-scale) * 340px - var(--sa-bottom) - 4px)));
+  --shop-max-height: max(168px, min(calc(var(--game-scale) * 263px), calc(var(--game-scale) * 340px - var(--sa-bottom) - 4px)));
   --panel-radius: 6px;
   --panel-border: 2px solid var(--outline-dark);
   --inner-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -2px 0 rgba(0, 0, 0, 0.35);

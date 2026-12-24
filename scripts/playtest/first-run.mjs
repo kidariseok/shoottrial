@@ -211,6 +211,68 @@ const PATHS = {
     await t.click('.squad-go', '이대로 출전')
     await t.until('훈련 뒤의 진짜 전투', FIGHT)
   },
+  // 병사 12종의 소개를 도감에서 모두 열어 한 화면에 들어가는지 보고, 출전 편성과 상점의 "i"로도 연다
+  async 소개(t) {
+    await oldSave(t)
+    await t.until('훈련 권유', `!!vis('.training-offer')`)
+    await t.click('.training-offer-later', '나중에')
+    await t.p.ev(`(await import('/src/ui/lobby.ts')).openPanel('codex')`)
+    await t.until('도감', `!!vis('.lobby-codex-card')`)
+    await t.shot('codex')
+    const names = await t.get(`[...document.querySelectorAll('.lobby-codex-card.unlocked .lobby-codex-name')].map(e=>e.textContent)`)
+    if (names.length !== 12) t.fail(`도감에 열린 병사가 ${names.length}종이다`)
+    for (const [k, name] of names.entries()) {
+      await t.get(`(document.querySelectorAll('.lobby-codex-card')[${k}].scrollIntoView({block:'nearest'}),true)`)
+      await t.click(`.lobby-codex-card:nth-child(${k + 1})`, `도감 ${name}`)
+      await t.until(name, `vis('.soldier-card .soldier-name')?.textContent==='${name}'&&[...document.querySelectorAll('.soldier-card img')].every(i=>i.complete&&i.naturalWidth)`)
+      await fits(t, name)
+      await sleep(350)
+      await t.shot(`card-${await t.get(`document.querySelector('.soldier-act img').src.match(/ally_(\\w+?)_attack/)[1]`)}`)
+      if (k === 0) {
+        await t.click('.soldier-more', '자세한 수치')
+        await t.until('수치 표', `!!vis('.soldier-card .card-sheet-grid')`)
+        await t.shot('card-numbers')
+        await t.click('.soldier-card .card-sheet-val', '수치 표 안쪽')
+        if (!(await t.seen('.soldier-card'))) t.fail('수치 표를 눌렀는데 소개가 닫혔다')
+      }
+      await t.click('.soldier-close', '소개 닫기')
+      await t.until('닫힘', `!vis('.soldier-card')`)
+    }
+    if (!(await t.seen('.lobby-codex-card'))) t.fail('소개를 닫았더니 도감까지 닫혔다')
+    await t.click('.lobby-panel-close', '도감 닫기')
+    await t.deployTap()
+    await t.until('편성 화면', `!!vis('.squad-go')`)
+    await t.shot('squad')
+    const count = await t.text('.squad-count')
+    await t.click('.squad-cell:nth-child(2) .squad-info-btn', '편성의 i')
+    await t.until('편성에서 소개', `!!vis('.soldier-card')`)
+    await t.click('.soldier-act', '소개 닫기')
+    if ((await t.text('.squad-count')) !== count) t.fail('편성의 "i"가 병사를 빼거나 넣었다')
+    await t.click('.squad-go', '이대로 출전')
+    await t.until('진짜 전투', FIGHT)
+    await sleep(500)
+    await t.shot('shop')
+    const small = await t.get(`[...document.querySelectorAll('.shop-card-info-btn,.squad-info-btn')].map(e=>e.getBoundingClientRect()).filter(r=>r.width).some(r=>r.width<44||r.height<44)`)
+    if (small) t.fail('"i"를 누르는 영역이 44px보다 작다')
+    const before = await t.get(`[S.supply,S.board.units().length]`)
+    await t.click('.shop-card:nth-child(1) .shop-card-info-btn', '상점의 i')
+    await t.until('상점에서 소개', `!!vis('.soldier-card')`)
+    await t.click('.soldier-act', '소개 닫기')
+    if (JSON.stringify(await t.get(`[S.supply,S.board.units().length]`)) !== JSON.stringify(before)) t.fail('상점의 "i"가 카드를 샀다')
+    if ((await t.saved()).met) t.fail('"i"로 본 것을 처음 산 것으로 적었다')
+    for (let k = 1; k <= 5; k++) await t.get(`(()=>{const c=document.querySelector('.shop-card:nth-child(${k}) .shop-card-art');if(!c)return true;const r=c.getBoundingClientRect(),e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);if(!c.contains(e))throw new Error('그림 가운데가 가렸다');return true})()`)
+    if (await t.get(`[...document.querySelectorAll('.shop-card')].some(c=>c.getBoundingClientRect().bottom>document.querySelector('.ui-shop').getBoundingClientRect().bottom)`)) t.fail('상점 카드가 상점 아래로 삐져나왔다')
+    if (await t.get(`(()=>{const r=G.canvas.getBoundingClientRect();return r.top+(G.scale.height-120-S.cameras.main.scrollY)*r.height/G.scale.height>document.querySelector('.ui-shop').getBoundingClientRect().top+1})()`)) t.fail('상점이 대기석을 가린다')
+  },
+}
+// 소개 카드가 잘리거나 스크롤 없이 화면 안에 다 보이는가
+async function fits(t, name) {
+  const bad = await t.get(`(()=>{const c=document.querySelector('.soldier-card'),r=c.getBoundingClientRect(),p=c.parentElement.getBoundingClientRect();
+    if(r.top<p.top||r.bottom>p.bottom+0.5||r.left<p.left||r.right>p.right+0.5)return '화면 밖';
+    if(c.scrollHeight>c.clientHeight+1)return '내용이 카드보다 '+(c.scrollHeight-c.clientHeight)+'px 길다';
+    const o=[...c.querySelectorAll('*')].filter(e=>!e.closest('.soldier-strip')&&!e.closest('.card-sheet-grid')).find(e=>{const q=e.getBoundingClientRect();return q.width&&(q.right>r.right+0.5||q.bottom>r.bottom+0.5)});
+    return o?'삐져나온 '+(o.className||o.tagName):''})()`)
+  if (bad) t.fail(`${name} 소개 카드: ${bad}`)
 }
 async function reload(t) {
   await t.p.send('Page.reload')
@@ -231,7 +293,11 @@ const results = await Promise.all(names.map(async (n) => {
   try {
     t = await walker(n)
     await PATHS[n](t)
-    if (t.p.errors.length) throw new Error(`[${n}] 콘솔 오류: ${t.p.errors.join(' / ')}`)
+    // 생활관이 그림을 받는 중에 전투로 넘어가면 같은 그림을 두 번 받아 이 경고가 난다. 먼저 온 그림을 쓰므로 그림이 다 있는지만 본다
+    const twice = (e) => e.includes('Texture key already in use')
+    if (t.p.errors.some(twice) && (await t.get(`(await import('/src/battle/art.ts')).art.size`)) < 150) t.fail('그림이 빠졌다')
+    const errors = t.p.errors.filter((e) => !twice(e))
+    if (errors.length) throw new Error(`[${n}] 콘솔 오류: ${errors.join(' / ')}`)
     console.log(`통과 ${n}: ${t.log.join(' → ')}`)
     return true
   } catch (e) {

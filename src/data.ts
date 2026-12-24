@@ -88,6 +88,22 @@ export const SPECIALTIES = {
   mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
   engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
 } as const
+// 병사 소개 카드(V2-DESIGN §6.7). row는 칸 그림에서 설 배치 줄(0이 맨 앞). 사거리·능력 숫자는 rules가 계산하므로 여기 적지 않는다
+// helper: 적을 직접 쏘지 않는 병과. "잘 잡는 적" 대신 "이럴 때 좋다"로 보여 준다
+export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: string; row: number; helper?: true }> = {
+  rifle: { does: '가까운 적을 쉬지 않고 쏩니다.', good: '보병, 군견', spot: '모래주머니 바로 뒤', row: 0 },
+  sniper: { does: '멀리 있는 적을 한 발에 꿰뚫습니다.', good: '지휘관, 한 줄로 선 적', spot: '맨 뒷줄', row: 2 },
+  blower: { does: '다가온 적을 밀어내고 대신 맞아 줍니다.', good: '군견, 돌격병', spot: '맨 앞줄', row: 0 },
+  cook: { does: '곁에 있는 다친 아군을 치료합니다.', good: '앞줄이 자꾸 다칠 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
+  miner: { does: '전투 전에 지뢰를 묻고 총도 쏩니다.', good: '뭉쳐서 오는 적', spot: '가운뎃줄', row: 1 },
+  chem: { does: '독가스를 지우고 총도 쏩니다.', good: '보병. 독가스가 올 때 꼭 필요', spot: '아군 한가운데', row: 1 },
+  medic: { does: '쓰러진 아군을 바로 일으킵니다.', good: '병사가 자주 쓰러질 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
+  mortar: { does: '멀리 있는 적 무리에 포탄을 떨어뜨립니다.', good: '뭉쳐 있는 적', spot: '맨 뒷줄', row: 2 },
+  antitank: { does: '단단한 적을 먼저 노려 크게 때립니다.', good: '장갑차, 방패병, 강화 군견', spot: '모래주머니 바로 뒤', row: 0 },
+  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다.', good: '센 병사가 모여 있을 때', spot: '센 병사 바로 옆', row: 1, helper: true },
+  mg: { does: '계속 쏴서 적을 멈춰 세웁니다.', good: '방패병, 몰려오는 보병', spot: '모래주머니 바로 뒤', row: 0 },
+  engineer: { does: '모래주머니를 고치고 다시 세웁니다.', good: '폭파조가 올 때', spot: '앞줄 가운데', row: 0, helper: true },
+}
 export const CHARACTERS = {
   rifle: { name: '{이름}', intro: '방금 자대에 온 신병', quotes: ['총은 몸이 기억한다.', '이제 눈 감고도 쏩니다.', '말년엔 총알도 아낍니다.'] },
   sniper: { name: '이상병', intro: '말수 적은 K14 사수', quotes: ['숨 한 번, 방아쇠 한 번.', '한 줄이면 충분합니다.', '조준경 너머로 다 보입니다.'] },
@@ -171,6 +187,7 @@ export const ROOKIE: { card: CardKey; name: string; col: number; row: number } =
 
 // board.ts가 쓰는 화면 상수. 숫자 색은 Graphics·카메라 배경용, 글자 색은 CSS 문자열이다
 export const UI = {
+  shopScroll: 250, // 준비 단계에 상점이 대기석을 가리지 않게 카메라를 올리는 한도(논리 px)
   colors: {
     bg: 0x141c26,
     entry: 0x2a3644,

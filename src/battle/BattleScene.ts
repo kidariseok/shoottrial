@@ -98,6 +98,7 @@ export class BattleScene extends Scene {
   private selectionPick: ((spec: 'A' | 'B') => void) | null = null
   private waveRewarded = false
   public paused = false
+  private meeting = false // 처음 산 병사의 소개가 떠 있다. 준비 시간이 멈춘다
   public hudCalls = 0 // ui.hud를 실제로 부른 횟수(헤드리스가 읽는다)
   private hudKey = ''
   public store!: Shop
@@ -185,6 +186,7 @@ export class BattleScene extends Scene {
     this.clock = 0
     this.nextIdx = 0
     this.paused = false
+    this.meeting = false
     this.modal = false
     this.reviveUsed = false
     this.gaveUp = false
@@ -367,13 +369,17 @@ export class BattleScene extends Scene {
 
   resume() {
     this.paused = false
-    if (!this.selecting && !this.modal && !this.ordering) this.tweens.resumeAll()
+    if (!this.selecting && !this.modal && !this.ordering && !this.meeting) this.tweens.resumeAll()
     this.syncLock()
     if (this.selecting) this.showSelection()
     else if (this.ordering) this.showOrders()
   }
 
   private inputBlocked() {
+    return this.meeting || this.busy()
+  }
+
+  private busy() {
     return !this.ready || !!this.result || this.paused || this.modal || this.selecting || this.buying || this.ordering
   }
 
@@ -698,7 +704,7 @@ export class BattleScene extends Scene {
 
   // 상점 패널. 값이 바뀔 때만 ui.shop을 부른다(부를 때마다 5칸을 새로 그린다)
   syncShop() {
-    const open = this.phase === 'prep' && !this.inputBlocked()
+    const open = this.phase === 'prep' && !this.busy() // 소개 뒤에서는 상점을 열어 두어 화면이 출렁이지 않는다. 사기는 buy가 막는다
     const offers = toOffers(this.store, this.board.units()) // 겹치거나 팔면 진급 표시도 바뀐다
     const key = JSON.stringify([open, this.supply, offers])
     if (key === this.shopKey) return
@@ -712,9 +718,11 @@ export class BattleScene extends Scene {
     this.buying = true
     this.syncLock()
     const generation = this.runGeneration
+    const card = this.store.offers[i]
     const r = buyCard(this.store, this.board, i, this.supply, () => {
       if (generation !== this.runGeneration || this.result) return
       this.buying = false
+      if (card) this.introduce(card)
       this.syncLock()
       this.syncShop()
     })
@@ -729,6 +737,26 @@ export class BattleScene extends Scene {
       this.bought += 1
     }
     this.syncShop()
+  }
+
+  // 처음 산 병사를 한 번 소개한다(V2-DESIGN §6.7)
+  private introduce(card: CardKey) {
+    if (this.training || debug.coach === false || this.sv.met?.includes(card)) return
+    const met = [...(this.sv.met ?? []), card]
+    this.sv.met = met
+    void load().then((sv) => save({ ...sv, met })).catch(() => {})
+    const generation = this.runGeneration
+    this.meeting = true
+    this.tweens.pauseAll()
+    ui.soldierCard(card, {
+      name: card === 'rifle' ? this.sv.name : undefined,
+      onClose: () => {
+        if (generation !== this.runGeneration) return
+        this.meeting = false
+        if (!this.paused && !this.selecting && !this.modal && !this.ordering) this.tweens.resumeAll()
+        this.syncLock()
+      },
+    })
   }
 
   reroll() {
@@ -850,7 +878,7 @@ export class BattleScene extends Scene {
   }
 
   update(_time: number, delta: number) {
-    if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying || this.ordering) return
+    if (this.logOnly || !this.ready || this.paused || this.modal || this.selecting || this.buying || this.ordering || this.meeting) return
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
     this.tickCoach(real)

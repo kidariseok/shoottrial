@@ -16,7 +16,6 @@ import {
   getCharacterIntro,
   getRankBars,
   getRankName,
-  getShopCardInfoRows,
   isSameHud,
   resultHighlight,
   resultTip,
@@ -24,6 +23,7 @@ import {
   type CommandId,
   type CommandView,
 } from './helpers'
+import { soldierSheet } from './soldier-card'
 import { closePanel, getLobbySave, showLobby } from './lobby'
 import './battle-v2.css'
 
@@ -338,7 +338,7 @@ function ensureRefs(): UiRefs | null {
   const cardInfoBackdrop = document.createElement('div')
   cardInfoBackdrop.className = 'ui-card-info-backdrop hidden'
   cardInfoBackdrop.addEventListener('click', (e) => {
-    if (e.target === cardInfoBackdrop) cardInfo(null)
+    if (e.target === cardInfoBackdrop) tapInfoClosed()
   })
 
   const specialtyBackdrop = document.createElement('div')
@@ -707,10 +707,7 @@ export function shop(
         e.stopPropagation()
         triggerHaptic(() => hapticImpact('light'))
         if (isKnownCardKey(offer.card)) {
-          cardInfoDetail(offer.card, 1, {
-            name: offer.card === 'rifle' ? getLobbySave().name : undefined,
-            rows: getShopCardInfoRows(offer.card),
-          })
+          soldierCard(offer.card, { name: offer.card === 'rifle' ? getLobbySave().name : undefined })
         } else {
           cardInfo(offer.card, 1)
         }
@@ -791,9 +788,32 @@ export function cardInfo(card: string | null, rank?: number): void {
 
 export type CardDetail = { name?: string; spec?: 'A' | 'B'; rows?: [string, string][] }
 
+// 정보창이 어떤 길로 닫혀도(탭, 뒤로가기, 특기 선택, 씬 종료) 한 번 부른다. 병사 소개가 멈춘 준비 시간을 여기서 푼다
+let onInfoClose: (() => void) | undefined
+let infoGuardUntil = 0
+
+function tapInfoClosed(): void {
+  if (Date.now() >= infoGuardUntil) cardInfo(null)
+}
+
+// 병사 소개(V2-DESIGN §6.7). onClose가 있으면 사는 순간 뜬 것이라 연달아 누른 탭으로 바로 닫히지 않게 한다
+export function soldierCard(card: CardKey, opts: { name?: string; onClose?: () => void } = {}): void {
+  const r = ensureRefs()
+  if (!r) return
+  cardInfo(null)
+  onInfoClose = opts.onClose
+  infoGuardUntil = opts.onClose ? Date.now() + 350 : 0
+  r.cardInfoBackdrop.appendChild(soldierSheet(card, getCharacterName(card, 1, opts.name), tapInfoClosed))
+  r.cardInfoBackdrop.classList.remove('hidden')
+}
+
 export function cardInfoDetail(card: string | null, rank?: number, detail?: CardDetail): void {
   const r = ensureRefs()
   if (!r) return
+  const closed = onInfoClose
+  onInfoClose = undefined
+  infoGuardUntil = 0
+  closed?.()
 
   if (card === null) {
     r.cardInfoBackdrop.classList.add('hidden')
@@ -1217,7 +1237,7 @@ export function lobby(): void {
   if (r) {
     r.hudEl.classList.add('hidden')
     syncDock(true)
-    r.cardInfoBackdrop.classList.add('hidden')
+    cardInfo(null)
     r.bannerEl.classList.add('hidden')
     r.defconFlashEl.classList.remove('active')
     r.defconFlashEl.classList.add('hidden')

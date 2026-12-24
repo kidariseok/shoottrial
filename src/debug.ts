@@ -23,7 +23,7 @@ export interface DebugConfig {
   training?: boolean // ?scene=battle&training=1: 훈련을 바로 연다
   step?: number // &step=1~10: 훈련의 그 단계부터(V2-DESIGN §6.7의 번호)
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
-  squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다
+  squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다. &uiStep=card:mortar: 그 병사의 소개 카드를 바로 연다
 }
 
 export function parseDeck(val: string): DeckItem[] {
