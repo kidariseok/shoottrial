@@ -154,7 +154,7 @@ export function showFirstRun(): void {
 
   const noticeAi = document.createElement('p')
   noticeAi.className = 'first-run-notice-line'
-  noticeAi.textContent = '일부 그래픽은 생성형 AI로 제작되었습니다.'
+  noticeAi.textContent = '일부 그래픽과 소리는 생성형 AI로 제작되었습니다.'
 
   notices.append(noticeFiction, noticeAi)
 

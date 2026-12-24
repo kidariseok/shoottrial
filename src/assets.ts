@@ -11,7 +11,7 @@ export interface AssetContract {
   label: string
 }
 
-export const CARDS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal'] as const
+export const CARDS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
 
 function makeAllyContracts(): AssetContract[] {
   const contracts: AssetContract[] = []
@@ -54,6 +54,18 @@ const ENEMY_CONTRACTS: AssetContract[] = [
   { key: 'enemy_marksman_attack', w: 128, h: 128, frames: 2, color: '#6f6f40', label: 'enemy_marksman_attack' },
   { key: 'enemy_marksman_hit', w: 128, h: 128, frames: 1, color: '#e0e0e0', label: 'enemy_marksman_hit' },
   { key: 'enemy_marksman_down', w: 128, h: 128, frames: 1, color: '#696969', label: 'enemy_marksman_down' },
+  { key: 'enemy_mgteam_walk', w: 128, h: 128, frames: 2, color: '#5c5a48', label: 'enemy_mgteam_walk' },
+  { key: 'enemy_mgteam_attack', w: 128, h: 128, frames: 2, color: '#706d58', label: 'enemy_mgteam_attack' },
+  { key: 'enemy_mgteam_hit', w: 128, h: 128, frames: 1, color: '#e0e0e0', label: 'enemy_mgteam_hit' },
+  { key: 'enemy_mgteam_down', w: 128, h: 128, frames: 1, color: '#696969', label: 'enemy_mgteam_down' },
+  { key: 'enemy_sapper_walk', w: 128, h: 128, frames: 2, color: '#8a7a4a', label: 'enemy_sapper_walk' },
+  { key: 'enemy_sapper_attack', w: 128, h: 128, frames: 2, color: '#9c8c5c', label: 'enemy_sapper_attack' },
+  { key: 'enemy_sapper_hit', w: 128, h: 128, frames: 1, color: '#e0e0e0', label: 'enemy_sapper_hit' },
+  { key: 'enemy_sapper_down', w: 128, h: 128, frames: 1, color: '#696969', label: 'enemy_sapper_down' },
+  { key: 'enemy_commander_walk', w: 128, h: 128, frames: 2, color: '#5a4f78', label: 'enemy_commander_walk' },
+  { key: 'enemy_commander_attack', w: 128, h: 128, frames: 2, color: '#6e628f', label: 'enemy_commander_attack' },
+  { key: 'enemy_commander_hit', w: 128, h: 128, frames: 1, color: '#e0e0e0', label: 'enemy_commander_hit' },
+  { key: 'enemy_commander_down', w: 128, h: 128, frames: 1, color: '#696969', label: 'enemy_commander_down' },
   { key: 'boss_apc_hull', w: 256, h: 256, frames: 1, color: '#4a5d4e', label: 'boss_apc_hull' },
   { key: 'boss_apc_turret', w: 128, h: 128, frames: 1, color: '#3b493e', label: 'boss_apc_turret' },
 ]

@@ -29,17 +29,17 @@ export const LAYOUT = {
 } as const
 
 // 이 순서가 시너지 목록 정렬 순서다
-export const CARD_KEYS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal'] as const
+export const CARD_KEYS = ['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'] as const
 export type CardKey = (typeof CARD_KEYS)[number]
 
 // 기존 음원 재사용. 공격 준비가 아니라 행동이 성립한 순간 한 번 요청한다.
 export const BATTLE_AUDIO = {
   bgm: { 1: 'bgm_defcon1', 2: 'bgm_defcon2' },
-  enemy: { infantry: 'sfx_rifle', assault: 'sfx_rifle', shield: 'sfx_rifle', marksman: 'sfx_sniper', rpg: 'sfx_boom', boss: 'sfx_boom', dog: null, dogPlus: null },
+  enemy: { infantry: 'sfx_rifle', assault: 'sfx_rifle', shield: 'sfx_rifle', marksman: 'sfx_sniper', rpg: 'sfx_boom', boss: 'sfx_boom', dog: null, dogPlus: null, mgteam: 'sfx_rifle', sapper: 'sfx_rifle', commander: 'sfx_rifle' },
   attack: {
     rifle: 'sfx_rifle', sniper: 'sfx_sniper', blower: 'sfx_wind', cook: 'sfx_heal',
     miner: 'sfx_rifle', chem: 'sfx_rifle', medic: 'sfx_heal', mortar: 'sfx_boom',
-    antitank: 'sfx_boom', signal: null,
+    antitank: 'sfx_boom', signal: null, mg: 'sfx_rifle', engineer: 'sfx_hit',
   },
   hit: 'sfx_hit', explosion: 'sfx_boom', merge: 'sfx_merge', buy: 'sfx_buy',
 } as const
@@ -59,9 +59,11 @@ export const CARDS: Record<
   mortar: { name: '박격포병', initial: '박', color: 0x808046, cost: 3, hp: 70, atk: 45, interval: 3, range: 8 },
   antitank: { name: '대전차병', initial: '대', color: 0x6a7992, cost: 3, hp: 80, atk: 100, interval: 4, range: 5 },
   signal: { name: '통신병', initial: '통', color: 0x4c9c9a, cost: 2, hp: 80, atk: 0, interval: 0, range: 1 },
+  mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 150, atk: 7, interval: 0.35, range: 5 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
+  engineer: { name: '공병', initial: '공', color: 0x7a8a4e, cost: 2, hp: 110, atk: 0, interval: 2, range: 1 }, // interval마다 모래주머니 수리(ENGINEER)
 }
 
-// GDD §5.3 카드10종 특기·인물. 효과 수치도 이 표에서만 읽는다.
+// GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
 export type Specialty = 'A' | 'B'
 export const SPECIALTIES = {
   rifle: { A: { name: '사수', description: '사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '사거리 −1칸, 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
@@ -74,18 +76,22 @@ export const SPECIALTIES = {
   mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
   antitank: { A: { name: '철갑', description: '장갑 피해 ×3', armorMult: 3 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
   signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: '화력 지원 +1회 추가', charges: 1 } },
+  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
+  engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
 } as const
 export const CHARACTERS = {
   rifle: { name: '{이름}', intro: '방금 자대에 온 신병', quotes: ['총은 몸이 기억한다.', '이제 눈 감고도 쏩니다.', '말년엔 총알도 아낍니다.'] },
   sniper: { name: '이상병', intro: '말수 적은 K14 사수', quotes: ['숨 한 번, 방아쇠 한 번.', '한 줄이면 충분합니다.', '조준경 너머로 다 보입니다.'] },
   blower: { name: '최제설', intro: '눈 치우던 솜씨로 막는 제설 담당', quotes: ['눈 치우던 솜씨로 막습니다.', '밀어낼수록 편해집니다.', '여긴 한 발짝도 못 넘습니다.'] },
   cook: { name: '박취사', intro: '밥심을 믿는 취사반장', quotes: ['든든히 먹어야 버팁니다.', '밥심이 전투력입니다.', '짬밥 내공 보여드리죠.'] },
-  miner: { name: '조지뢰', intro: '깔아 둔 건 정직하다고 믿는 공병', quotes: ['밟으면 끝입니다.', '깔아 둔 건 정직합니다.', '길은 제가 만들어 둡니다.'] },
+  miner: { name: '조지뢰', intro: '깔아 둔 건 정직하다고 믿는 지뢰 담당', quotes: ['밟으면 끝입니다.', '깔아 둔 건 정직합니다.', '길은 제가 만들어 둡니다.'] },
   chem: { name: '한화학', intro: '방독면을 늘 챙기는 화생방 담당', quotes: ['방독면은 잊지 마세요.', '공기부터 지킵니다.', '독가스는 여기서 끝납니다.'] },
   medic: { name: '윤의무', intro: '아무도 두고 가지 않는 의무반', quotes: ['아프면 말하세요.', '누구도 두고 가지 않습니다.', '일어나세요. 아직 끝 아닙니다.'] },
   mortar: { name: '고박격', intro: '좌표를 외워 두는 81mm 박격포 담당', quotes: ['포탄 나갑니다!', '좌표 수정, 다시 갑니다.', '한 방에 정리합니다.'] },
   antitank: { name: '남전차', intro: '큰 것만 노리는 대전차 사수', quotes: ['큰 건 제 몫입니다.', '장갑도 뚫립니다.', '보스는 제게 맡기세요.'] },
   signal: { name: '송통신', intro: '무전기를 끼고 사는 통신반', quotes: ['무전 감도 양호.', '화력 지원 요청, 즉시 연결.', '전 부대, 제 목소리를 들으십시오.'] },
+  mg: { name: '문기관', intro: '방패병도 묶어 세우는 기관총 사수', quotes: ['고개 못 들게 하겠습니다.', '탄띠는 넉넉합니다.', '이 앞으로는 아무도 못 옵니다.'] },
+  engineer: { name: '백공병', intro: '무너진 곳부터 살피는 야전 공병', quotes: ['무너지면 다시 쌓습니다.', '모래 한 포대도 허투루 안 씁니다.', '제가 있는 한 여긴 안 무너집니다.'] },
 } as const
 export const RANK_VISUAL = {
   scale: [1, 1, 1.1, 1.2], quoteMs: 1500, veteran: '말년', ring: 0xffe066, aura: 0xffd56a, promoteText: '진급!',
@@ -116,7 +122,21 @@ export const SYNERGY: Record<CardKey, readonly number[]> = {
   mortar: [2],
   antitank: [2],
   signal: [2],
+  mg: [], // 새 두 보직은 같은 보직 시너지가 정해지지 않았다(병과 연계만 있다)
+  engineer: [],
 }
+
+// V2-DESIGN §6.3 병과 연계: 같은 병과의 서로 다른 보직이 BRANCH_MIN종 이상 배치돼 있으면 켜진다(계급·인원·쓰러짐과 무관)
+export const BRANCH_MIN = 2
+export const BRANCHES = {
+  infantry: { name: '보병', cards: ['rifle', 'mg'], effect: '소총수·기관총사수 제압량 +20%' },
+  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −10%' },
+  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −20%' },
+  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −20%' },
+  recon: { name: '정찰', cards: ['sniper', 'signal'], effect: '지휘력 회복 +20%' },
+} as const satisfies Record<string, { name: string; cards: readonly CardKey[]; effect: string }>
+export type Branch = keyof typeof BRANCHES
+export const BRANCH_FX = { suppress: 1.2, interval: 0.9, coverDamage: 0.8, downSec: 0.8, command: 0.2 }
 
 // GDD §6
 export const ECONOMY = {
@@ -389,7 +409,7 @@ export const FX = {
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
 export const ENEMY_COMBAT = { damageGrowth: 0.1, pressAfter: 9, pressRate: 0.25 }
-export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'] as const
+export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
   EnemyType,
@@ -417,6 +437,10 @@ export const ENEMIES: Record<
   assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
   shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
   marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
+  // V2-DESIGN §6.2. 기관총조의 firstShot은 거치 시간(AIM.mgteam), 폭파조의 사격은 폭약을 쓴 뒤의 약한 사격이다
+  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
+  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
+  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, baseDmg: 2, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -527,7 +551,7 @@ export const MINES = {
 // GDD §7. base = 첫 판 해금, order = 웨이브 atWave 도달 때마다 하나씩 여는 순서
 export const UNLOCK: { base: readonly CardKey[]; order: readonly CardKey[]; atWave: number } = {
   base: ['rifle', 'blower', 'sniper'],
-  order: ['cook', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'],
+  order: ['mg', 'cook', 'engineer', 'miner', 'chem', 'medic', 'signal', 'mortar', 'antitank'],
   atWave: 5,
 }
 export const SQUAD = { size: 8 } // 출전 편성: 한 판에 데려가는 병과 수(V2-DESIGN §6.4)
@@ -585,6 +609,9 @@ export const ART = {
     assault: { id: 'assault', move: 'walk', act: 'attack' },
     shield: { id: 'shield', move: 'walk', act: 'attack' },
     marksman: { id: 'marksman', move: 'walk', act: 'attack' },
+    mgteam: { id: 'mgteam', move: 'walk', act: 'attack' },
+    sapper: { id: 'sapper', move: 'walk', act: 'attack' },
+    commander: { id: 'commander', move: 'walk', act: 'attack' },
   },
 } as const
 
@@ -624,14 +651,22 @@ export const COVER = {
 }
 
 // §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
-export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2 }
+export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2 }
+// §6.2 위병소 묶음의 적. 거리는 칸, 시간은 초
+// 기관총조가 쏘는 열에서 모래주머니 뒤에 있지 않은 아군의 공격 간격 배율. resetSec: 압박(ENEMY_COMBAT)으로 자리를 옮길 때 이만큼 더 나아가서 거치한다(거치 예고가 깜빡이지 않게)
+export const PIN = { sec: 1, mult: 1.35, resetSec: 4 }
+export const SAPPER = { sec: 1.5, radius: 1, dmg: 60, coverDmg: 600, gap: 0.4, backOff: 0.5 } // gap: 모래주머니 앞에 멈추는 간격, backOff: 폭약을 놓고 물러서는 칸
+// §6.2 위병소 묶음의 아군
+export const MG = { splashRadius: 1, splashShare: 0.5, sergeantDmg: 0.3, shieldShare: 0.5 } // shieldShare: 다른 총이 묶지 못하는 방패병에게 쌓이는 제압의 몫, 상병: 맞은 적 둘레의 적도 제압의 일부, 병장: 제압된 적에게 주는 피해 증가
+export const ENGINEER = { repair: 60, corporalRepair: 1.5, rebuildSec: 6, rebuildHp: 0.5, sergeantReach: 1 }
+export const COMMANDER = { radius: 1.6, haste: 1.25, stunSec: 1 } // stunSec: 쓰러지면 범위 안 적이 멈추는 시간
 export const ROCKET = { flight: 0.35, coreRadius: 0.5, edgeMult: 0.5 } // coreRadius(칸) 안은 전부, 그 밖은 edgeMult만큼 받는다
 export const SUPPRESS = {
   max: 100,
   decay: 8, // 초당 감소
   sec: 1.6,
   immuneSec: 3, // 풀린 뒤 다시 쌓이지 않는 시간
-  perHit: { rifle: 26, miner: 14, chem: 14, sniper: 50 } as Partial<Record<CardKey, number>>,
+  perHit: { rifle: 26, mg: 20, miner: 14, chem: 14, sniper: 50 } as Partial<Record<CardKey, number>>,
   immune: ['boss', 'shield'] as readonly EnemyType[],
 }
 // 부상: 쓰러진 뒤 스스로 돌아오기까지. 같은 웨이브에서 다시 쓰러질수록 길다
@@ -669,7 +704,7 @@ export type Mods = Record<(typeof MOD_KEYS)[number], number>
 export const CRIT_MULT = 2 // 급소 사격
 export const ORDER_WAVES: readonly number[] = [2, 4, 6, 8]
 export const ORDERS: Record<string, { name: string; desc: string; style: string; tier: 1 | 2 | 3; mods: Partial<Mods> }> = {
-  ap: { name: '철갑탄 지급', desc: '소총수·지뢰설치병·화학병 피해 +30%', style: '화력전', tier: 1, mods: { smallArms: 0.3 } },
+  ap: { name: '철갑탄 지급', desc: '소총수·기관총사수·지뢰설치병·화학병 피해 +30%', style: '화력전', tier: 1, mods: { smallArms: 0.3 } },
   doctrine: { name: '제압 교리', desc: '제압이 50% 빨리 차고, 제압된 적은 피해를 30% 더 받는다', style: '화력전', tier: 2, mods: { suppress: 0.5, suppressedDmg: 0.3 } },
   rapid: { name: '속사 훈련', desc: '모든 아군이 12% 빨리 공격한다', style: '화력전', tier: 2, mods: { haste: 0.12 } },
   crit: { name: '급소 사격', desc: '총을 쏠 때 15% 확률로 피해 2배', style: '정밀전', tier: 2, mods: { crit: 0.15 } },
@@ -699,6 +734,9 @@ export const V2_FX = {
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },
+  rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
   down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
   suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
+  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 26 }, // 기관총조에 사격이 늦춰진 아군
+  command: { color: 0xb79cff, fill: 0.07, line: 0.6, lineW: 3, markW: 18, markH: 12, dy: 10, text: '지휘 공백!', textColor: '#d9c8ff' }, // 지휘관의 범위와 빨라진 적
 }

@@ -294,7 +294,7 @@ describe('T-126 Edge-to-Edge 캔버스 및 필러박스 0px 검증', () => {
 })
 
 describe('T-126 전투 하단 2단 카드바 · 역할 배지 · i 상세 정보 버튼', () => {
-  it('10종 모든 병과가 역할 배지·색상 계열·기능 요약·상점 상세 행을 제공한다', () => {
+  it('모든 병과가 역할 배지·색상 계열·기능 요약·상점 상세 행을 제공한다', () => {
     for (const card of ALL_CARDS) {
       const meta = getCardRoleMeta(card)
       expect(meta.role.length).toBeGreaterThan(0)
