@@ -280,8 +280,8 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
   mg: {
     role: '제압',
     tone: 'dps',
-    summary: '연속 제압',
-    tip: '쉬지 않고 쏴 적을 멈춰 세운다. 모래주머니 뒤에 두고 소총수와 함께 쓰면 좋다.',
+    summary: '방패병도 제압',
+    tip: '방패병도 묶는 유일한 총. 쉬지 않고 쏴 적을 멈춰 세운다. 모래주머니 뒤에 두면 좋다.',
   },
   engineer: {
     role: '수리',

@@ -1,5 +1,5 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
+import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
 import { playSfx } from '../audio'
 import { behindSandbag, blastThrough, commanded, commandHaste, mgteamRange, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
@@ -129,9 +129,9 @@ export function dropAim(e: Enemy): void {
 }
 
 // 직사 명중이 제압을 쌓는다. 가득 차면 멈추고 예고도 끊긴다
-export function suppress(scene: Scene, e: Enemy, amount: number): void {
+export function suppress(scene: Scene, e: Enemy, amount: number, by?: CardKey): void {
   if (e.hp <= 0 || e.gone) return
-  const r = suppressHit(e.supp, e.type, amount)
+  const r = suppressHit(e.supp, e.type, amount, by)
   e.supp = r.state
   if (r.triggered) {
     dropAim(e)

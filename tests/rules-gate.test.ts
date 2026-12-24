@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import { AIM, BRANCHES, BRANCH_FX, CARDS, CARD_KEYS, COMMAND, COMMANDER, COVER, ENEMIES, ENGINEER, SUPPRESS, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
-import { activeBranches, aimStarts, attackRange, branchInterval, branchOf, downSec, gainCommand, behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, interval, mgDamage, orderMods, suppressAmount, unitInfoRows, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
+import { suppressHit, suppressTick, activeBranches, aimStarts, attackRange, branchInterval, branchOf, downSec, gainCommand, behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, interval, mgDamage, orderMods, suppressAmount, unitInfoRows, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
 import { WAVES } from '../src/stages'
 import { createRng } from '../src/debug'
 
@@ -102,6 +102,19 @@ describe('기관총사수와 공병', () => {
     expect(interval('mg', 1, 1, false, false, 'B')).toBeCloseTo(CARDS.mg.interval * 0.8)
     expect(attackRange('mg', 'B')).toBe(CARDS.mg.range - 1)
     expect(attackRange('mg', 'A')).toBe(CARDS.mg.range)
+  })
+
+  it('방패병은 기관총사수가 쏠 때만 절반 쌓이고, 보스는 누구에게도 묶이지 않는다', () => {
+    const zero = { gauge: 0, left: 0, immune: 0 }
+    expect(suppressHit(zero, 'shield', 40, 'mg').state.gauge).toBe(20)
+    expect(suppressHit(zero, 'infantry', 40, 'mg').state.gauge).toBe(40)
+    for (const by of [...CARD_KEYS.filter((c) => c !== 'mg'), undefined]) expect(suppressHit(zero, 'shield', 999, by)).toEqual({ state: zero, triggered: false })
+    expect(suppressHit(zero, 'boss', 999, 'mg')).toEqual({ state: zero, triggered: false })
+    // 가득 차면 다른 적과 똑같이 멈추고, 풀린 뒤에는 똑같이 다시 쌓이지 않는 시간이 있다
+    const full = suppressHit(zero, 'shield', SUPPRESS.max * 2, 'mg')
+    expect(full).toEqual(suppressHit(zero, 'infantry', SUPPRESS.max, 'mg'))
+    expect(suppressHit(suppressTick(full.state, SUPPRESS.sec), 'shield', 999, 'mg').triggered).toBe(false)
+    expect(new Map(unitInfoRows({ card: 'mg', rank: 1 })).get('방패병 제압')).toContain('절반')
   })
 
   it('기관총사수 병장만 제압된 적에게 30% 더 준다', () => {

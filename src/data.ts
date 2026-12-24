@@ -59,7 +59,7 @@ export const CARDS: Record<
   mortar: { name: '박격포병', initial: '박', color: 0x808046, cost: 3, hp: 70, atk: 45, interval: 3, range: 8 },
   antitank: { name: '대전차병', initial: '대', color: 0x6a7992, cost: 3, hp: 80, atk: 100, interval: 4, range: 5 },
   signal: { name: '통신병', initial: '통', color: 0x4c9c9a, cost: 2, hp: 80, atk: 0, interval: 0, range: 1 },
-  mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 110, atk: 7, interval: 0.35, range: 4 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다
+  mg: { name: '기관총사수', initial: '기', color: 0x3d6b52, cost: 2, hp: 110, atk: 7, interval: 0.35, range: 4 }, // V2-DESIGN §6.2: 피해는 낮고 제압(SUPPRESS.perHit)이 크다. 방패병도 묶는 유일한 총(MG.shieldShare)
   engineer: { name: '공병', initial: '공', color: 0x7a8a4e, cost: 2, hp: 110, atk: 0, interval: 2, range: 1 }, // interval마다 모래주머니 수리(ENGINEER)
 }
 
@@ -76,7 +76,7 @@ export const SPECIALTIES = {
   mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
   antitank: { A: { name: '철갑', description: '장갑 피해 ×3', armorMult: 3 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
   signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: '화력 지원 +1회 추가', charges: 1 } },
-  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
+  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
   engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
 } as const
 export const CHARACTERS = {
@@ -90,7 +90,7 @@ export const CHARACTERS = {
   mortar: { name: '고박격', intro: '좌표를 외워 두는 81mm 박격포 담당', quotes: ['포탄 나갑니다!', '좌표 수정, 다시 갑니다.', '한 방에 정리합니다.'] },
   antitank: { name: '남전차', intro: '큰 것만 노리는 대전차 사수', quotes: ['큰 건 제 몫입니다.', '장갑도 뚫립니다.', '보스는 제게 맡기세요.'] },
   signal: { name: '송통신', intro: '무전기를 끼고 사는 통신반', quotes: ['무전 감도 양호.', '화력 지원 요청, 즉시 연결.', '전 부대, 제 목소리를 들으십시오.'] },
-  mg: { name: '문기관', intro: '한번 자리 잡으면 물러서지 않는 기관총 사수', quotes: ['고개 못 들게 하겠습니다.', '탄띠는 넉넉합니다.', '이 앞으로는 아무도 못 옵니다.'] },
+  mg: { name: '문기관', intro: '방패병도 묶어 세우는 기관총 사수', quotes: ['고개 못 들게 하겠습니다.', '탄띠는 넉넉합니다.', '이 앞으로는 아무도 못 옵니다.'] },
   engineer: { name: '백공병', intro: '무너진 곳부터 살피는 야전 공병', quotes: ['무너지면 다시 쌓습니다.', '모래 한 포대도 허투루 안 씁니다.', '제가 있는 한 여긴 안 무너집니다.'] },
 } as const
 export const RANK_VISUAL = {
@@ -656,7 +656,7 @@ export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2
 export const PIN = { sec: 1, mult: 1.35, resetSec: 4 }
 export const SAPPER = { sec: 1.5, radius: 1, dmg: 60, coverDmg: 600, gap: 0.4, backOff: 0.5 } // gap: 모래주머니 앞에 멈추는 간격, backOff: 폭약을 놓고 물러서는 칸
 // §6.2 위병소 묶음의 아군
-export const MG = { splashRadius: 1, splashShare: 0.5, sergeantDmg: 0.3 } // 상병: 맞은 적 둘레의 적도 제압의 일부, 병장: 제압된 적에게 주는 피해 증가
+export const MG = { splashRadius: 1, splashShare: 0.5, sergeantDmg: 0.3, shieldShare: 0.5 } // shieldShare: 다른 총이 묶지 못하는 방패병에게 쌓이는 제압의 몫, 상병: 맞은 적 둘레의 적도 제압의 일부, 병장: 제압된 적에게 주는 피해 증가
 export const ENGINEER = { repair: 60, corporalRepair: 1.5, rebuildSec: 6, rebuildHp: 0.5, sergeantReach: 1 }
 export const COMMANDER = { radius: 1.6, haste: 1.25, stunSec: 1 } // stunSec: 쓰러지면 범위 안 적이 멈추는 시간
 export const ROCKET = { flight: 0.35, coreRadius: 0.5, edgeMult: 0.5 } // coreRadius(칸) 안은 전부, 그 밖은 edgeMult만큼 받는다

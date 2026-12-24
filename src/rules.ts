@@ -733,7 +733,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   } else if (card === 'blower') rows.push(['사거리', `${blowerRange(synergyCount)}칸`], ['도발', `${blowerTaunt(spec)}칸`], ['취약', `${blowerVuln(spec)}초`])
   else if (card === 'engineer') rows.push(['수리', `${num(engineerRepair(rank, spec))} · 가장 상한 모래주머니`], ['다시 세우기', `${num(engineerRebuildSec(spec))}초 · HP ${num(ENGINEER.rebuildHp * UI.log.pct)}%`], ['작업 범위', `${engineerReach(rank)}칸`])
   else rows.push(['사거리', `${attackRange(card, spec)}칸`])
-  if (card === 'mg') rows.push(['한 발 제압', `${num(suppressAmount(card, { spec, branches }))}${spec === 'A' ? ` · 모래주머니 뒤 ${num(suppressAmount(card, { spec, behind: true, branches }))}` : ''}`])
+  if (card === 'mg') rows.push(['한 발 제압', `${num(suppressAmount(card, { spec, branches }))}${spec === 'A' ? ` · 모래주머니 뒤 ${num(suppressAmount(card, { spec, behind: true, branches }))}` : ''}`], ['방패병 제압', `절반(×${num(MG.shieldShare)}) · 다른 총은 못 묶음`])
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
   if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
@@ -847,8 +847,11 @@ export function aimStarts(type: EnemyType, ready: number): boolean {
 }
 
 export type Suppression = { gauge: number; left: number; immune: number }
-export function suppressHit(s: Suppression, type: EnemyType, amount: number): { state: Suppression; triggered: boolean } {
-  if (amount <= 0 || s.left > 0 || s.immune > 0 || SUPPRESS.immune.includes(type)) return { state: s, triggered: false }
+// by: 쏜 보직. 방패병은 기관총사수가 쏠 때만 일부 쌓인다. 보스는 누구에게도 묶이지 않는다
+const suppressShare = (type: EnemyType, by?: CardKey): number => (!SUPPRESS.immune.includes(type) ? 1 : type === 'shield' && by === 'mg' ? MG.shieldShare : 0)
+export function suppressHit(s: Suppression, type: EnemyType, raw: number, by?: CardKey): { state: Suppression; triggered: boolean } {
+  const amount = raw * suppressShare(type, by)
+  if (amount <= 0 || s.left > 0 || s.immune > 0) return { state: s, triggered: false }
   const gauge = s.gauge + amount
   return gauge >= SUPPRESS.max ? { state: { gauge: 0, left: SUPPRESS.sec, immune: 0 }, triggered: true } : { state: { ...s, gauge }, triggered: false }
 }

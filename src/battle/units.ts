@@ -292,8 +292,8 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     if (crit) critText(scene, e.view.x, e.view.y, dmg)
     const { card, rank, spec } = a.unit
     const o2 = { spec, behind: behindSandbag(sandbags(covers), a), mods, branches }
-    suppress(scene, e, suppressAmount(card, { ...o2, focused: e === focus }))
-    if (card === 'mg' && rank >= ABILITY.corporal) for (const n of enemies) if (n !== e && dist(n, e) <= MG.splashRadius) suppress(scene, n, suppressAmount(card, o2) * MG.splashShare)
+    suppress(scene, e, suppressAmount(card, { ...o2, focused: e === focus }), card)
+    if (card === 'mg' && rank >= ABILITY.corporal) for (const n of enemies) if (n !== e && dist(n, e) <= MG.splashRadius) suppress(scene, n, suppressAmount(card, o2) * MG.splashShare, card)
   }
   // 처치 예약은 대상 하나당 하나. 재배치·합성으로 참조가 사라지거나 거리가 벌어져도 취소한다.
   pending.channels = pending.channels.filter((channel) => {

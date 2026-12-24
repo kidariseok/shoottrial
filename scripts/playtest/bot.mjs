@@ -1,7 +1,7 @@
 // 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
-// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐)
+// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -89,7 +89,7 @@ async function run(o) {
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
     s.go() }
   // 제압 횟수, 예고 시작, 아군이 엄폐 뒤에 있던 비율 / 폭약 설치 시작·폭발, 거치 시작·완료, 아군이 늦춰진 초(10분의 1), 부서진 모래주머니, 새 적을 쓰러뜨린 수, 빨라진 적의 비율 / 수리량, 다시 세운 수
-  const seen = { supp: 0, aim: 0, ally: 0, cov: 0, plant: 0, boom: 0, setup: 0, lane: 0, pin: 0, broke: 0, killed: {}, foe: 0, fast: 0, fix: 0, rebuilt: 0 }
+  const seen = { supp: 0, aim: 0, ally: 0, cov: 0, plant: 0, boom: 0, setup: 0, lane: 0, pin: 0, broke: 0, killed: {}, foe: 0, fast: 0, fix: 0, rebuilt: 0, shield: 0 }
   let bags = new Map()
   const waves = []; let cur = null, steps = 0, revived = 0
   while (!s.result && steps < 30000) {
@@ -105,7 +105,7 @@ async function run(o) {
       const c = by.indexOf(Math.max(...by)); if (by[c] >= 5 && s.wave >= 5) { s.fireSupport(); s.pickColumn(c) } }
     const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1 }
     if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.hp1 = Math.max(0, s.baseHp); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
-    if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) seen.supp++; e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
+    if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) { seen.supp++; if (e.type === 'shield') seen.shield++ } e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
         if (e.planted && !e.__boom) { e.__boom = true; seen.boom++ } if (e.lane != null && e.__lane == null) seen.lane++; e.__lane = e.lane
         seen.foe++; if (e.view.getData('hasteMark')?.visible) seen.fast++ }
       for (const [e] of pre) if (e.hp <= 0 && ['mgteam', 'sapper', 'commander'].includes(e.type)) seen.killed[e.type] = (seen.killed[e.type] ?? 0) + 1
@@ -123,7 +123,7 @@ async function run(o) {
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
 await start({ dir, port: +port, chromePort: +chromePort, profile })
-const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => ({ ci, seed: i + 1 }))); const res = CASES.map(() => [])
+const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => ({ ci, seed: (c.seedFrom ?? 1) + i }))); const res = CASES.map(() => [])
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
@@ -148,5 +148,5 @@ CASES.forEach((c, i) => { const bad = res[i].filter((r) => r.result === 'error')
   console.log(`${c.name}: 승리 ${rs.filter((r) => r.result === 'win').length}/${rs.length}, 중앙 ${med(rs.map((r) => r.wave))}웨이브 ${JSON.stringify(d)}, 전투 ${(med(rs.map((r) => r.sec ?? 0)) / 60).toFixed(1)}분, 교착 ${rs.filter((r) => r.result === 'stall').length}, 명령/판 ${JSON.stringify(Object.fromEntries(['focus', 'cover', 'grenade', 'build'].map((k) => [k, +(rs.reduce((m, r) => m + (r.cmds?.[k] ?? 0), 0) / rs.length).toFixed(1)])))}${bad.length ? `, 무효 ${bad.length}판` : ''}${er ? ', 오류 ' + (er.err ?? er.errors[0]) : ''}`) })
 CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.seen); if (!rs.length) return; const avg = (f) => +(rs.reduce((m, r) => m + (f(r) ?? 0), 0) / rs.length).toFixed(1)
   const sum = (k) => { const m = {}; for (const r of rs) for (const x in r[k]) m[x] = (m[x] ?? 0) + r[k][x]; return JSON.stringify(m) }
-  console.log(`   [${c.name}] 판당: 폭약 설치 ${avg((r) => r.seen.plant)}·폭발 ${avg((r) => r.seen.boom)}, 거치 시작 ${avg((r) => r.seen.setup)}·완료 ${avg((r) => r.seen.lane)}, 묶인 초 ${avg((r) => r.seen.pin / 10)}, 부서진 모래주머니 ${avg((r) => r.seen.broke)}, 처치 기관총조 ${avg((r) => r.seen.killed.mgteam)}·폭파조 ${avg((r) => r.seen.killed.sapper)}·지휘관 ${avg((r) => r.seen.killed.commander)}, 빨라진 적 ${avg((r) => (100 * r.seen.fast) / Math.max(1, r.seen.foe))}%, 제압 ${avg((r) => r.seen.supp)}, 수리 ${avg((r) => r.seen.fix)}·재건 ${avg((r) => r.seen.rebuilt)}, 평균 웨이브 ${avg((r) => r.wave)}, 구매 합 ${sum('buys')}`) })
+  console.log(`   [${c.name}] 판당: 폭약 설치 ${avg((r) => r.seen.plant)}·폭발 ${avg((r) => r.seen.boom)}, 거치 시작 ${avg((r) => r.seen.setup)}·완료 ${avg((r) => r.seen.lane)}, 묶인 초 ${avg((r) => r.seen.pin / 10)}, 부서진 모래주머니 ${avg((r) => r.seen.broke)}, 처치 기관총조 ${avg((r) => r.seen.killed.mgteam)}·폭파조 ${avg((r) => r.seen.killed.sapper)}·지휘관 ${avg((r) => r.seen.killed.commander)}, 빨라진 적 ${avg((r) => (100 * r.seen.fast) / Math.max(1, r.seen.foe))}%, 제압 ${avg((r) => r.seen.supp)} (방패병 ${avg((r) => r.seen.shield)}), 수리 ${avg((r) => r.seen.fix)}·재건 ${avg((r) => r.seen.rebuilt)}, 평균 웨이브 ${avg((r) => r.wave)}, 구매 합 ${sum('buys')}`) })
 writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)
