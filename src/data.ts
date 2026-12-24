@@ -474,6 +474,14 @@ export const ENEMIES: Record<
   commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
+// 정찰 보고: 준비하는 동안 줄마다 무엇이 몇 명 오는지 보여 준다. danger는 위험한 순서(앞이 더 위험)
+export const SCOUT = {
+  danger: ['boss', 'rpg', 'mgteam', 'marksman', 'commander', 'sapper', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
+  none: '없음',
+  // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
+  strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
+}
+
 // 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 잡는 법 한 줄(tip). sec 뒤나 누르면 사라진다
 export const ENEMY_GUIDE = {
   sec: 12,

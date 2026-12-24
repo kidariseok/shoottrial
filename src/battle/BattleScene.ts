@@ -1,5 +1,6 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { hudBottom, scoutStrip } from './scout'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
@@ -111,6 +112,7 @@ export class BattleScene extends Scene {
   public modal = false // 부활 제안이 떠 있는 동안 전투 정지
   public reviveUsed = false
   public gaveUp = false // 포기로 끝났는가(03-05 기록이 쓴다)
+  private scout: GameObjects.Container | null = null // 준비 단계의 정찰 보고
   private lineMarks: GameObjects.GameObject[][] = [] // 열마다 저지선 소진 표시(부활하면 되살린 열만 지운다)
   private shopKey = ''
   // 판 기록(GDD §11). Phaser Scene.events를 덮지 않도록 runEvents로 짓는다
@@ -192,6 +194,7 @@ export class BattleScene extends Scene {
     this.gaveUp = false
     this.newUnlock = null
     this.lineMarks = []
+    this.scout = null
     this.shopKey = ''
     this.runEvents = []
     this.wallSec = 0
@@ -465,6 +468,9 @@ export class BattleScene extends Scene {
       this.store.offers = [...TRAINING.offers]
       return this.syncShop()
     }
+    this.plan = spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1) // 정찰 보고가 보여 준 그대로 나온다
+    this.scout?.destroy()
+    this.scout = scoutStrip(this, this.plan)
     if (this.wave === 1) ui.banner(UI.text.bannerIntro, 'info')
     this.pool = shopPool(this.squad, this.newUnlock)
     refill(this.store, this.pool) // 준비 단계마다 무료로 새로 채운다
@@ -680,13 +686,14 @@ export class BattleScene extends Scene {
     this.syncSignalSupport()
     clearAlliedActions(this)
     this.phase = 'fight'
+    this.scout?.destroy()
+    this.scout = null
     this.board.setPhase('fight')
     this.board.setTokens(0, false) // 쓰지 않은 토큰은 사라지고 묻힌 지뢰는 남는다
     this.endAim()
     layRubble(this.covers, RUBBLE)
     startWave(collectAllies(this.board), this.mods)
     this.killTimes = []
-    this.plan = this.training ? [] : spawnPlan(this.wave, this.spawnRand, defconOf(this.wave) === 1)
     this.gasDrops = this.training ? [] : gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra)
     armGas(this.gas, this.gasDrops)
     this.spawned = []
@@ -908,6 +915,7 @@ export class BattleScene extends Scene {
     if (this.lowFpsSec >= FX.autoLowSec && !isLowFx()) setLowFx(true)
     switch (this.phase) {
       case 'prep':
+        this.scout?.setY(hudBottom(this) + SCOUT.strip.gap)
         if (!this.training) this.prepLeft -= dt
         if (this.prepLeft <= 0) this.startFight()
         break

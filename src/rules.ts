@@ -1,5 +1,5 @@
 // 순수 계산. phaser·DOM·debug를 import하지 않는다(vitest가 node에서 돌린다). 수치는 data.ts에서만 읽는다.
-import { COACH, TRAINING,
+import { SCOUT, COACH, TRAINING,
   ABILITY,
   ART,
   BATTLE,
@@ -131,6 +131,14 @@ export function dropOutcome(dragged: Unit, target: Unit | null): Outcome {
 }
 
 export type SpawnEvent = { t: number; col: number; type: EnemyType }
+
+// 정찰 보고: 줄마다 그 줄로 나오는 적의 수와 그중 가장 위험한 종류(SCOUT.danger). 없으면 null. 군견이 나중에 옮기는 줄은 세지 않는다
+export function scoutLanes(plan: readonly SpawnEvent[]): { type: EnemyType | null; n: number }[] {
+  return Array.from({ length: LAYOUT.cols }, (_, col) => {
+    const here = plan.filter((e) => e.col === col).map((e) => e.type)
+    return { type: SCOUT.danger.find((k) => here.includes(k)) ?? null, n: here.length }
+  })
+}
 
 // 웨이브 출현 계획. wave는 1부터. rand 호출 순서(섞기 -> 항목별 열)가 곧 시드 재현성이다
 export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): SpawnEvent[] {
