@@ -576,6 +576,7 @@ function openSquad(unlocked: CardKey[]): void {
   paint()
   foot.append(count, note, go)
   showPanel('출전 편성', grid, foot)
+  grid.parentElement?.classList.add('squad-panel')
 }
 
 export async function startEntryFlow(initialSave?: Save): Promise<void> {

@@ -72,7 +72,7 @@
 
 - 기준 브랜치: `kidariseok/v2-battle`, 작업 브랜치: `kidariseok/t134-squad`
 - [x] 할 일 1~3: `squadPool`, `Save.squad`, `?squad=`와 검사
-- [x] 할 일 4: 편성 화면. 8종 이하여도 출전할 때 편성을 저장한다(9종째가 열린 뒤 "다시 투입"해도 쓰던 카드가 유지된다)
+- [x] 할 일 4: 편성 화면. 8종 이하여도 출전할 때 편성을 저장하고, 저장이 끝난 뒤 전투로 넘어간다(티켓에 없던 결정. 다음에 9종이 되면 쓰던 카드가 골라진 채 열리게 하려는 것이다)
 - [x] 할 일 6: 설정 고지 문구
 - [ ] 할 일 5: 총괄이 T-133과 합친 뒤 진행. 넣을 줄은 아래 인계 메모
 
@@ -92,7 +92,7 @@
 
 1. import: `import { squadPool } from '../squad'`
 2. 필드(`pool` 옆): `private squad: CardKey[] = [] // 판을 시작할 때 정한 출전 편성`
-3. `begin()`의 `this.unlocked = debug.unlock === 'all' ? ...` 바로 아래: `this.squad = squadPool(this.unlocked, debug.squad ?? sv.squad)`
+3. `begin()`의 `this.unlocked = debug.unlock === 'all' ? ...` 바로 아래: `this.squad = squadPool(this.unlocked, debug.squad ?? sv.squad)`, 이어서 `sv.squad = this.squad`. 판 끝 저장에 함께 남아, 생활관에 들르지 않고 "다시 투입"만으로 7→8→9종이 되어도 직전 판의 8종이 유지된다(없으면 9종째에 통신병이 빠질 수 있다)
 4. `startPrep()`의 `this.pool = this.unlocked`를 교체: `this.pool = CARD_KEYS.filter((k) => this.squad.includes(k) || k === this.newUnlock)`
 
 `startPrep`에서 `squadPool(this.unlocked, ...)`를 매번 부르면 안 된다. 판 도중 8종에서 9종이 되면 새 카드가 빠지거나 쓰던 카드가 밀려난다.

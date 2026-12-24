@@ -1518,13 +1518,13 @@ body { height: 100dvh; }
 }
 
 /* T-134 출전 편성: 제목과 출전 버튼은 고정하고 카드 목록만 스크롤한다 */
-.lobby-panel-card:has(.squad-grid) {
+.lobby-panel-card.squad-panel {
   display: flex;
   flex-direction: column;
   overflow: hidden;
 }
 
-.lobby-panel-card:has(.squad-grid) .lobby-panel-close {
+.lobby-panel-card.squad-panel .lobby-panel-close {
   min-width: 56px;
   min-height: 44px;
 }
