@@ -44,6 +44,12 @@ describe('고르는 순서', () => {
     const b = pickTalk('park', ctx({ heard: [a.id] }, [run('win')], [a.id]), first)!
     expect(isNews(b)).toBe(false)
   })
+  it('이긴 이야기를 다 들은 뒤에 또 이겨도 이긴 이야기를 하고, 진급 이야기는 되풀이하지 않는다', () => {
+    const heard = TALK.map((l) => l.id)
+    expect(pickTalk('park', ctx({ heard }, [run('win')]), first)!.when?.win).toBe(true)
+    expect(pickTalk('lee', ctx({ heard }, [run('lose')]), first)!.when?.lose).toBe(true)
+    expect(isNews(pickTalk('park', ctx({ heard, held: [10] }), first)!)).toBe(false)
+  })
   it('오래된 판은 방금 있었던 일이 아니다', () => {
     expect(isNews(pickTalk('park', ctx({}, [run('win', 86_400_000)]), first)!)).toBe(false)
   })

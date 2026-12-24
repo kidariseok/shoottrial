@@ -11,6 +11,7 @@ export type Ctx = { save: Save; runs: readonly PlayRun[]; said: readonly string[
 const FRESH_MS = 60 * 60 * 1000 // 이보다 오래된 판은 "방금"이 아니다
 // 방금 있었던 일. 앞에 있을수록 먼저 말한다
 const NEWS = ['promoted', 'elite', 'medal', 'card', 'streak', 'win', 'lose'] as const satisfies readonly (keyof TalkWhen)[]
+const AGAIN: readonly string[] = ['streak', 'win', 'lose']
 const newsOf = (l: Talk): (typeof NEWS)[number] | undefined => NEWS.find((k) => l.when?.[k] !== undefined)
 export const isNews = (l: Talk): boolean => newsOf(l) !== undefined
 
@@ -42,14 +43,17 @@ export function pickTalk(who: Talker, c: Ctx, rnd: () => number = Math.random): 
   const lines = TALK.filter((l) => l.who === who && fits(l, c))
   const heard = new Set(c.save.heard)
   const fresh = lines.filter((l) => !heard.has(l.id) && !c.said.includes(l.id))
+  const any = (list: readonly Talk[]): Talk | undefined => list[Math.floor(rnd() * list.length)]
   // 같은 일은 한 번 들어와서 한 번만 말한다
   const told = new Set(TALK.filter((l) => l.who === who && c.said.includes(l.id)).map(newsOf))
   for (const kind of NEWS) {
-    const news = told.has(kind) ? undefined : fresh.find((l) => newsOf(l) === kind)
+    if (told.has(kind)) continue
+    // 승패는 판마다 새로 생기므로 다 들었으면 들은 말이라도 다시 한다. 진급·훈장 같은 일은 한 번만 말한다
+    const again = AGAIN.includes(kind) ? any(lines.filter((l) => newsOf(l) === kind)) : undefined
+    const news = fresh.find((l) => newsOf(l) === kind) ?? again
     if (news) return news
   }
   const mine = c.said.filter((id) => lines.some((l) => l.id === id))
-  const any = (list: readonly Talk[]): Talk | undefined => list[Math.floor(rnd() * list.length)]
   const story = fresh.filter((l) => !isNews(l))
   const again = lines.filter((l) => !isNews(l) && l.id !== mine.at(-1))
   // 지금 처지에 맞는 이야기를 아무 때나 하는 이야기보다 먼저 한다
