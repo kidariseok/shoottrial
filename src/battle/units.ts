@@ -86,7 +86,8 @@ export function collectAllies(board: Board): Ally[] {
 
 // 체력바: 카드 뷰마다 Graphics 하나를 재사용한다. 다친 카드만 보인다
 function drawBar(ally: Ally): void {
-  const { w, h, y, bg, ok, low, lowRatio } = UI.bar
+  const { w, h, bg, ok, low, lowRatio } = UI.bar
+  const y = UI.bar.y - ((ally.view.getData('lift') as number | undefined) ?? 0)
   let bar = ally.view.getData('bar') as GameObjects.Graphics | undefined
   if (!bar) {
     bar = ally.view.scene.add.graphics()

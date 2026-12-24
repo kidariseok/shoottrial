@@ -315,7 +315,10 @@ export function applyRankArt(view: GameObjects.Container, card: CardKey, rank: n
   redress(view)
   gunners.add(view)
   const own = spriteOf(view)
-  const growth = elite && own && own.width >= ELITE_FX.bodyMax ? 1 : (p.scale[rank - 1] ?? 1)
+  const big = !!elite && !!own && own.width >= ELITE_FX.bodyMax
+  const lift = big ? own.height - ELITE_FX.bodyMin : 0 // 차량은 머리 위가 더 높다. 체력 막대와 칭호를 그만큼 올린다
+  view.setData('lift', lift)
+  const growth = big ? 1 : (p.scale[rank - 1] ?? 1)
   if (elite && own && bodyCard(card) !== card) {
     own.setTint(ELITE_FX.tint)
     view.setData('tint', ELITE_FX.tint) // 피격 색이 끝나면 이 색으로 돌아간다
@@ -352,7 +355,7 @@ export function applyRankArt(view: GameObjects.Container, card: CardKey, rank: n
   view.setData('rankTitle', undefined)
   if (rank >= FX2.vetRank) {
     const t = FX2.vetTitle
-    const title = view.scene.add.text(t.x, t.y, elite ? ELITE_FX.title : p.veteran, {
+    const title = view.scene.add.text(t.x, t.y - lift, elite ? ELITE_FX.title : p.veteran, {
       fontFamily: UI.text.fontFamily, fontSize: `${t.fontPx}px`, fontStyle: 'bold', color: t.color, stroke: t.stroke, strokeThickness: t.strokeW,
     }).setOrigin(0.5)
     plateOf(view).add(title)

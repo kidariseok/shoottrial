@@ -357,6 +357,7 @@ export const ELITE_FX = {
     { y: 50, w: 140, h: 40, line: 3, color: 0xffc23a, alpha: 0.9 },
     { y: 50, w: 118, h: 30, line: 3, color: 0xfff3c4, alpha: 1 },
   ],
+  bodyMin: 128, // 사람 그림의 높이
   bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
   // 총구와 탄 색: 특임대원 청백, 신궁 연두(붉은색은 적의 공격에만 쓴다)
   shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0 },
