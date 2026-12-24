@@ -69,8 +69,20 @@ export function proveElite(s: Save, front: number, lines: number): { save: Save;
   const elite = e && lines >= e.lines && !had.includes(e.id) ? e.id : null
   return { save: { ...s, elites: elite ? [...had, elite] : had }, elite }
 }
+// 이번 판에 데려갈 정예: 고른 정예. 고른 적이 없으면 가장 나중에 얻은 정예, 데려가지 않기로 했거나 아직 만들지 않은 정예면 없다
+export function eliteOf(s: Pick<Save, 'elites' | 'bestLines' | 'elite'>): EliteId | null {
+  const mine = elitesOf(s).filter((id) => ELITES.some((e) => e.id === id && e.ready))
+  return s.elite === undefined ? (mine.at(-1) ?? null) : (mine.find((id) => id === s.elite) ?? null)
+}
 
 export const levelOf = (s: Pick<Save, 'levels'>, card: CardKey): number => Math.min(LEVELS.max, Math.max(1, s.levels?.[card] ?? 1))
 export const levelCost = (level: number): number | null => LEVELS.cost[level - 1] ?? null
 // 공격력과 HP에 곱한다
 export const levelMult = (level: number): number => 1 + (level - 1) * LEVELS.perLevel
+// 유공을 내고 한 레벨 올린다. 모자라거나 끝까지 올렸으면 null
+export function raiseLevel(s: Save, card: CardKey): Save | null {
+  const level = levelOf(s, card)
+  const cost = levelCost(level)
+  if (cost === null || meritOf(s) < cost) return null
+  return { ...s, merit: meritOf(s) - cost, levels: { ...s.levels, [card]: level + 1 } }
+}

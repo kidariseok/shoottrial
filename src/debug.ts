@@ -25,6 +25,8 @@ export interface DebugConfig {
   orders?: string[] // ?orders=ap,he: v2 작전 카드를 처음부터 가진다
   front?: string // ?front=hill: 그 전선에서 싸운다(열리지 않았어도). FRONTS의 id
   held?: number[] // ?held=10,3: 전선마다 막아 낸 웨이브. 보통 저장과 따로 적는 확인용 저장을 쓴다
+  elite?: string // ?elite=commando: 저장과 상관없이 그 정예를 데려간다. ?elite=none: 데려가지 않는다
+  level?: number // ?level=3: 모든 병과를 그 레벨로 본다
   squad?: string[] // ?squad=rifle,mg: 저장된 출전 편성 대신 쓴다. ?scene=walk&unlock=all&uiStep=squad: 편성 화면을 바로 연다. &uiStep=card:mortar: 그 병사의 소개 카드를 바로 연다. &uiStep=locker|codex|px|board|map: 생활관의 그 창을 연다
 }
 
@@ -90,12 +92,17 @@ export function parseDebugParams(search: string): DebugConfig {
   const squad = params.get('squad')?.split(',').map((s) => s.trim()).filter(Boolean)
 
   const front = params.get('front') ?? undefined
+  const elite = params.get('elite') ?? undefined
+  const levelParam = Number(params.get('level'))
+  const level = Number.isInteger(levelParam) && levelParam >= 1 ? levelParam : undefined
   const held = params.get('held')?.split(',').map((n) => Number(n) || 0)
 
   return {
     scene,
     front,
     held,
+    elite,
+    level,
     rank,
     spec,
     wave,

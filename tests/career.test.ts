@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { awardMedals, careerRank, careerTitle, dDay, daysLeft, elitesOf, frontOf, frontOpen, frontsDone, heldOf, levelMult, levelOf, meritOf, proveElite, recordHeld } from '../src/career'
+import { awardMedals, careerRank, careerTitle, dDay, daysLeft, eliteOf, elitesOf, frontOf, frontOpen, frontsDone, heldOf, levelMult, levelOf, meritOf, proveElite, raiseLevel, recordHeld } from '../src/career'
 import { CARD_KEYS, UNLOCK } from '../src/data'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, FRONT_UNLOCKS, LEVELS } from '../src/data-career'
 import { defaultSave, parseSave, type Save } from '../src/save'
@@ -81,13 +81,31 @@ describe('전역까지(V2-DESIGN §6.9)', () => {
     expect(levelOf(at({ levels: { rifle: 99 } }), 'rifle')).toBe(LEVELS.max)
   })
 
+  it('유공을 내고 한 레벨씩 올린다. 모자라거나 끝까지 올렸으면 못 올린다', () => {
+    const first = LEVELS.cost[0]!
+    expect(raiseLevel(at({ merit: first - 1 }), 'rifle')).toBeNull()
+    expect(raiseLevel(at({ merit: first + 5, levels: { mg: 3 } }), 'rifle')).toMatchObject({ merit: 5, levels: { mg: 3, rifle: 2 } })
+    expect(raiseLevel(at({ merit: 9999, levels: { rifle: LEVELS.max } }), 'rifle')).toBeNull()
+    expect(raiseLevel(at({ held: [10] }), 'rifle')).toMatchObject({ merit: 100 - first }) // 유공이 생기기 전의 저장도 막아 낸 만큼 쓴다
+  })
+
+  it('데려갈 정예: 고른 적이 없으면 가장 나중에 얻은 쓸 수 있는 정예, 빼기로 했거나 못 쓰면 없다', () => {
+    const ready = ELITES.filter((e) => e.ready).map((e) => e.id)
+    const mine = at({ elites: ELITES.map((e) => e.id) })
+    expect(eliteOf(at({}))).toBeNull()
+    expect(eliteOf(mine)).toBe(ready.at(-1) ?? null)
+    expect(eliteOf({ ...mine, elite: '' })).toBeNull()
+    for (const e of ELITES) expect(eliteOf({ ...mine, elite: e.id })).toBe(e.ready ? e.id : null)
+    expect(eliteOf(at({ elites: [], elite: 'commando' }))).toBeNull() // 얻지 않은 정예는 데려가지 못한다
+  })
+
   it('처음 셋을 뺀 모든 병과가 전선에 한 번씩 배정돼 있다', () => {
     expect([...UNLOCK.base, ...FRONT_UNLOCKS.flat()].sort()).toEqual([...CARD_KEYS].sort())
     expect(FRONT_UNLOCKS).toHaveLength(FRONTS.length)
   })
 
   it('성장 기록은 저장했다가 그대로 읽고, 틀린 값은 그 칸만 버린다', () => {
-    const s = at({ held: [10, 3, 0, 0, 0], front: 1, merit: 40, levels: { rifle: 2 }, medals: { gate: 800 }, badge: 'gate', elites: ['x'], owned: ['cap'], locker: { a: 'gate' }, heard: ['p1'], discharged: 0 })
+    const s = at({ held: [10, 3, 0, 0, 0], front: 1, merit: 40, levels: { rifle: 2 }, medals: { gate: 800 }, badge: 'gate', elites: ['x'], elite: 'x', owned: ['cap'], locker: { a: 'gate' }, heard: ['p1'], discharged: 0 })
     expect(parseSave(JSON.stringify(s))).toEqual(s)
     const bad = parseSave(JSON.stringify({ ...s, held: ['x'], levels: { rifle: 'a', mg: 2 }, merit: -1, locker: [] }))
     expect(bad).toMatchObject({ bestWave: s.bestWave, levels: { mg: 2 }, medals: { gate: 800 } })

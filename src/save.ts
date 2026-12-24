@@ -27,6 +27,7 @@ export type Save = {
   medals?: Record<string, number> // 받은 훈장 → 받은 날의 남은 날수
   badge?: string               // 호칭으로 단 훈장 id
   elites?: string[]            // 증명해서 얻은 정예 병과 id
+  elite?: string               // 이번에 데려갈 정예. 없으면 고른 적이 없다, ''이면 데려가지 않는다
   owned?: string[]             // 관물대에 놓을 수 있는 물건 id
   locker?: Record<string, string> // 관물대 자리 → 놓은 훈장이나 물건 id
   heard?: string[]             // 들은 이야기 id
@@ -125,6 +126,7 @@ export function parseSave(raw: string): Save {
       ...readMap('medals', parsed.medals, isCount),
       ...(typeof parsed.badge === 'string' ? { badge: parsed.badge } : {}),
       ...readList('elites', parsed.elites),
+      ...(typeof parsed.elite === 'string' ? { elite: parsed.elite } : {}),
       ...readList('owned', parsed.owned),
       ...readMap('locker', parsed.locker, (x) => typeof x === 'string'),
       ...readList('heard', parsed.heard),
