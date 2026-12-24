@@ -1648,3 +1648,27 @@ body { height: 100dvh; }
 .squad-gap.warn { color: var(--gold-bright); font-weight: 700; }
 .squad-rec { min-height: 52px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
 .modal-header { word-break: keep-all; }
+
+/* T-140 작전 카드: 지금 편성에 얼마나 듣는지 */
+.order-now { grid-column: 1 / -1; font-size: 13px; font-weight: 800; line-height: 1.4; color: var(--gold-bright); }
+
+/* T-140 고른 작전 카드 다시 보기. 칩은 작아도 누르는 곳은 아래로 넓혀 44px를 넘긴다 */
+button.hud-orders { position: relative; min-width: 48px; height: 20px; padding: 0; border: 0; background: none; font: inherit; justify-content: flex-end; pointer-events: auto; cursor: pointer; }
+button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26px; }
+.order-tip { position: absolute; top: calc(100% + 4px); right: 6px; max-width: min(300px, calc(100% - 12px)); padding: 6px 8px; border: 1px solid var(--gold); border-radius: 6px; background: rgba(11, 14, 18, 0.92); pointer-events: none; }
+.order-tip-line { font-size: 12px; line-height: 1.4; color: var(--text-cream); word-break: keep-all; }
+.order-tip-line strong { margin-right: 6px; color: var(--tier); }
+.order-tip.fight { position: fixed; top: auto; left: calc(var(--sa-left) + 6px); right: calc(var(--sa-right) + 6px); bottom: calc(var(--sa-bottom) + var(--command-height) + 6px); max-width: none; }
+/* 짧은 화면은 정보 줄을 접으므로 표시 줄 바로 아래에 단추 하나만 둔다 */
+@media (max-height: 700px) {
+  .ui-hud:not(.has-boss) .hud-row-info:not(.hidden) { display: contents; }
+  .ui-hud:not(.has-boss) .ui-synergy-rail { display: none; }
+  .ui-hud:not(.has-boss) button.hud-orders { position: absolute; top: calc(100% + 4px); right: 6px; min-width: 48px; height: 44px; justify-content: center; align-items: center; border: 1px solid var(--gold); border-radius: 6px; background: rgba(11, 14, 18, 0.8); color: var(--gold-bright); font-size: 13px; font-weight: 800; }
+  .ui-hud:not(.has-boss) button.hud-orders::before { content: '작전'; }
+  .ui-hud:not(.has-boss) button.hud-orders::after, .ui-hud:not(.has-boss) .hud-orders .order-chip { display: none; }
+  .ui-hud:not(.has-boss) .order-tip:not(.fight) { right: 60px; }
+}
+.ui-hud button.hud-orders.hidden { display: none; }
+
+/* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
+.briefing-tap-hint { margin-top: auto; min-width: 150px; }

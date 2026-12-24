@@ -75,18 +75,18 @@ export const CARDS: Record<
 // GDD §5.3·V2-DESIGN §6.2 카드 특기·인물. 효과 수치도 이 표에서만 읽는다.
 export type Specialty = 'A' | 'B'
 export const SPECIALTIES = {
-  rifle: { A: { name: '사수', description: '사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '사거리 −1칸, 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
-  sniper: { A: { name: '정밀', description: '첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
-  blower: { A: { name: '방벽', description: 'HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
-  cook: { A: { name: '영양', description: '회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
-  miner: { A: { name: '다량 매설', description: '지뢰 토큰 +1', tokens: 1 }, B: { name: '부비트랩', description: '폭발 범위 안 적 1초 기절', stun: 1 } },
-  chem: { A: { name: '제독', description: '제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '직접 공격에 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
-  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
-  mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
-  antitank: { A: { name: '철갑', description: '장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
-  signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격 +1회 추가', charges: 1 } },
-  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
-  engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
+  rifle: { A: { name: '사수', description: '멀리 쏘지만 느리다. 사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '가까이서 빠르고 세다. 사거리 −1칸, 공격 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
+  sniper: { A: { name: '정밀', description: '맨 처음 맞은 적이 크게 다친다. 첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '한 줄로 선 적을 더 잘 꿰뚫는다. 사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
+  blower: { A: { name: '방벽', description: '더 오래 버티고 공격을 대신 받는다. HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '더 멀리, 더 자주 바람을 쏜다. 밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
+  cook: { A: { name: '영양', description: '한 번에 더 많이 치료한다. 회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브를 막을 때마다 보급을 더 받는다. 보급 +1', supply: 1 } },
+  miner: { A: { name: '다량 매설', description: '지뢰를 하나 더 묻는다. 지뢰 +1', tokens: 1 }, B: { name: '부비트랩', description: '지뢰를 밟은 적이 멈춘다. 폭발 범위 안 적 1초 기절', stun: 1 } },
+  chem: { A: { name: '제독', description: '독가스를 더 넓게, 더 빨리 지운다. 제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '총에 맞은 적이 계속 피해를 입는다. 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
+  medic: { A: { name: '응급처치', description: '더 빨리, 온전하게 일으킨다. 소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '곁에 있는 아군이 덜 다친다. 인접 아군 받는 피해 −10%', damageMult: 0.9 } },
+  mortar: { A: { name: '고폭', description: '포탄이 더 넓게 터진다. 폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '포탄에 맞은 적이 피해를 더 받는다. 착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
+  antitank: { A: { name: '철갑', description: '단단한 적을 더 세게 때린다. 장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '더 자주 쏜다. 공격 간격 ×0.7', interval: 0.7 } },
+  signal: { A: { name: '지휘', description: '곁에 있는 아군이 더 빨리 쏜다. 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격을 더 부른다. +1회(판에 한 번)', charges: 1 } },
+  mg: { A: { name: '거치 사격', description: '모래주머니 뒤에서 적을 더 잘 멈춘다. 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '빨리 쏘지만 가까이만 닿는다. 공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
+  engineer: { A: { name: '보강', description: '모래주머니를 더 많이 고친다. 수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 더 빨리 다시 세운다. 걸리는 시간 절반', rebuild: 0.5 } },
 } as const
 // 병사 소개 카드(V2-DESIGN §6.7). row는 칸 그림에서 설 배치 줄(0이 맨 앞). 사거리·능력 숫자는 rules가 계산하므로 여기 적지 않는다
 // helper: 적을 직접 쏘지 않는 병과. "잘 잡는 적" 대신 "이럴 때 좋다"로 보여 준다
@@ -98,11 +98,11 @@ export const SOLDIER_INTRO: Record<CardKey, { does: string; good: string; spot: 
   miner: { does: '전투 전에 지뢰를 묻고 총도 쏩니다.', good: '뭉쳐서 오는 적', spot: '가운뎃줄', row: 1 },
   chem: { does: '독가스를 지우고 총도 쏩니다.', good: '보병. 독가스가 올 때 꼭 필요', spot: '아군 한가운데', row: 1 },
   medic: { does: '쓰러진 아군을 바로 일으킵니다.', good: '병사가 자주 쓰러질 때', spot: '앞줄 병사 바로 뒤', row: 1, helper: true },
-  mortar: { does: '멀리 있는 적 무리에 포탄을 떨어뜨립니다.', good: '뭉쳐 있는 적', spot: '맨 뒷줄', row: 2 },
+  mortar: { does: '멀리 있는 적 무리에 포탄을 떨어뜨립니다. 두 칸보다 가까운 적은 못 쏩니다.', good: '뭉쳐 있는 적', spot: '맨 뒷줄', row: 2 },
   antitank: { does: '단단한 적을 먼저 노려 크게 때립니다.', good: '장갑차, 방패병, 강화 군견', spot: '모래주머니 바로 뒤', row: 0 },
-  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다.', good: '센 병사가 모여 있을 때', spot: '센 병사 바로 옆', row: 1, helper: true },
+  signal: { does: '곁에 있는 아군이 더 빨리 쏘게 합니다. 처음 세우면 K9 포격도 한 번 늘어납니다(판에 한 번만).', good: '센 병사가 모여 있을 때', spot: '사격하는 병사들 사이', row: 1, helper: true },
   mg: { does: '계속 쏴서 적을 멈춰 세웁니다.', good: '방패병, 몰려오는 보병', spot: '모래주머니 바로 뒤', row: 0 },
-  engineer: { does: '모래주머니를 고치고 다시 세웁니다.', good: '폭파조가 올 때', spot: '앞줄 가운데', row: 0, helper: true },
+  engineer: { does: '있는 모래주머니를 고치고 다시 세웁니다. 새로 짓지는 않습니다.', good: '폭파조가 올 때', spot: '앞줄 가운데', row: 0, helper: true },
 }
 export const CHARACTERS = {
   rifle: { name: '{이름}', intro: '방금 자대에 온 신병', quotes: ['총은 몸이 기억한다.', '이제 눈 감고도 쏩니다.', '말년엔 총알도 아낍니다.'] },
@@ -287,7 +287,7 @@ export const UI = {
     coach: {
       buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
       place: { anchor: 'field', text: '대기석의 병사를 끌어 전선에 놓으세요. 모래주머니 뒤가 안전합니다' },
-      go: { anchor: 'go', text: '배치가 끝나면 전투 투입!' },
+      go: { anchor: 'go', text: '배치가 끝나면 교전 시작!' },
       build: { anchor: 'field', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다' },
       counter: { anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다' },
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
@@ -810,7 +810,7 @@ export const TRAINING = {
     { no: 2, id: 'place', anchor: 'field', text: '병사를 끌어 모래주머니 뒤에 놓으세요' },
     { no: 3, id: 'again', anchor: 'shop', text: '소총수를 한 장 더 데려오세요' },
     { no: 3, id: 'merge', anchor: 'field', text: '' }, // 장수는 rules.trainingText가 RANKS에서 만든다
-    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 전투 투입!' },
+    { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 교전 시작!' },
     { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
     { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
     { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', after: '지휘력은 시간이 지나거나 적을 쓰러뜨리면 찹니다', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },

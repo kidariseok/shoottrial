@@ -517,7 +517,7 @@ describe('T-125 무광고 iOS UI(ads / lobby / screens)', () => {
     })
 
     expect(ui.querySelector('.hud-supply-ad-btn')!.textContent).toBe('지원 보급 +5')
-    expect(ui.querySelector('.shop-btn-free-reroll')!.textContent).toBe('지원 무료')
+    expect(ui.querySelector('.shop-btn-free-reroll')!.textContent).toBe('리롤무료')
 
     screens.askRevive(vi.fn(), vi.fn())
     expect(ui.textContent).toContain('작전 지원 부활')

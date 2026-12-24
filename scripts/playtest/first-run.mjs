@@ -85,7 +85,7 @@ async function doTraining(t) {
     await t.shot(`step${String(n).padStart(2, '0')}-${id}`)
   }
   await say(1, 'buy')
-  await t.click('.shop-btn-go', '전투 투입(아직 눌러도 안 됨)')
+  await t.click('.shop-btn-go', '교전 시작(아직 눌러도 안 됨)')
   if (await t.get(`S.phase!=='prep'`)) t.fail('사기 단계에서 전투가 시작됐다')
   await t.click('.shop-card[data-card="rifle"] .shop-card-art', '소총수 카드')
   await say(2, 'place')
@@ -98,7 +98,7 @@ async function doTraining(t) {
   await t.until('특기 선택', `!!vis('.specialty-option')`)
   await t.click('.specialty-option', '특기')
   await say(4, 'go')
-  await t.click('.shop-btn-go', '전투 투입')
+  await t.click('.shop-btn-go', '교전 시작')
   await say(5, 'counter')
   const foe = await t.get(`(()=>{const e=S.enemies.find(e=>e.aim);return {x:e.view.x,y:e.view.y}})()`)
   { const q = await at(foe); await t.p.tap(q.x, q.y) }

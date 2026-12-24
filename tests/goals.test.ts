@@ -38,7 +38,7 @@ describe('왜 졌는지', () => {
     expect(waveAdvice(2, UNLOCK.base, UNLOCK.base)).toBe('군견은 제설병이 잘 잡습니다. 맨 앞줄에 세우세요.')
     expect(waveAdvice(5, UNLOCK.base, UNLOCK.base)).toBe('기관총조가 조준하면 바로 누르세요. 공격이 끊깁니다.')
     expect(waveAdvice(5, CARD_KEYS, CARD_KEYS)).toBe('장갑차는 대전차병이 잘 잡습니다. 모래주머니 바로 뒤에 세우세요.')
-    expect(waveAdvice(5, CARD_KEYS, ['rifle'])).toContain('생활관에서 전투 투입을 눌러 편성에 넣어 보세요')
+    expect(waveAdvice(5, CARD_KEYS, ['rifle'])).toContain('생활관에서 출전 준비를 눌러 편성에 넣어 보세요')
     expect(waveAdvice(99, CARD_KEYS, CARD_KEYS)).toBeNull()
   })
 
