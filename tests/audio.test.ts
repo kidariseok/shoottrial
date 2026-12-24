@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AUDIO, BGM, SFX, type LoopKey } from '../src/data-audio'
 
@@ -411,18 +411,33 @@ describe('환경음', () => {
 })
 
 describe('AAC 앞 빈 구간', () => {
-  const head = () => {
-    const buf = readFileSync('public/assets/bgm_lobby.m4a')
-    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
+  // A-135 파일(ffmpeg)과 같은 값: 48kHz, 앞 빈 구간 1024샘플, 진짜 길이 3216384샘플
+  const box = (type: string, body: number[]) => {
+    const v = new DataView(new ArrayBuffer(8 + body.length * 4))
+    v.setUint32(0, v.byteLength)
+    for (let i = 0; i < 4; i++) v.setUint8(4 + i, type.charCodeAt(i))
+    body.forEach((n, i) => v.setUint32(8 + i * 4, n))
+    return [...new Uint8Array(v.buffer)]
   }
+  const wrap = (type: string, bytes: number[]) => {
+    const head = box(type, [])
+    const size = 8 + bytes.length
+    return [size >>> 24, (size >>> 16) & 255, (size >>> 8) & 255, size & 255, ...head.slice(4), ...bytes]
+  }
+  const head = () =>
+    new Uint8Array([
+      ...box('ftyp', [0, 0]),
+      ...box('mdat', [1, 2, 3]),
+      ...wrap('moov', [...box('elst', [0, 1, 3216384, 1024, 65536]), ...box('mdhd', [0, 0, 0, 48000, 3217408, 0])]),
+    ]).buffer as ArrayBuffer
 
-  it('실제 m4a 머리에서 앞 빈 구간과 길이를 읽고, 모르는 파일은 null이다', () => {
+  it('m4a 머리에서 앞 빈 구간과 길이를 읽고, 모르는 파일은 null이다', () => {
     const range = audio.aacRange(head())!
-    expect(range.skip).toBeGreaterThan(0)
-    expect(range.skip).toBeLessThan(0.1)
-    expect(range.length).toBeGreaterThan(20)
+    expect(range.skip).toBeCloseTo(1024 / 48000, 9)
+    expect(range.length).toBeCloseTo(3216384 / 48000, 9)
     expect(audio.aacRange(new ArrayBuffer(0))).toBeNull()
     expect(audio.aacRange(new TextEncoder().encode('<!doctype html><html>').buffer as ArrayBuffer)).toBeNull()
+    expect(audio.aacRange(new Uint8Array(wrap('moov', box('mdhd', [0, 0, 0, 48000, 9, 0]))).buffer as ArrayBuffer)).toBeNull()
   })
 
   it.each([['빼고 푼', false], ['남기고 푼', true]] as const)('브라우저가 빈 구간을 %s 경우 모두 같은 소리만 반복한다', async (_, kept) => {
