@@ -11,7 +11,7 @@ type Image = GameObjects.Image
 const ms = (sec: number) => sec * UI.fx.msPerSec
 
 // 날아가 맞는 탄. 아군 금색, 적 붉은색. mg는 가늘고 흩어지며, heavy는 굵고 맞은 자리에 고리가 퍼진다
-export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number }): void {
+export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number; rank?: number }): void {
   shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec)
 }
 
@@ -62,6 +62,18 @@ export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: num
     shadow?.setPosition(x, y + c.shadowDy)
     smoke(x - tx, y - ty)
   })
+}
+
+// 현궁: 솟아올랐다가 표적 위에서 내리꽂는 대전차 미사일. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
+// T-137이 채운다. 그때까지는 곧게 나는 로켓으로 보인다
+export function missile(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
+  rocket(scene, x0, y0, x1, y1, sec)
+}
+
+// K9 포격 한 발: 화면 아래(아군 뒤쪽)에서 쏜 포탄이 sec초 뒤 (x, y)에 떨어진다. 닿는 순간의 폭발은 부르는 쪽이 낸다
+// T-137이 채운다. 그때까지는 포물선 포탄으로 보인다
+export function howitzer(scene: Scene, x: number, y: number, sec: number): void {
+  lob(scene, x, scene.scale.height, x, y, sec, 'shell')
 }
 
 // 포물선으로 떨어지는 수류탄·포탄. 그림자는 땅을 따라가고, 높이 오를수록 물체는 커지고 그림자는 작아진다

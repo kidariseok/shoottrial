@@ -405,7 +405,8 @@ export function stopping(real: number): boolean {
 }
 
 // 진급: 계급 고리 빛 + 별 파티클 + 히트스톱
-export function promoteFx(scene: Scene, x: number, y: number): void {
+// rank: 새 계급(2~4). T-137이 계급마다 다르게 만든다
+export function promoteFx(scene: Scene, x: number, y: number, _rank = 2): void {
   ring(scene, x, y, FX.ring.rank)
   burst(scene, 'star', x, y)
   hitStop()
@@ -490,7 +491,8 @@ export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
 }
 
 // 총구 섬광: 번쩍이고 탄피가 튄다. 그림 이펙트가 있으면 그 위에 주변 땅을 비추는 옅은 빛을 얹는다(1초 3번까지)
-export function muzzle(scene: Scene, x: number, y: number): void {
+// rank: 쏘는 아군의 계급. T-137이 계급마다 다르게 만든다
+export function muzzle(scene: Scene, x: number, y: number, _rank = 1): void {
   if (!playFx(scene, 'fx_muzzle', x, y)) glowFlash(scene, x, y, FX.muzzle)
   else if (rich() && flashOk(scene, 'muzzle')) pulse(scene, 'shots', 'glow', x, y, { from: FX2.muzzle.px, to: FX2.muzzle.px, ms: FX2.muzzle.ms, alpha: FX2.muzzle.alpha, color: FX2.muzzle.color })
   burst(scene, 'casing', x, y)
@@ -534,7 +536,7 @@ export function tracer(scene: Scene, x0: number, y0: number, x1: number, y1: num
 }
 
 // 저격 빛줄기: 금빛 굵은 바깥 선 + 흰 심지(둘 다 가산). 저격수에서 마지막 관통 대상까지(대각선 가능)
-export function snipeLine(scene: Scene, x0: number, y0: number, x1: number, y1: number): void {
+export function snipeLine(scene: Scene, x0: number, y0: number, x1: number, y1: number, _rank = 1): void {
   const core = scene.add.line(0, 0, x0, y0, x1, y1, UI.colors.snipe).setOrigin(0, 0).setLineWidth(UI.fx.snipeW)
   // 저사양: 굵은 바깥 가산 선은 생략
   const outer = low ? null : scene.add.line(0, 0, x0, y0, x1, y1, FX.snipe.outerColor, FX.snipe.outerAlpha).setOrigin(0, 0).setLineWidth(FX.snipe.outerW)
