@@ -157,7 +157,7 @@
   },
   "sfx_support_whistle": {
     "tool": "OpenAI Sound (generate-audio)",
-    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One incoming artillery shell falling through the air, a clear rapid descending high whistle with a Doppler air rush lasting about one second. Whistle only, no impact.",
+    "prompt": "Serious military game sound effect. A single incoming mortar shell whistling sharply downwards over the listener with a fast wind rush, strong doppler shift, imminent impact. One second long. No impact, no music, no voices.",
     "date": "2026-12-24",
     "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   },
@@ -170,6 +170,150 @@
   "sfx_boom_3": {
     "tool": "OpenAI Sound (generate-audio)",
     "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Thunderous close mortar shell explosion immediately followed by heavy clods of earth and snow showering down on the microphone. Deep concussive impact, rumbling outdoor echo.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_hit": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three isolated variations of a blunt projectile THWACK on a ceramic armor vest wrapped in thick canvas. Short punchy dull impacts at 0, 1.7 and 3.4s.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_hit_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three isolated variations of a blunt projectile THWACK on a ceramic armor vest wrapped in thick canvas. Short punchy dull impacts at 0, 1.7 and 3.4s.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_cover_hit": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three distinct short bullet impacts into sandbags spaced 1.6 seconds apart, sharp woven cloth snap and gritty sand puff. No gunshots.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_cover_hit_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Three distinct short bullet impacts into sandbags spaced 1.6 seconds apart, sharp woven cloth snap and gritty sand puff. No gunshots.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_cover_break": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Sandbag barricade collapses with several tumbling canvas sacks, ripping fabric and a shower of gritty sand.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_build": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two heavy canvas sandbags deliberately stacked on each other, scuff and satisfying muffled double thump.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_aim_warn": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two variations of a very short sharp high electronic targeting alert double beep. Each pair is under 0.3 seconds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_counter": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A firm compact metal latch catches with a crisp positive ascending electronic chirp, confirmation of a successful intercept.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_charge": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Armed explosive timer ticking, three short tense increasingly fast staccato electronic beeps then silence.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_down": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One heavy combat equipment belt drops onto packed snow, dull thud then buckles and gear briefly clattering. Equipment alone.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_wave_start": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Single dramatic military field drum cue, tight short snare roll into a strong deep bass drum accent. No other instruments.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_hit_3": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Series of four dry hard thudding bullet impacts against ballistic body armor, ceramic plate in a thick nylon vest. Short blunt hits about one second apart.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_wind": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Two isolated short bursts of a powerful snow blower impeller, motor whirr into broad air whoosh, a second of silence separates them.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_heal": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A soft medical interface confirmation, gentle airy warm rising two-tone electronic chime, clean and brief.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_dog": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One or two realistic short assertive barks by a large alert working shepherd dog outdoors.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_engine": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A heavy armored vehicle diesel engine idles then revs up with a deep mechanical growl and tread rattle.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_merge": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Promotion reward cue, crisp military medal pin click with a brief proud ascending brass flourish, restrained and dignified.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_order": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One stiff paper operations card swiftly slides onto a desk followed immediately by a firm rubber stamp thunk.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_buy": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Short tactile card purchase confirmation, two small brass tokens clinking onto wood with a crisp cash register click.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_click": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Several isolated tiny dry tactile military console pushbutton clicks a second apart.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_siren": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One urgent civil defense alert siren wail, rising quickly then falling back in three seconds, loud outdoor electric siren.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_radio": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "A loud burst of harsh crackly radio static and hissing white noise from a walkie talkie speaker. Scratchy electrical interference for one second, ending abruptly in a squelch click. No speech, music, beeps or other sounds.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_wind_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Single loud short burst of a snow blower motor revving up immediately, then blowing forcefully with a strong airy whoosh as it winds down. Close outdoor perspective isolated machine sound. No music or voices.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "amb_snow": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Continuous seamless stereo environmental ambience of gentle freezing wind blowing powder snow across an empty isolated outpost. Soft intermittent gusts over constant low airy hiss, same texture at both ends, no fades, no discrete events. No music or voices.",
     "date": "2026-12-24",
     "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   }
