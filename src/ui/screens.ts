@@ -20,7 +20,7 @@ import {
   isSameHud,
   resultHighlight,
   resultTip,
-  sortSynergies,
+  hudChips,
   type CommandId,
   type CommandView,
 } from './helpers'
@@ -45,6 +45,7 @@ export type Hud = {
   prepLeft: number
   speed: 1 | 2
   synergies: { card: string; count: number; on: boolean }[]
+  branches?: { name: string; effect: string }[] // 켜진 병과 연계
   support?: number
   // ---- v2 (docs/V2-DESIGN.md §4·§5). 전부 선택 필드라 넘기지 않으면 예전 화면 그대로다 ----
   command?: number // 지휘력 0~100(정수)
@@ -606,14 +607,18 @@ export function hud(h: Hud): void {
   }
 
   const orders = h.orders ?? []
-  r.infoRow.classList.toggle('hidden', boss === null && h.synergies.length === 0 && orders.length === 0)
-  const key = JSON.stringify([h.synergies, orders])
+  const chips = hudChips(h)
+  r.infoRow.classList.toggle('hidden', boss === null && chips.length === 0 && orders.length === 0)
+  const key = JSON.stringify([chips, orders])
   if (key === chipKey) return
   chipKey = key
   r.synergyRail.replaceChildren()
-  for (const syn of sortSynergies(h.synergies)) {
-    const chip = el('div', `synergy-chip${syn.on ? ' on' : ''}`)
-    chip.append(el('span', 'synergy-icon', getCardInitial(syn.card)), el('span', '', `${getCardName(syn.card)} ×${syn.count}`))
+  for (const c of chips) {
+    const chip = el('div', `synergy-chip${c.on ? ' on' : ''}${c.kind === 'branch' ? ' branch' : ''}`)
+    if (c.icon) chip.append(el('span', 'synergy-icon', c.icon))
+    chip.append(el('span', '', c.text))
+    chip.setAttribute('role', 'img')
+    chip.setAttribute('aria-label', c.title)
     r.synergyRail.append(chip)
   }
   r.ordersEl.replaceChildren()

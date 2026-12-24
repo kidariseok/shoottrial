@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { AIM, CARDS, COMMAND, COMMANDER, COVER, ENEMIES, ENGINEER, SUPPRESS, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
-import { aimStarts, attackRange, behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, interval, mgDamage, orderMods, suppressAmount, unitInfoRows, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
+import { AIM, BRANCHES, BRANCH_FX, CARDS, CARD_KEYS, COMMAND, COMMANDER, COVER, ENEMIES, ENGINEER, SUPPRESS, ENEMY_COMBAT, PIN, SAPPER, type EnemyType } from '../src/data'
+import { activeBranches, aimStarts, attackRange, branchInterval, branchOf, downSec, gainCommand, behindSandbag, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, interval, mgDamage, orderMods, suppressAmount, unitInfoRows, commanded, commandHaste, enemyAttackStep, mgteamRange, sapperArrived, sapperGoal, spawnPlan } from '../src/rules'
 import { WAVES } from '../src/stages'
 import { createRng } from '../src/debug'
 
@@ -137,5 +137,39 @@ describe('기관총사수와 공병', () => {
     const eng = new Map(unitInfoRows({ card: 'engineer', rank: 1 }))
     expect(eng.get('다시 세우기')).toBe('6초 · HP 50%')
     expect(eng.get('작업 범위')).toBe('1칸')
+  })
+})
+
+describe('병과 연계(§6.3)', () => {
+  it('모든 보직이 정확히 한 병과에 들어 있다', () => {
+    const all = Object.values(BRANCHES).flatMap((b) => [...b.cards])
+    expect([...all].sort()).toEqual([...CARD_KEYS].sort())
+    expect(branchOf('engineer')).toBe('engineers')
+  })
+  it('같은 병과의 다른 보직 2종부터 켜지고, 같은 보직만 여럿이면 켜지지 않는다', () => {
+    expect(activeBranches(['rifle', 'rifle', 'rifle'])).toEqual([])
+    expect(activeBranches(['rifle', 'sniper', 'cook'])).toEqual([])
+    expect(activeBranches(['rifle', 'mg'])).toEqual(['infantry'])
+    expect(activeBranches(['miner', 'blower', 'engineer', 'chem', 'medic'])).toEqual(['engineers', 'support'])
+    expect(activeBranches([])).toEqual([])
+  })
+  it('병과마다 자기 효과만 바꾼다', () => {
+    expect(suppressAmount('rifle', { branches: ['infantry'] })).toBeCloseTo(SUPPRESS.perHit.rifle! * BRANCH_FX.suppress)
+    expect(suppressAmount('sniper', { branches: ['infantry'] })).toBe(SUPPRESS.perHit.sniper)
+    expect(suppressAmount('rifle', { branches: ['recon'] })).toBe(SUPPRESS.perHit.rifle)
+    expect([branchInterval('mortar', ['artillery']), branchInterval('antitank', ['artillery']), branchInterval('rifle', ['artillery']), branchInterval('mortar', [])]).toEqual([0.9, 0.9, 1, 1])
+    const none = orderMods([])
+    expect(downSec(1, false, none, ['support'])).toBeCloseTo(downSec(1, false, none) * 0.8)
+    expect(gainCommand(0, 10, 0, none, ['recon'])).toBeCloseTo(gainCommand(0, 10, 0, none) * 1.2)
+    expect(gainCommand(0, 0, 5, none, ['recon'])).toBe(gainCommand(0, 0, 5, none)) // 처치 보상은 그대로
+  })
+  it('정보창은 병과·짝·효과와, 전투 중이면 켜졌는지를 알려 준다', () => {
+    const codex = new Map(unitInfoRows({ card: 'rifle', rank: 1 })).get('병과 · 보병')!
+    expect(codex).toContain('기관총사수')
+    expect(codex).not.toContain('꺼짐')
+    expect(new Map(unitInfoRows({ card: 'rifle', rank: 1 }, 1, false, 1, [])).get('병과 · 보병')).toContain('꺼짐')
+    const mortar = new Map(unitInfoRows({ card: 'mortar', rank: 1 }, 1, false, 1, ['artillery']))
+    expect(mortar.get('병과 · 포병')).toContain('켜짐')
+    expect(mortar.get('공격 간격')).toBe('2.7초')
   })
 })

@@ -126,6 +126,18 @@ export const SYNERGY: Record<CardKey, readonly number[]> = {
   engineer: [],
 }
 
+// V2-DESIGN §6.3 병과 연계: 같은 병과의 서로 다른 보직이 BRANCH_MIN종 이상 배치돼 있으면 켜진다(계급·인원·쓰러짐과 무관)
+export const BRANCH_MIN = 2
+export const BRANCHES = {
+  infantry: { name: '보병', cards: ['rifle', 'mg'], effect: '소총수·기관총사수 제압량 +20%' },
+  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −10%' },
+  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −20%' },
+  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −20%' },
+  recon: { name: '정찰', cards: ['sniper', 'signal'], effect: '지휘력 회복 +20%' },
+} as const satisfies Record<string, { name: string; cards: readonly CardKey[]; effect: string }>
+export type Branch = keyof typeof BRANCHES
+export const BRANCH_FX = { suppress: 1.2, interval: 0.9, coverDamage: 0.8, downSec: 0.8, command: 0.2 }
+
 // GDD §6
 export const ECONOMY = {
   startSupply: 6,

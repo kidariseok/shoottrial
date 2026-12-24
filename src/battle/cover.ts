@@ -7,11 +7,11 @@ import { coverBreak, coverHit } from './fx-v2'
 
 // 엄폐물 하나. y는 칸 단위. row는 모래주머니가 놓인 배치 행(잔해는 -1). work는 공병이 다시 세우려고 들인 초
 export type Cover = { kind: 'sandbag' | 'rubble'; col: number; row: number; y: number; hp: number; maxHp: number; work: number; view: GameObjects.Container; bar: GameObjects.Graphics }
-// 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다
-export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[] }
+// 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다. guard: 모래주머니가 받는 피해 배율(공병 병과 연계)
+export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[]; guard: number }
 
 export function createCovers(scene: Scene, board: Board): Covers {
-  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [] }
+  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [], guard: 1 }
 }
 
 // 온전·반파·파괴 세 모습. 그림이 없으면 도형으로 그린다
@@ -141,7 +141,7 @@ export function patchCovers(cs: Covers, ratio: number): void {
 
 export function hurtCover(cs: Covers, c: Cover, dmg: number): void {
   if (c.hp <= 0 || dmg <= 0) return
-  c.hp = Math.max(0, c.hp - dmg)
+  c.hp = Math.max(0, c.hp - dmg * (c.kind === 'sandbag' ? cs.guard : 1))
   draw(c)
   ;(c.hp <= 0 ? coverBreak : coverHit)(cs.scene, c.view.x, c.view.y)
 }

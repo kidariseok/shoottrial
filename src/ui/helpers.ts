@@ -37,6 +37,20 @@ export function sortSynergies(
   })
 }
 
+// HUD 한 줄에 놓을 칩. 켜진 병과 → 켜진 시너지 → 꺼진 시너지 순. 많아지면 시너지를 머리글자로 줄여 한 줄에 담는다
+export const WIDE_CHIPS = 3
+export function hudChips(h: Pick<Hud, 'synergies' | 'branches'>): { kind: 'branch' | 'synergy'; on: boolean; icon: string; text: string; title: string }[] {
+  const branches = h.branches ?? []
+  const wide = branches.length + h.synergies.length <= WIDE_CHIPS
+  return [
+    ...branches.map((b) => ({ kind: 'branch' as const, on: true, icon: '', text: b.name, title: `병과 연계 ${b.name}: ${b.effect}` })),
+    ...sortSynergies(h.synergies).map((s) => {
+      const name = getCardName(s.card)
+      return { kind: 'synergy' as const, on: s.on, icon: getCardInitial(s.card), text: wide ? `${name} ×${s.count}` : `×${s.count}`, title: `${name} ${s.count}명${s.on ? ', 시너지 켜짐' : ''}` }
+    }),
+  ]
+}
+
 export function canFireSupport(phase: Phase, support?: number): boolean {
   return phase === 'fight' && (support ?? 0) > 0
 }

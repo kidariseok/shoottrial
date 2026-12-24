@@ -75,6 +75,7 @@ const V2_HUD: Hud = {
     { card: 'blower', count: 2, on: true },
     { card: 'cook', count: 1, on: false },
   ],
+  branches: [{ name: '보병', effect: '소총수·기관총사수 제압량 +20%' }],
   support: 2,
   command: 72,
   focusCooldown: 0,

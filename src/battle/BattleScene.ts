@@ -1,8 +1,8 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playBgm, playSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -17,7 +17,7 @@ import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
-import { clearAlliedActions, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
+import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
@@ -279,7 +279,8 @@ export class BattleScene extends Scene {
         const entry = allies.find((a) => a.unit === u)
         const signals = allies.filter((a) => a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row, alive: a.combat.alive }))
         const signalMult = entry ? signalIntervalMult(signals, entry.col, entry.row) : 1
-        ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult) })
+        // 대기석 카드도 지금 배치된 병과를 기준으로 보여 준다
+        ui.cardInfoDetail(u.card, u.rank, { name: u.name, spec: u.spec, rows: unitInfoRows(u, allies.filter((a) => a.unit.card === u.card).length, defconOf(this.wave) === 1, signalMult, branchesOf(allies)) })
       },
     })
     this.covers = createCovers(this, this.board) // 카드보다 먼저 만들어 모래주머니가 카드 뒤에 깔린다
@@ -563,8 +564,8 @@ export class BattleScene extends Scene {
   }
 
   // 지휘력 회복, 표적 추적, 수류탄 착탄
-  private tickCommands(dt: number) {
-    this.command = gainCommand(this.command, dt, 0, this.mods)
+  private tickCommands(dt: number, branches: readonly Branch[]) {
+    this.command = gainCommand(this.command, dt, 0, this.mods, branches)
     this.focusCd = Math.max(0, this.focusCd - dt)
     if (this.focus) {
       this.focusLeft -= dt
@@ -828,11 +829,13 @@ export class BattleScene extends Scene {
     const allies = collectAllies(this.board)
     // 3. 적 행동, 방어선 도달 처리
     const foes = { scene: this, board: this.board, enemies: this.enemies, allies, dogRand: this.dogRand, covers: this.covers, rockets: this.rockets, mods: this.mods }
+    const branches = branchesOf(allies)
+    this.covers.guard = branches.includes('engineers') ? BRANCH_FX.coverDamage : 1
     const reached = tickEnemies(foes, dt)
     tickRockets(foes, dt)
     this.rockets = foes.rockets
     for (const e of reached) this.reachLine(e)
-    this.tickCommands(dt)
+    this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
     tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
     // 지뢰: 아군 사격 뒤, 정리 전(터진 지뢰의 사망도 같은 틱 정리가 센다)
@@ -995,6 +998,7 @@ export class BattleScene extends Scene {
 
   // HUD. 값이 바뀔 때만 ui.hud를 부른다(준비 초는 올림 정수라 소수 초가 값 변화로 잡히지 않는다)
   private syncHud() {
+    const deployed = this.board.deployed().map((d) => d.unit.card)
     const h: ui.Hud = {
       wave: this.wave,
       waves: WAVES.length,
@@ -1004,7 +1008,8 @@ export class BattleScene extends Scene {
       phase: this.phase,
       prepLeft: this.phase === 'prep' ? Math.ceil(Math.max(0, this.prepLeft)) : 0,
       speed: this.speed,
-      synergies: synergies(this.board.deployed().map((d) => d.unit.card)),
+      synergies: synergies(deployed),
+      branches: activeBranches(deployed).map((b) => ({ name: BRANCHES[b].name, effect: BRANCHES[b].effect })),
       support: this.support,
       command: Math.floor(this.command),
       focusCooldown: Math.ceil(this.focusCd),
