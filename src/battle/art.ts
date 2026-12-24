@@ -25,7 +25,8 @@ export function loadArt(scene: Scene): void {
   scene.cache.text.remove(ART.indexKey) // 재시작해도 목록을 새로 받는다
   scene.load.text(ART.indexKey, ART.indexUrl)
   scene.load.once(`filecomplete-text-${ART.indexKey}`, () => {
-    for (const key of indexOf(scene)) if (ASSET_CONTRACTS.some((c) => c.key === key)) scene.load.image(key, `${ART.dir}${key}.png`)
+    // 정예의 큰 초상(elite_)은 화면(DOM)에서만 쓴다
+    for (const key of indexOf(scene)) if (!key.startsWith('elite_') && ASSET_CONTRACTS.some((c) => c.key === key)) scene.load.image(key, `${ART.dir}${key}.png`)
   })
 }
 

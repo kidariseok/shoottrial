@@ -34,6 +34,35 @@ function makeAllyContracts(): AssetContract[] {
   return contracts
 }
 
+// 정예 다섯(V2-DESIGN §6.9): 큰 초상 하나와 전투 동작 넷. 차량(k9·ugv)은 칸보다 크게 그린다. scripts/assets.mjs가 글자 그대로 읽으므로 한 줄씩 적는다
+const ELITE_CONTRACTS: AssetContract[] = [
+  { key: 'elite_commando', w: 512, h: 640, frames: 1, color: '#6b5320', label: 'elite_commando' },
+  { key: 'ally_commando_idle', w: 128, h: 128, frames: 2, color: '#8a6d2c', label: 'ally_commando_idle' },
+  { key: 'ally_commando_attack', w: 128, h: 128, frames: 3, color: '#8a6d2c', label: 'ally_commando_attack' },
+  { key: 'ally_commando_hit', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_commando_hit' },
+  { key: 'ally_commando_down', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_commando_down' },
+  { key: 'elite_shingung', w: 512, h: 640, frames: 1, color: '#6b5320', label: 'elite_shingung' },
+  { key: 'ally_shingung_idle', w: 128, h: 128, frames: 2, color: '#8a6d2c', label: 'ally_shingung_idle' },
+  { key: 'ally_shingung_attack', w: 128, h: 128, frames: 3, color: '#8a6d2c', label: 'ally_shingung_attack' },
+  { key: 'ally_shingung_hit', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_shingung_hit' },
+  { key: 'ally_shingung_down', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_shingung_down' },
+  { key: 'elite_k9', w: 512, h: 640, frames: 1, color: '#6b5320', label: 'elite_k9' },
+  { key: 'ally_k9_idle', w: 192, h: 192, frames: 2, color: '#8a6d2c', label: 'ally_k9_idle' },
+  { key: 'ally_k9_attack', w: 192, h: 192, frames: 3, color: '#8a6d2c', label: 'ally_k9_attack' },
+  { key: 'ally_k9_hit', w: 192, h: 192, frames: 1, color: '#8a6d2c', label: 'ally_k9_hit' },
+  { key: 'ally_k9_down', w: 192, h: 192, frames: 1, color: '#8a6d2c', label: 'ally_k9_down' },
+  { key: 'elite_ugv', w: 512, h: 640, frames: 1, color: '#6b5320', label: 'elite_ugv' },
+  { key: 'ally_ugv_idle', w: 192, h: 192, frames: 2, color: '#8a6d2c', label: 'ally_ugv_idle' },
+  { key: 'ally_ugv_attack', w: 192, h: 192, frames: 3, color: '#8a6d2c', label: 'ally_ugv_attack' },
+  { key: 'ally_ugv_hit', w: 192, h: 192, frames: 1, color: '#8a6d2c', label: 'ally_ugv_hit' },
+  { key: 'ally_ugv_down', w: 192, h: 192, frames: 1, color: '#8a6d2c', label: 'ally_ugv_down' },
+  { key: 'elite_heli', w: 512, h: 640, frames: 1, color: '#6b5320', label: 'elite_heli' },
+  { key: 'ally_heli_idle', w: 128, h: 128, frames: 2, color: '#8a6d2c', label: 'ally_heli_idle' },
+  { key: 'ally_heli_attack', w: 128, h: 128, frames: 3, color: '#8a6d2c', label: 'ally_heli_attack' },
+  { key: 'ally_heli_hit', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_heli_hit' },
+  { key: 'ally_heli_down', w: 128, h: 128, frames: 1, color: '#8a6d2c', label: 'ally_heli_down' },
+]
+
 const ENEMY_CONTRACTS: AssetContract[] = [
   { key: 'enemy_inf_walk', w: 128, h: 128, frames: 2, color: '#8b0000', label: 'enemy_inf_walk' },
   { key: 'enemy_inf_attack', w: 128, h: 128, frames: 2, color: '#a52a2a', label: 'enemy_inf_attack' },
@@ -87,6 +116,7 @@ const ENEMY_CONTRACTS: AssetContract[] = [
   { key: 'enemy_mortarteam_down', w: 128, h: 128, frames: 1, color: '#696969', label: 'enemy_mortarteam_down' },
   { key: 'boss_tank_hull', w: 256, h: 256, frames: 1, color: '#5a5138', label: 'boss_tank_hull' },
   { key: 'boss_tank_turret', w: 128, h: 128, frames: 1, color: '#473f2b', label: 'boss_tank_turret' },
+  { key: 'boss_post', w: 256, h: 256, frames: 2, color: '#6d5b3a', label: 'boss_post' }, // 온전·부서짐
 ]
 
 const FX_AND_BOARD_CONTRACTS: AssetContract[] = [
@@ -108,6 +138,8 @@ const FX_AND_BOARD_CONTRACTS: AssetContract[] = [
   { key: 'bg_gate', w: 720, h: 1560, frames: 1, color: '#1e252b', label: 'bg_gate' },
   { key: 'bg_hill', w: 720, h: 1560, frames: 1, color: '#33445c', label: 'bg_hill' },
   { key: 'bg_bridge', w: 720, h: 1560, frames: 1, color: '#37566a', label: 'bg_bridge' },
+  { key: 'bg_fence', w: 720, h: 1560, frames: 1, color: '#5c5236', label: 'bg_fence' },
+  { key: 'bg_buffer', w: 720, h: 1560, frames: 1, color: '#39463a', label: 'bg_buffer' },
   { key: 'bg_barracks', w: 720, h: 1280, frames: 1, color: '#2a2f26', label: 'bg_barracks' },
   { key: 'tile_deploy', w: 128, h: 128, frames: 1, color: '#2e3b2e', label: 'tile_deploy' },
   { key: 'tile_mine', w: 128, h: 128, frames: 1, color: '#3b2e2e', label: 'tile_mine' },
@@ -143,6 +175,7 @@ export function maxAssetFrames(key: string, minimum: number): number {
 
 export const ASSET_CONTRACTS: AssetContract[] = [
   ...makeAllyContracts(),
+  ...ELITE_CONTRACTS,
   ...ENEMY_CONTRACTS,
   ...FX_AND_BOARD_CONTRACTS,
   ...LOBBY_ART_CONTRACTS,
