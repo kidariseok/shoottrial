@@ -2,6 +2,7 @@
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
 // 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
+// "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -12,8 +13,14 @@ async function run(o) {
   const { CARDS, LAYOUT, RANKS, SPECIALTIES } = D
   const s = window.__S, C = LAYOUT.cols, R = LAYOUT.deployRows
   delete s.unlockNext
-  if (!o.unlocked) { const first = (await import('/src/save.ts')).defaultSave().unlocked; s.unlocked = first; s.sv.unlocked = first; s.pool = first; refill(s.store, first); s.syncShop() } // 앞 판의 결과 저장이 늦게 써져 해금이 다음 판으로 새지 않게 매판 처음 카드로 되돌린다
-  if (o.unlocked) { s.unlockNext = () => {} /* 카드 목록을 정한 조건에는 5웨이브 해금이 새 카드를 섞지 않는다 */; s.unlocked = o.unlocked; s.pool = o.unlocked; refill(s.store, s.pool); s.syncShop() }
+  // 앞 판의 결과 저장이 늦게 써져 해금·편성이 다음 판으로 새지 않게 매판 다시 정한다. 게임처럼 CARD_KEYS 순서로 두어야 같은 시드에서 상점이 같다
+  const { squadPool } = await import('/src/squad.ts')
+  const list = o.unlocked ?? (await import('/src/save.ts')).defaultSave().unlocked
+  if (o.unlocked) s.unlockNext = () => {} // 카드 목록을 정한 조건에는 5웨이브 해금이 새 카드를 섞지 않는다
+  s.unlocked = D.CARD_KEYS.filter((k) => list.includes(k)); s.squad = squadPool(s.unlocked, o.squad)
+  const want = o.squad ?? list, lost = want.filter((k) => !s.squad.includes(k)), extra = s.squad.filter((k) => !want.includes(k))
+  if (lost.length || extra.length) throw new Error(`편성이 조건과 다르다(최대 ${D.SQUAD.size}종, squad로 고른다). 빠짐: ${lost} / 더해짐: ${extra}`)
+  s.sv.unlocked = s.unlocked; s.sv.squad = s.squad; s.pool = s.squad; refill(s.store, s.pool); s.syncShop()
   let rs = o.seed * 7 + 1; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff }
   const SPEC = { rifle: 'A', sniper: 'B', blower: 'A', cook: 'A', miner: 'A', chem: 'A', medic: 'A', mortar: 'A', antitank: 'A', signal: 'A', mg: 'A', engineer: 'A' }
   const pick = () => {
