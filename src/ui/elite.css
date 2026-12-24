@@ -28,13 +28,16 @@
 .elite-call.poor { filter: brightness(0.62) saturate(0.7); }
 .elite-call::after { content: ''; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 38%, rgba(255, 246, 214, 0.4) 50%, transparent 62%); transform: translateX(-120%); animation: elite-sheen 3.6s ease-in-out infinite; pointer-events: none; }
 .elite-call.poor::after { display: none; }
-.elite-call-pic { flex: 1; min-height: 0; display: grid; place-items: center; }
+.elite-call-pic { position: absolute; inset: 0; display: flex; justify-content: center; padding-top: 4px; }
+/* 큰 초상이 이름을 가리지 않게 아래쪽을 어둡게 깔고 글자를 그 위에 올린다 */
+.elite-call-pic::after { content: ''; position: absolute; inset: 42% 0 0; background: linear-gradient(transparent, rgba(24, 17, 4, 0.92) 52%); }
 .elite-call-pic .elite-figure { width: 62px; }
-.elite-call-pic .elite-portrait img { height: 100%; max-height: 82px; }
-.elite-call-text { display: flex; flex-direction: column; gap: 1px; text-align: center; word-break: keep-all; line-height: 1.15; }
+.elite-call-pic .elite-portrait { place-items: start center; }
+.elite-call-pic .elite-portrait img { height: 84px; max-width: 100%; object-fit: contain; }
+.elite-call-text { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 1px; text-align: center; word-break: keep-all; line-height: 1.15; }
 .elite-call-text strong { font-size: 13px; font-weight: 900; text-shadow: 0 1px 0 #2a1d05; }
 .elite-call-text small { display: none; }
-.elite-call-cost { margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: #ffe08a; color: #2a1d05; font-size: 12px; font-weight: 900; white-space: nowrap; }
+.elite-call-cost { position: relative; z-index: 1; margin-top: 3px; padding: 1px 7px; border-radius: 999px; background: #ffe08a; color: #2a1d05; font-size: 12px; font-weight: 900; white-space: nowrap; }
 @keyframes elite-sheen { 0%, 55% { transform: translateX(-120%); } 85%, 100% { transform: translateX(120%); } }
 
 /* 등장 장면. 길이는 전투가 정한다(ELITE_FX.enterSec) */
