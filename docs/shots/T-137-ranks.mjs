@@ -66,6 +66,7 @@ const MODES = {
     const line = (card, run) => `window.fill([1, 2, 3, 4].map((r) => ['${card}', r])); window.step(200); const s = window.__S
       for (let i = 0; i < 4; i++) { const v = window.viewAt(i), rank = i + 1, x = v.x, y = v.y - 56, ty = 480; ${run} }`
     await strip(p, 'T-137-fx-rifle.png', line('rifle', `M.fx.muzzle(s, x, y, rank); for (let k = 0; k < (rank > 2 ? 3 : 1); k++) M.v2.bullet(s, x, y, x, ty, { side: 'ally', kind: 'rifle', rank, delaySec: k * 0.08 })`), [32, 90, 180])
+    for (const c of ['miner', 'chem']) await strip(p, `T-137-fx-${c}.png`, line(c, `M.fx.muzzle(s, x, y, rank); M.v2.bullet(s, x, y, x, ty, { side: 'ally', kind: 'rifle', rank })`), [32, 90, 180])
     await strip(p, 'T-137-fx-mg.png', line('mg', `M.fx.muzzle(s, x, y, rank); M.v2.bullet(s, x, y, x, ty, { side: 'ally', kind: 'mg', rank })`), [48, 110, 190])
     await strip(p, 'T-137-fx-sniper.png', line('sniper', `M.fx.snipeLine(s, x, y, x, ty, rank)`), [32, 110, 220])
     await strip(p, 'T-137-fx-mortar.png', line('mortar', `M.fx.muzzle(s, x, y, rank); M.v2.lob(s, x, y, x, ty, 0.8, 'shell', rank)`), [48, 300, 620])
@@ -93,12 +94,15 @@ const MODES = {
     await hold(p)
     await strip(p, 'T-137-promote.png', `const s = window.__S; window.fill([null, null, null, null, null, ['rifle', 2], null, ['sniper', 3], null, ['mg', 4]]); window.step(200)
       for (const [i, r] of [[5, 2], [7, 3], [9, 4]]) { const v = window.viewAt(i); M.art.promoteMotion(v, r); M.fx.promoteFx(s, v.x, v.y, r) }`, [48, 200, 350, 460, 700])
+    // 진급 자세의 장비가 반대쪽인 보직 다섯: 빛 없이 몸 돌리기만 본다
+    await strip(p, 'T-137-promote-turn.png', `window.fill([null, null, null, null, null, ...M.F.FX2.vetTurn.cards.map((c) => [c, 4])]); window.step(200)
+      for (let i = 5; i < 10; i++) M.art.promoteMotion(window.viewAt(i), 4)`, [48, 350, 420, 460, 500, 700])
     await done(p)
   },
   // 네 계급(열) × 보직 세 개(행). 두 번째 장은 다친 모습(체력바), 쓰러짐 숫자, "묶임" 글자까지 함께
   async ranks() {
     const p = await open('fx=high')
-    for (const [n, cards] of [['a', ['rifle', 'sniper', 'mg']], ['b', ['antitank', 'mortar', 'blower']], ['c', ['cook', 'medic', 'engineer']]]) {
+    for (const [n, cards] of [['a', ['rifle', 'sniper', 'mg']], ['b', ['antitank', 'mortar', 'blower']], ['c', ['cook', 'medic', 'engineer']], ['d', ['miner', 'chem', 'signal']]]) {
       await p.ev(`window.fill(${JSON.stringify(cards.flatMap((c) => [1, 2, 3, 4, 0].map((r) => (r ? [c, r] : null))))})`)
       await sleep(400)
       await p.shot(join(out, `T-137-ranks-${n}.png`))
