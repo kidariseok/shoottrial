@@ -1129,7 +1129,7 @@ export function result(
     foot.append(el('span', '', gain.days ? `전역까지 ${gain.days}일 줄었습니다` : '전역까지 남은 날'), el('b', 'days-merit', `유공 +${gain.merit}`))
     days.append(line, served, foot)
     if (!gain.days) days.append(el('div', 'days-still', stillText(after, front, held)))
-    if (gain.merit && trainable(after, unlocked).length) days.append(el('div', 'days-still', '유공으로 병사를 교육할 수 있습니다'))
+    if (gain.merit && trainable(after, unlocked).length) days.append(el('div', 'days-spend', '유공으로 병사를 교육할 수 있습니다'))
     tiles.before(days)
     count = () => {
       days.classList.add('go')

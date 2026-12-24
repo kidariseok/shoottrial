@@ -1,3 +1,4 @@
+import { AUTO, Game, Scale } from 'phaser'
 import { LAYOUT } from '../data'
 import { debug } from '../debug'
 import { CAREER, ELITES, MEDAL_KEYS, type EliteId } from '../data-career'
@@ -23,6 +24,7 @@ import {
   type Offer,
   type OrderOffer,
 } from './screens'
+import { WalkScene } from './walk'
 
 const mockCtl: BattleCtl = {
   pause: () => console.log('[BattleCtl] pause()'),
@@ -120,7 +122,7 @@ const V2_STEPS: Record<string, () => void> = {
   'elite-squad': () => previewLobby(GROWN({}), 'squad'),
   'elite-few': () => previewLobby(GROWN({ unlocked: OPENED.slice(0, 4), squad: undefined, elites: ['commando'] }), 'squad'), // 고를 병과가 없어도 정예가 있으면 연다
   'elite-codex': () => previewLobby(GROWN({}), 'codex'),
-  'elite-walk': () => void walkDemo(),
+  'elite-walk': walkDemo,
   'end-lose': () => ended({}, { wave: 5 }, { unlocked: 'mg' }), // 첫 판, 5웨이브 패배
   'end-first': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 2, fellBefore: true }), // 예전 저장으로 첫 승리
   'end-clean': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 5 }), // 저지선을 하나도 잃지 않았다
@@ -215,9 +217,8 @@ function map(before: Partial<Save>): void {
 }
 
 // 생활관은 Phaser 화면이라 견본에서도 게임을 하나 띄운다. 진짜 저장에는 아무것도 적지 않는다
-async function walkDemo(): Promise<void> {
+function walkDemo(): void {
   previewLobby(GROWN({}))
-  const [{ AUTO, Game, Scale }, { WalkScene }] = await Promise.all([import('phaser'), import('./walk')])
   document.querySelector('.ui-demo-backdrop')?.remove()
   const height = calculateLogicalHeight()
   new Game({ type: AUTO, parent: 'game', pixelArt: true, backgroundColor: '#0b0d12', scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH, width: 720, height }, scene: [WalkScene] })

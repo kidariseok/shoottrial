@@ -123,7 +123,7 @@ const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
 const HUD_H = 92
-const HONOR = { x: 0.5, y: 0.655 } // 정예가 서는 자리: 통로 한가운데라 켜자마자 신병 앞에 보인다
+const HONOR = { x: 0.5, y: 0.668 } // 정예가 서는 자리: 통로 한가운데라 켜자마자 신병 앞에 보인다
 const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
