@@ -1,11 +1,15 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
-import { lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
+import { clock, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
 import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
 
 const lost = (wave: number, col: number) => ({ e: 'line_lost', wave, col })
+
+it('걸린 시간을 분과 초로 적는다', () => {
+  expect([0, 59, 60, 372].map(clock)).toEqual(['0초', '59초', '1분 0초', '6분 12초'])
+})
 
 describe('왜 졌는지', () => {
   it('저지선을 가장 많이 잃은 웨이브를 고르고, 같으면 나중 웨이브다', () => {

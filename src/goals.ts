@@ -1,6 +1,6 @@
 // 다시 할 이유(T-140): 왜 졌는지와 다음 목표를 고른다. 화면·저장 없이 계산만 한다
 import { CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
-import { newEnemies, nextUnlock } from './rules'
+import { newEnemies, nextUnlock, type PlayRun } from './rules'
 import type { Save } from './save'
 import { WAVES } from './stages'
 
@@ -57,6 +57,10 @@ export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: re
 // 최고 기록을 넘겼을 때만. 첫 판은 견줄 기록이 없어 말하지 않는다
 export const recordText = (before: number, wave: number): string | null =>
   before > 0 && wave > before ? `최고 기록 ${before}웨이브 → ${wave}웨이브` : null
+
+// 게시판의 최근 전적
+export const RESULT_NAMES = { win: '승리', lose: '패배', quit: '중단' } as const
+export const clock = (sec: number): string => (sec < 60 ? `${Math.round(sec)}초` : `${Math.floor(Math.round(sec) / 60)}분 ${Math.round(sec) % 60}초`)
 
 // 다음 목표 하나. now/of는 진행 막대, unit은 막대 옆에 적는 말이다
 export type Goal = { text: string; unit: string; now: number; of: number }

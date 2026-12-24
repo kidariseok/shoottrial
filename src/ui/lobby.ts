@@ -2,6 +2,9 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
+import { loadRuns } from '../battle/persist'
+import { clock, RESULT_NAMES } from '../goals'
+import { WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
 import { RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
@@ -419,6 +422,23 @@ function codexBody(): HTMLElement {
   return grid
 }
 
+// 최근 다섯 판, 새 판이 위. 훈련은 판 기록에 남지 않는다
+const RECENT = 5
+function recentRuns(): HTMLElement {
+  const runs = loadRuns().slice(-RECENT).reverse()
+  if (runs.length === 0) return el('p', 'lobby-panel-note recent-empty', '아직 기록이 없습니다. 이 창을 닫고 오른쪽 아래 "출전 준비"를 누르면 첫 판이 시작됩니다.')
+  const box = el('div', 'recent-runs')
+  box.append(el('div', 'lobby-record-label', '최근 전적 (맨 위가 마지막 판)'))
+  for (const r of runs) {
+    const row = el('div', `recent-run ${r.result}`)
+    const bar = el('div', 'goal-bar')
+    for (let w = 1; w <= WAVES.length; w++) bar.append(el('span', w <= r.wave ? 'on' : ''))
+    row.append(el('strong', 'recent-result', RESULT_NAMES[r.result]), bar, el('span', 'recent-wave', `${r.wave}웨이브`), el('span', 'recent-time', clock(r.sec)))
+    box.append(row)
+  }
+  return box
+}
+
 function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
@@ -433,7 +453,7 @@ function boardBody(): HTMLElement {
   const retrain = el('button', 'mil-btn lobby-rebrief-btn lobby-retrain-btn', '훈련 다시 하기') as HTMLButtonElement
   retrain.type = 'button'
   retrain.addEventListener('click', startTraining)
-  box.append(row, notice, rebrief, retrain)
+  box.append(row, recentRuns(), notice, rebrief, retrain)
   return box
 }
 

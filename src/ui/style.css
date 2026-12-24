@@ -1672,3 +1672,11 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
 
 /* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
 .briefing-tap-hint { margin-top: auto; min-width: 150px; }
+
+/* T-140 게시판 최근 전적 */
+.recent-runs { display: flex; flex-direction: column; gap: 6px; }
+.recent-run { display: grid; grid-template-columns: 34px 1fr 58px 64px; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--text-cream); white-space: nowrap; }
+.recent-run .goal-bar { margin: 0; }
+.recent-run.win .recent-result { color: var(--gold-bright); }
+.recent-run:not(.win) .goal-bar span.on { background: var(--text-dim); }
+.recent-wave, .recent-time { text-align: right; font-variant-numeric: tabular-nums; }
