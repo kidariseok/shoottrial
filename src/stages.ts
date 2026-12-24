@@ -73,9 +73,9 @@ export const FENCE_WAVES: readonly WaveDef[] = [
   { ...NO_FOES, infantry: 6, shield: 4, rpg: 4, drone: 3, tank: 1, flag: true },
   { ...NO_FOES, infantry: 5, shield: 6, mgteam: 3, commander: 1, mortarteam: 2, post: 1 }, // 둘째 초소
   { ...NO_FOES, assault: 8, dog: 9, sapper: 2, rpg: 4, gas: 1, drone: 4, infiltrator: 3 }, // 밤, 셋째 능선
-  { ...NO_FOES, infantry: 4, assault: 7, shield: 4, marksman: 6, rpg: 4, gas: 1, commander: 2, mortarteam: 3 },
-  { ...NO_FOES, infantry: 4, shield: 6, dogPlus: 6, rpg: 5, gas: 1, mgteam: 4, commander: 2, convoys: 2, drone: 3, infiltrator: 3, mortarteam: 2, post: 1 }, // 셋째 초소
-  { ...NO_FOES, infantry: 4, assault: 6, shield: 7, marksman: 4, dogPlus: 5, rpg: 5, boss: 1, gas: 2, flag: true, mgteam: 3, sapper: 2, commander: 2, drone: 4, infiltrator: 3, mortarteam: 2, tank: 2 }, // 끊어진 철책
+  { ...NO_FOES, infantry: 4, assault: 7, shield: 4, marksman: 6, rpg: 5, gas: 1, commander: 2, mortarteam: 3 },
+  { ...NO_FOES, infantry: 4, shield: 6, dogPlus: 5, rpg: 5, gas: 1, mgteam: 4, commander: 2, convoys: 2, drone: 3, infiltrator: 3, mortarteam: 2, post: 1 }, // 셋째 초소
+  { ...NO_FOES, infantry: 4, assault: 7, shield: 6, marksman: 4, dogPlus: 5, rpg: 5, boss: 1, gas: 2, flag: true, mgteam: 3, sapper: 2, commander: 1, drone: 4, infiltrator: 3, mortarteam: 2, tank: 2 }, // 끊어진 철책
 ]
 // 땅마다 엄폐물의 자리가 다르다. from: 그 땅에서 싸우는 첫 웨이브. reward: 그 땅에 닿으면 받는 것(data.ts ADVANCE)
 export type Leg = { from: number; name: string; rubble: readonly (readonly [number, number])[]; reward?: 'bags' | 'support' | 'supply' }
@@ -92,16 +92,16 @@ export const BUFFER_WAVES: readonly WaveDef[] = [
   { ...NO_FOES, infantry: 4, dog: 7, infiltrator: 4 },
   { ...NO_FOES, infantry: 6, shield: 4, rpg: 3, mortarteam: 2 },
   { ...NO_FOES, infantry: 3, assault: 7, sapper: 3, rpg: 3, drone: 4, tank: 1 },
-  { ...NO_FOES, infantry: 6, shield: 5, rpg: 3, mgteam: 2, mortarteam: 1, boss: 1, flag: true, post: 1 }, // 버려진 초소에 자리 잡은 적
+  { ...NO_FOES, infantry: 5, shield: 3, rpg: 2, mgteam: 2, mortarteam: 1, boss: 1, flag: true, post: 1 }, // 버려진 초소에 자리 잡은 적
   { ...NO_FOES, infantry: 5, shield: 8, mgteam: 4, commander: 2, drone: 4, infiltrator: 4 },
-  { ...NO_FOES, assault: 10, dog: 11, sapper: 4, rpg: 6, gas: 1, drone: 6, mortarteam: 2 },
-  { ...NO_FOES, infantry: 4, assault: 8, shield: 5, marksman: 8, rpg: 5, gas: 2, commander: 3, mortarteam: 4, tank: 1 },
-  { ...NO_FOES, infantry: 5, shield: 8, dogPlus: 9, rpg: 7, gas: 2, mgteam: 5, commander: 3, convoys: 3, drone: 5, infiltrator: 4, mortarteam: 3 },
-  { ...NO_FOES, infantry: 4, assault: 8, shield: 4, dogPlus: 4, rpg: 4, boss: 1, gas: 2, flag: true, drone: 4, sapper: 2 }, // 첫 파도: 돌격
+  { ...NO_FOES, assault: 9, dog: 9, sapper: 3, rpg: 5, gas: 1, drone: 5, mortarteam: 1 },
+  { ...NO_FOES, infantry: 4, assault: 7, shield: 4, marksman: 7, rpg: 4, gas: 1, commander: 2, mortarteam: 3, tank: 1 },
+  { ...NO_FOES, infantry: 5, shield: 7, dogPlus: 7, rpg: 6, gas: 2, mgteam: 4, commander: 2, convoys: 3, drone: 5, infiltrator: 4, mortarteam: 2 },
+  { ...NO_FOES, infantry: 4, assault: 9, shield: 5, dogPlus: 6, rpg: 5, boss: 1, gas: 2, flag: true, drone: 5, sapper: 3 }, // 첫 파도: 돌격
 ]
 export const BUFFER_SURGES: readonly WaveDef[] = [
-  { ...NO_FOES, infantry: 4, shield: 6, marksman: 4, mgteam: 3, commander: 2, rpg: 4, infiltrator: 4, mortarteam: 3, tank: 1 }, // 둘째 파도: 화력
-  { ...NO_FOES, infantry: 6, assault: 8, shield: 6, dogPlus: 6, rpg: 6, commander: 2, convoys: 2, drone: 5, sapper: 2, boss: 2, tank: 2 }, // 셋째 파도: 남은 모두
+  { ...NO_FOES, infantry: 4, shield: 7, marksman: 5, mgteam: 4, commander: 3, rpg: 6, infiltrator: 5, mortarteam: 3, tank: 1 }, // 둘째 파도: 화력
+  { ...NO_FOES, infantry: 6, assault: 10, shield: 7, dogPlus: 7, rpg: 7, commander: 2, convoys: 2, drone: 6, sapper: 3, boss: 2, tank: 2 }, // 셋째 파도: 남은 모두
 ]
 export const BUFFER_RUBBLE: readonly (readonly [number, number])[] = [[0, 2.6], [1, 1.5], [3, 1.5], [4, 2.6]]
 
