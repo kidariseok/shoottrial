@@ -48,7 +48,7 @@ function fakeScene() {
     textures: { exists: () => true },
     scale: { width: 720, height: 1560 },
     cameras: { main: { shake: () => {}, scrollX: 0, scrollY: 0 } },
-    game: { loop: { time: 0, actualFps: 60 } },
+    game: { loop: { time: 0 } },
     events: {
       on,
       once: on,
@@ -309,20 +309,39 @@ describe('v2 연출 시간과 단계', () => {
     const slow = async (search: string) => {
       const { fx, v2 } = await load(search)
       const s = fakeScene()
-      s.raw.game.loop.actualFps = 30
       v2.weather(s.scene, 'rain')
-      for (let i = 0; i < 100; i++) s.emit('preupdate', 0, 100)
-      return { fx, weather: s.emitters[0]?.maxAliveParticles ?? 0 }
+      for (let t = 0; t < 10000; t += 33) s.emit('preupdate', t) // 30fps로 10초
+      return { fx, s, weather: s.emitters[0]?.maxAliveParticles ?? 0 }
     }
     const auto = await slow('')
     expect(auto.fx.amount()).toBe(FX2.auto.scale.at(-1))
     expect(auto.fx.rich()).toBe(false)
     expect(auto.weather).toBe(Math.ceil(FX2.max.weather * auto.fx.amount()))
+    for (let t = 10000; t < 60000; t += 16) auto.s.emit('preupdate', t) // 다시 빨라지면 되돌아온다
+    expect(auto.fx.amount()).toBe(1)
     const high = await slow('?fx=high')
     high.fx.setLowFx(true)
     expect([high.fx.amount(), high.fx.isLowFx(), high.weather]).toEqual([1, false, FX2.max.weather])
     const low = await slow('?fx=low')
     expect([low.fx.amount(), low.fx.isLowFx()]).toEqual([FX.lowScale, true])
+  })
+
+  it('느려지면 2초 안에 줄이기 시작하고, 앱을 껐다 켠 긴 공백은 느린 것으로 세지 않는다', async () => {
+    const { fx } = await load('')
+    const s = fakeScene()
+    fx.stageOf(s.scene)
+    let t = 0
+    const run = (ms: number, step: number) => {
+      for (const end = t + ms; t < end; t += step) s.emit('preupdate', t)
+    }
+    run(5000, 16)
+    for (let i = 0; i < 6; i++) {
+      t += 20000
+      run(3000, 16)
+    }
+    expect(fx.amount()).toBe(1)
+    run(2000, 25)
+    expect(fx.amount()).toBeLessThan(1)
   })
 
   it('폭발이 쏟아져도 넓은 번쩍임(가산 큰 빛)은 실제 시간 1초에 3번까지다', async () => {

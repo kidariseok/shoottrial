@@ -35,9 +35,9 @@ export const FX2 = {
   },
   // 동시에 살아 있을 수 있는 수. 단계별 배율(auto.scale)이 곱해진다. shots가 가득 차도 로켓·수류탄(big)은 보인다
   max: { shots: 60, big: 44, scorch: 18, weather: 90 },
-  // 스스로 줄이기: 프레임이 low 아래로 downSec 이어지면 한 단계 낮추고, high 이상이 upSec 이어지면 한 단계 올린다
+  // 스스로 줄이기: windowMs마다 프레임 수를 세서, low 아래로 downSec 이어지면 한 단계 낮추고, high 이상이 upSec 이어지면 한 단계 올린다
   // 다시 떨어질 때마다 올리는 데 걸리는 시간을 두 배로 늘린다(오르락내리락 방지). BattleScene의 저사양 전환(40 아래 2초)은 그대로 따로 돈다
-  auto: { low: 50, high: 57, downSec: 1, upSec: 5, upMaxSec: 60, graceSec: 3, scale: [1, 0.65, 0.4] },
+  auto: { windowMs: 500, low: 50, high: 57, downSec: 1, upSec: 5, upMaxSec: 60, graceSec: 3, scale: [1, 0.65, 0.4] },
   // 넓은 번쩍임 제한: windowMs 안에 max번까지. mergeMs 안에 겹친 것은 한 번으로 본다(화력 지원 8칸 동시 폭발). 실제 시간 기준이라 2배속이어도 3Hz를 넘지 않는다
   flash: { max: 3, windowMs: 1000, mergeMs: 60 },
   depth: { weather: 48, shadow: 48, over: 50, overlay: 60, text: 61 },

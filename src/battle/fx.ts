@@ -260,7 +260,9 @@ type Stage = {
   titles: Map<string, GameObjects.Text> // 큰 글자. 자리마다 하나를 다시 쓴다
   flashes: Record<'wide' | 'muzzle', number[]>
   weather: { kind: string; emitter: Emitter; lifeMs: number } | null
-  age: number
+  born: number // 첫 프레임 시각(ms)
+  since: number // 프레임을 세기 시작한 시각(ms)
+  frames: number
 }
 const stages = new WeakMap<Scene, Stage>()
 
@@ -272,9 +274,9 @@ export function stageOf(scene: Scene): Stage {
   const ground = scene.add.layer()
   // 배경·판·카드가 모두 깊이 0이라 목록 순서로 끼워 넣는다. 첫 컨테이너가 판 바닥이다(board.ts)
   scene.children.moveTo(ground, scene.children.list.findIndex((o) => o.type === 'Container') + 1)
-  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, weather: null, age: 0 }
+  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, weather: null, born: -1, since: 0, frames: 0 }
   stages.set(scene, st)
-  const tick = (_time: number, delta: number) => tickStage(scene, st, delta / UI.fx.msPerSec)
+  const tick = (time: number) => tickStage(scene, st, time)
   scene.events.on('preupdate', tick)
   scene.events.once('shutdown', () => {
     scene.events.off('preupdate', tick)
@@ -284,7 +286,7 @@ export function stageOf(scene: Scene): Stage {
 }
 
 // 매 프레임: 파티클이 트윈처럼 배속·일시정지를 따르게 하고, 프레임 속도에 맞춰 연출 단계를 조절한다
-function tickStage(scene: Scene, st: Stage, sec: number): void {
+function tickStage(scene: Scene, st: Stage, time: number): void {
   const rate = scene.tweens.paused ? 0 : scene.tweens.timeScale
   for (const e of st.emitters.values()) e.timeScale = rate
   if (st.weather) {
@@ -293,8 +295,15 @@ function tickStage(scene: Scene, st: Stage, sec: number): void {
     st.weather.emitter.maxAliveParticles = max
     st.weather.emitter.frequency = st.weather.lifeMs / max
   }
-  st.age += sec
-  if (!pinned && st.age > FX2.auto.graceSec) auto = stepAuto(auto, scene.game.loop.actualFps, sec)
+  // Phaser의 actualFps는 1초에 25%씩만 따라와 늦다. 직접 센다
+  if (st.born < 0) st.born = st.since = time
+  st.frames++
+  const span = time - st.since
+  if (span < FX2.auto.windowMs) return
+  // 화면을 껐다 켠 긴 공백은 느린 프레임이 아니므로 버린다
+  if (!pinned && span < FX2.auto.windowMs * 2 && time - st.born > FX2.auto.graceSec * UI.fx.msPerSec) auto = stepAuto(auto, (st.frames * UI.fx.msPerSec) / span, span / UI.fx.msPerSec)
+  st.since = time
+  st.frames = 0
 }
 
 // 재사용 그림 하나를 꺼낸다. 상한이면 null(그 연출만 건너뛴다). 다 쓰면 free
