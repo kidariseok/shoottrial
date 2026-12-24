@@ -1,7 +1,7 @@
 // T-140 결과 화면의 이유와 다음 목표
 import { describe, expect, it } from 'vitest'
 import { CARD_KEYS, UNLOCK, type CardKey } from '../src/data'
-import { clock, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
+import { betterText, clock, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../src/goals'
 import { defaultSave, parseSave, recordWin, type Save } from '../src/save'
 import { WAVES } from '../src/stages'
 
@@ -9,6 +9,23 @@ const lost = (wave: number, col: number) => ({ e: 'line_lost', wave, col })
 
 it('걸린 시간을 분과 초로 적는다', () => {
   expect([0, 59, 60, 372].map(clock)).toEqual(['0초', '59초', '1분 0초', '6분 12초'])
+})
+
+describe('지난 판과 견주기', () => {
+  const run = (wave: number, events: ReturnType<typeof lost>[] = [], result: 'win' | 'lose' | 'quit' = 'lose') => ({ result, wave, events })
+  it('더 멀리 갔거나, 같은 웨이브를 저지선을 덜 잃고 맞았을 때만 말한다', () => {
+    expect(betterText(run(3), run(5))).toBe('지난 판보다 2웨이브 더 버텼습니다.')
+    expect(betterText(run(5, [lost(2, 0), lost(3, 0), lost(5, 1)]), run(5, [lost(4, 0), lost(5, 1), lost(5, 2)]))).toBe('지난 판보다 저지선을 1개 덜 잃고 5웨이브를 맞았습니다.')
+  })
+  it('그대로거나 못했거나, 견줄 판이 없거나, 진 판이 아니면 말하지 않는다', () => {
+    expect(betterText(run(5), run(5))).toBeNull()
+    expect(betterText(run(5), run(3))).toBeNull()
+    expect(betterText(run(5), run(5, [lost(4, 0)]))).toBeNull()
+    expect(betterText(run(5, [lost(5, 0), lost(5, 1)]), run(5, [lost(5, 0)]))).toBeNull() // 마지막 웨이브에서 잃은 수는 견주지 않는다
+    expect(betterText(undefined, run(5))).toBeNull()
+    expect(betterText(run(3), run(5, [], 'quit'))).toBeNull()
+    expect(betterText(run(10, [lost(2, 0)], 'win'), run(10))).toBeNull()
+  })
 })
 
 describe('왜 졌는지', () => {

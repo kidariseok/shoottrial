@@ -27,7 +27,7 @@ import { soldierSheet } from './soldier-card'
 import { loadRuns } from '../battle/persist'
 import { debug } from '../debug'
 import { recordWin, type Save } from '../save'
-import { lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
+import { betterText, lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
 import { squadPool } from '../squad'
 import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
@@ -1026,7 +1026,7 @@ export function result(
     body.append(line)
   }
   // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
-  const last = loadRuns().at(-1)
+  const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
   const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
   const before = getLobbySave()
   const unlocked = squadUnlocked()
@@ -1039,7 +1039,7 @@ export function result(
     const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
     if (tip) body.append(el('div', 'result-line result-tip', tip))
   }
-  const record = recordText(before.bestWave, r.wave)
+  const record = recordText(before.bestWave, r.wave) ?? (run ? betterText(prev, run) : null)
   if (record) steps.after(el('div', 'result-record', record))
   // 이긴 기록은 진짜 판이 끝났을 때만 한 번 적는다
   const left = lastHud?.lines.filter(Boolean).length ?? 0

@@ -58,6 +58,17 @@ export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: re
 export const recordText = (before: number, wave: number): string | null =>
   before > 0 && wave > before ? `최고 기록 ${before}웨이브 → ${wave}웨이브` : null
 
+// 진 판이 바로 앞 판보다 나아졌을 때만 한 줄. 그대로거나 못했으면 말하지 않는다
+// 진 판은 결국 저지선을 다 잃으므로, 같은 웨이브면 그 웨이브에 들어서기 전까지 잃은 수를 견준다
+type RunLike = Pick<PlayRun, 'result' | 'wave'> & { events: readonly AnyEvent[] }
+const lostBefore = (r: RunLike): number => r.events.filter((e) => e.e === 'line_lost' && typeof e.wave === 'number' && e.wave < r.wave).length
+export function betterText(prev: RunLike | undefined, now: RunLike): string | null {
+  if (!prev || prev.result === 'win' || now.result !== 'lose') return null
+  if (now.wave > prev.wave) return `지난 판보다 ${now.wave - prev.wave}웨이브 더 버텼습니다.`
+  const saved = lostBefore(prev) - lostBefore(now)
+  return now.wave === prev.wave && saved > 0 ? `지난 판보다 저지선을 ${saved}개 덜 잃고 ${now.wave}웨이브를 맞았습니다.` : null
+}
+
 // 게시판의 최근 전적
 export const RESULT_NAMES = { win: '승리', lose: '패배', quit: '중단' } as const
 export const clock = (sec: number): string => (sec < 60 ? `${Math.round(sec)}초` : `${Math.floor(Math.round(sec) / 60)}분 ${Math.round(sec) % 60}초`)
