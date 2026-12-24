@@ -263,6 +263,21 @@ describe('전투 화면 동작', () => {
     expect(commands()[1]!.classList.contains('aiming')).toBe(true)
   })
 
+  it('장갑차가 둘이면 열과 체력을 나눠 적고, 목록이 없으면 지금 막대로 돌아간다', () => {
+    screens.bindBattle(v2())
+    const boss = { name: '장갑차', ratio: 0.84 }
+    screens.hud({ ...FIGHT, boss, bosses: [{ col: 1, hp: 2010, maxHp: 2400 }, { col: 3, hp: 2400, maxHp: 2400 }] })
+    expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['2열 84%', '4열 100%'])
+    expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, false])
+    screens.hud({ ...FIGHT, bosses: [{ col: 3, hp: 1, maxHp: 2400 }] })
+    expect(ui.all('hud-boss-val').map((e) => e.textContent)).toEqual(['4열 1%'])
+    screens.hud({ ...FIGHT, boss })
+    expect([hidden('hud-boss'), hidden('hud-boss-list')]).toEqual([false, true])
+    expect(ui.one('hud-boss').textContent).toContain('84%')
+    screens.hud({ ...FIGHT, bosses: [] })
+    expect(hidden('hud-boss')).toBe(true)
+  })
+
   it('보스가 살아 있을 때만 체력 막대가 나오고, 고른 작전 카드는 HUD에 남는다', () => {
     screens.bindBattle(v2())
     screens.hud({ ...FIGHT, boss: { name: '장갑차', ratio: 0.421 }, orders: [{ id: 'ap', name: '철갑탄 지급', tier: 1 }] })

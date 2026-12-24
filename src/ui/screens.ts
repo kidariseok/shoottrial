@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
+import { CARDS, ENEMIES, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -60,6 +60,7 @@ export type Hud = {
   aiming?: 'support' | 'grenade' | 'build' | null // 위치를 고르는 중인 명령
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
+  bosses?: { col: number; hp: number; maxHp: number }[] // 살아 있는 장갑차마다 하나. col은 0부터. 없으면 boss로 그린다
   training?: { no: number; of: number } // 훈련 중이면 웨이브 대신 몇 번째인지 보여 준다
 }
 export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
@@ -144,6 +145,8 @@ interface UiRefs {
   bossName: HTMLElement
   bossFill: HTMLElement
   bossVal: HTMLElement
+  bossTrack: HTMLElement
+  bossList: HTMLElement
   synergyRail: HTMLElement
   ordersEl: HTMLElement
   orderTip: HTMLElement
@@ -258,7 +261,8 @@ function ensureRefs(): UiRefs | null {
   const bossFill = el('div', 'hud-boss-fill')
   bossTrack.append(bossFill)
   const bossVal = el('span', '')
-  bossEl.append(bossName, bossTrack, bossVal)
+  const bossList = el('div', 'hud-boss-list hidden')
+  bossEl.append(bossName, bossTrack, bossVal, bossList)
   const synergyRail = el('div', 'ui-synergy-rail')
   const ordersEl = el('button', 'hud-orders')
   ordersEl.type = 'button'
@@ -430,6 +434,8 @@ function ensureRefs(): UiRefs | null {
     bossName,
     bossFill,
     bossVal,
+    bossTrack,
+    bossList,
     synergyRail,
     ordersEl,
     orderTip,
@@ -571,6 +577,27 @@ function openPauseModal(): void {
   r.pauseBackdrop.classList.remove('hidden')
 }
 
+// 장갑차가 여럿이면 한 줄을 나눠 열 번호와 체력을 따로 적는다. 대수가 같으면 칸을 다시 만들지 않아 막대가 이어서 줄어든다
+function drawBosses(list: HTMLElement, bosses: NonNullable<Hud['bosses']>): void {
+  if (list.children.length !== bosses.length) {
+    list.replaceChildren(
+      ...bosses.map(() => {
+        const part = el('div', 'hud-boss-part')
+        const track = el('div', 'hud-boss-track')
+        track.append(el('div', 'hud-boss-fill'))
+        part.append(track, el('span', 'hud-boss-val'))
+        return part
+      })
+    )
+  }
+  bosses.forEach((b, i) => {
+    const part = list.children[i] as HTMLElement
+    const ratio = b.maxHp > 0 ? Math.max(0, Math.min(1, b.hp / b.maxHp)) : 0
+    part.style.setProperty('--boss', String(ratio))
+    part.children[1]!.textContent = `${b.col + 1}열 ${Math.ceil(ratio * 100)}%`
+  })
+}
+
 export function hud(h: Hud): void {
   const r = ensureRefs()
   if (!r) return
@@ -628,7 +655,9 @@ export function hud(h: Hud): void {
   r.noteEl.textContent = note?.text ?? ''
   r.statusEl.classList.toggle('hidden', h.command === undefined && note === null)
 
-  const boss = h.boss ?? null
+  const bosses = h.bosses ?? []
+  const split = bosses.length > 0
+  const boss = split ? { name: ENEMIES.boss.name, ratio: 0 } : h.boss ?? null
   r.hudEl.classList.toggle('has-boss', boss !== null)
   r.bossEl.classList.toggle('hidden', boss === null)
   if (boss) {
@@ -636,6 +665,9 @@ export function hud(h: Hud): void {
     r.bossFill.style.setProperty('--boss', String(Math.max(0, Math.min(1, boss.ratio))))
     r.bossVal.textContent = `${Math.ceil(boss.ratio * 100)}%`
   }
+  for (const one of [r.bossTrack, r.bossVal]) one.classList.toggle('hidden', split)
+  r.bossList.classList.toggle('hidden', !split)
+  drawBosses(r.bossList, bosses)
 
   const orders = h.orders ?? []
   const chips = hudChips(h)
