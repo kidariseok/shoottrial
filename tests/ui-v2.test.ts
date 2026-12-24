@@ -347,6 +347,21 @@ describe('전투 화면 동작', () => {
     expect(hidden('order-tip')).toBe(true)
   })
 
+  it('가장 많이 잡은 병사가 있으면 활약의 첫 줄이고, 0명이거나 포기했으면 말하지 않는다', () => {
+    screens.hud(FIGHT)
+    const show = (o: object) => screens.result({ win: true, wave: 10, kills: 37, ...o }, vi.fn(), vi.fn())
+    show({ ace: { name: '문기관', card: 'mg', kills: 23 } })
+    expect(ui.one('result-best').textContent).toBe('문기관(기관총사수)이 23명을 막아 냈습니다')
+    expect(ui.all('result-ace')).toHaveLength(1)
+    show({ ace: { name: '이소라', card: 'rifle', kills: 1 } })
+    expect(ui.one('result-best').textContent).toBe('이소라(소총수)가 1명을 막아 냈습니다')
+    show({ ace: { name: '문기관', card: 'mg', kills: 0 } })
+    expect(ui.one('result-best').textContent).toContain('저지선')
+    expect(ui.all('result-ace')).toHaveLength(0)
+    show({ win: false, gaveUp: true, ace: { name: '문기관', card: 'mg', kills: 5 } })
+    expect(ui.all('result-best')).toHaveLength(0)
+  })
+
   it('결과 화면에 도달 웨이브·처치·활약이 나오고, 포기하면 활약을 말하지 않는다', () => {
     screens.bindBattle(v2())
     screens.hud(FIGHT)

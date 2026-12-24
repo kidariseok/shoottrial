@@ -24,7 +24,7 @@ export const lossText = (l: LineLoss): string =>
   `${l.wave}웨이브${l.col === null ? '' : ` ${l.col + 1}번째 열`}에서 저지선 ${l.lost}개를 잃었습니다.`
 
 // 받침이 있으면 앞의 조사, 없으면 뒤의 조사
-const josa = (word: string, on: string, off: string): string => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? on : off)
+export const josa = (word: string, on: string, off: string): string => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? on : off)
 
 // 조준·거치·설치를 눌러서 끊을 수 있는 적(V2-DESIGN §3·§6.2). 병과가 없어도 할 수 있는 대응이다
 const AIMING: readonly EnemyType[] = ['rpg', 'marksman', 'mgteam', 'sapper']

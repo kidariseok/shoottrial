@@ -1,5 +1,6 @@
 import { CARDS, CARD_KEYS, CHARACTERS, RANKS, RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
 import { unitInfoRows, type LogEvent } from '../rules'
+import { josa } from '../goals'
 import type { Hud, Phase } from './screens'
 
 const RANK_NAMES: Record<number, string> = {
@@ -382,6 +383,10 @@ export function resultHighlight(win: boolean, last: Hud | null, events: readonly
   const team = events.some((e) => e.e === 'wave_clear') ? sortSynergies(last?.synergies ?? []).find((x) => x.on) : undefined
   return team ? `${getCardName(team.card)} ${team.count}명이 함께 전선을 지킴` : null
 }
+
+// 가장 많이 잡은 병사. 조사는 괄호 앞의 이름에 맞춘다
+export type Ace = { name: string; card: CardKey; kills: number }
+export const aceText = (a: Ace): string => `${a.name}(${getCardName(a.card)})${josa(a.name, '이', '가').slice(a.name.length)} ${a.kills}명을 막아 냈습니다`
 
 // 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)
 export function resultTip(last: Hud | null): string | null {

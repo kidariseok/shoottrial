@@ -1681,3 +1681,6 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
 .recent-run:not(.win) .goal-bar span.on { background: var(--text-dim); }
 .recent-wave, .recent-time { text-align: right; font-variant-numeric: tabular-nums; }
 .recent-empty, .result-record, .result-best { word-break: keep-all; }
+/* T-140 가장 많이 잡은 병사 */
+.with-ace { position: relative; min-height: 44px; padding-left: 52px; }
+.result-ace { position: absolute; left: 0; bottom: 0; width: 44px; height: 44px; object-fit: contain; }

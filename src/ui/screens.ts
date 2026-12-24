@@ -17,6 +17,7 @@ import {
   getRankBars,
   getRankName,
   isSameHud,
+  aceText,
   resultHighlight,
   resultTip,
   hudChips,
@@ -970,7 +971,7 @@ export function banner(text: string, kind: 'flag' | 'defcon' | 'info'): void {
 }
 
 export function result(
-  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean },
+  r: { win: boolean; wave: number; kills: number; unlocked?: string; gaveUp?: boolean; ace?: { name: string; card: CardKey; kills: number } },
   onAgain: () => void,
   onLobby: () => void
 ): void {
@@ -1017,10 +1018,20 @@ export function result(
   // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
   const [prev, last] = [undefined, undefined, ...loadRuns()].slice(-2)
   const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
-  const best = r.gaveUp ? null : resultHighlight(r.win, lastHud, run?.events)
+  const ace = !r.gaveUp && r.ace && r.ace.kills >= 1 ? r.ace : null
+  const best = r.gaveUp ? null : ace ? aceText(ace) : resultHighlight(r.win, lastHud, run?.events)
   if (best) {
     const line = el('div', 'result-line')
     line.append(el('div', 'result-cap', '이번 판의 활약'), el('div', 'result-best', best))
+    if (ace) {
+      const face = document.createElement('img')
+      face.className = 'result-ace'
+      face.alt = ''
+      face.src = `/assets/card_${ace.card}.png`
+      face.addEventListener('error', () => face.remove(), { once: true })
+      line.classList.add('with-ace')
+      line.append(face)
+    }
     body.append(line)
   }
   if (r.unlocked) {
