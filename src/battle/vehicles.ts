@@ -89,8 +89,54 @@ function ugvGun(c: Pen, x: number, y: number): void {
   disc(c, x, y + 5, 3, C.gold, 1)
 }
 
+// K9 자주포: 두 궤도 위의 긴 차체. step은 궤도가 돈 정도, lit은 켜진 표시등
+function k9Hull(c: Pen, step: number, lit: boolean): void {
+  for (const x of [34, 134]) {
+    box(c, x, 58, 24, 126, C.tire, 5)
+    for (let y = 60; y < 182; y += 7) { c.fillStyle = C.tread; c.fillRect(x + 3, Math.min(178, y + (step * 2) % 7), 18, 3) }
+  }
+  shape(c, [[62, 62], [130, 62], [138, 74], [138, 176], [132, 182], [60, 182], [54, 176], [54, 74]], C.base)
+  shape(c, [[62, 62], [130, 62], [138, 74], [138, 84], [54, 84], [54, 74]], C.light)
+  c.fillStyle = C.edge
+  c.fillRect(64, 64, 64, 2)
+  camo(c, [[60, 92, 16, 12], [116, 100, 18, 9], [58, 150, 14, 14]])
+  for (const x of [48, 130]) for (const y of [80, 113, 146]) box(c, x, y, 14, 30, C.light, 2, 1) // 궤도 덮개
+  for (const x of [62, 118]) box(c, x, 67, 12, 8, lit ? C.lamp : C.glass, 2, 1)
+  box(c, 78, 68, 36, 12, C.dark, 2) // 엔진 창살
+  for (let k = 0; k < 6; k++) { c.fillStyle = C.ink; c.fillRect(81 + k * 5, 70, 2, 8) }
+  bolts(c, [[52, 84], [52, 118], [52, 150], [138, 84], [138, 118], [138, 150]])
+}
+// 큰 상자 포탑과 긴 포신. 축은 포탑 가운데, 위를 보고 있다
+function k9Gun(c: Pen, x: number, y: number): void {
+  box(c, x - 6, y - 122, 12, 100, C.base, 2) // 포신
+  c.fillStyle = C.edge
+  c.fillRect(x - 4, y - 120, 2, 94)
+  c.fillStyle = C.dark
+  c.fillRect(x + 2, y - 120, 3, 94)
+  box(c, x - 8, y - 78, 16, 16, C.light, 2) // 배연기
+  box(c, x - 11, y - 132, 22, 15, C.dark, 3) // 제퇴기
+  c.fillStyle = C.ink
+  for (const dy of [-128, -123]) c.fillRect(x - 11, y + dy, 22, 2)
+  box(c, x - 13, y - 40, 26, 22, C.dark, 3) // 포방패
+  shape(c, [[x - 26, y - 28], [x + 26, y - 28], [x + 36, y - 14], [x + 36, y + 30], [x - 36, y + 30], [x - 36, y - 14]], C.base)
+  shape(c, [[x - 26, y - 28], [x + 26, y - 28], [x + 33, y - 18], [x - 33, y - 18]], C.light, 1)
+  camo(c, [[x - 32, y - 8, 18, 12], [x + 8, y + 11, 20, 8]])
+  box(c, x - 33, y + 30, 66, 10, C.dark, 2) // 뒤 탄약함
+  for (let k = 0; k < 4; k++) { c.fillStyle = C.gold; c.fillRect(x - 27 + k * 15, y + 33, 9, 4) }
+  disc(c, x + 17, y - 2, 11, C.light) // 해치
+  disc(c, x + 17, y - 2, 6, C.dark, 1)
+  box(c, x - 24, y + 10, 14, 10, C.dark, 2) // 조준경
+  c.fillStyle = C.lens
+  c.fillRect(x - 21, y + 12, 8, 3)
+  c.fillStyle = C.gold // 정예 표시: 포탑의 금색 띠
+  c.fillRect(x - 34, y + 23, 68, 3)
+  for (const dy of [-96, -100]) c.fillRect(x - 6, y + dy, 12, 2)
+  bolts(c, [[x - 32, y - 12], [x + 30, y - 12], [x - 32, y + 18], [x + 30, y + 18]])
+}
+
 const PAINT: Record<Vehicle, { hull: (c: Pen, step: number, lit: boolean) => void; gun: (c: Pen, x: number, y: number) => void }> = {
   ugv: { hull: ugvHull, gun: ugvGun },
+  k9: { hull: k9Hull, gun: k9Gun },
 }
 const SIZE = ELITE_FX.bodyMax
 const gunKey = (id: string) => `code_${id}_gun`

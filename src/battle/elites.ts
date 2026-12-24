@@ -40,9 +40,10 @@ export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: n
     rifle(ctx, a, 'shingung', iv, atk, 1)
   } else if (a.unit.card === 'ugv') {
     machineGun(ctx, a, iv, atk, dt)
-  } else if (a.combat.cd <= 0) {
+  } else {
     const col = busiestCol(ctx.enemies.filter((e) => !isAir(e.type))) // 포탄은 하늘의 적에게 닿지 않는다
-    if (col < 0) return
+    turnGun(a.view, 'k9', col < 0 ? null : ctx.board.toScreen(col, 0), dt)
+    if (col < 0 || a.combat.cd > 0) return
     ctx.strike(col, atk, a)
     a.combat.cd = iv
   }

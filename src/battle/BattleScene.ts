@@ -19,7 +19,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
-import { bakeVehicles } from './vehicles'
+import { bakeVehicles, gunMouth, kickGun } from './vehicles'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
@@ -1015,6 +1015,7 @@ export class BattleScene extends Scene {
   private gunFire({ view, col }: Ally) {
     playAt(BATTLE_AUDIO.elite.k9, col)
     playAct(view, artKey('ally', bodyCard('k9'), 'attack'), ELITE_FX.k9.recoil)
+    kickGun(view)
     gunDust(this, view.x, view.y)
   }
 
@@ -1057,7 +1058,7 @@ export class BattleScene extends Scene {
       while (s.sent < SUPPORT.at.length && due(s.sent) <= SUPPORT.flight) {
         const p = this.board.toScreen(s.col, SUPPORT.at[s.sent]!)
         if (s.gun) this.gunFire(s.gun)
-        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && { x: s.gun.view.x, y: s.gun.view.y - ELITE_FX.k9.muzzleDy })
+        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && gunMouth(s.gun.view, 'k9'))
         s.sent += 1
       }
       while (s.landed < s.sent && due(s.landed) <= 0) this.landShell(s)
