@@ -128,7 +128,7 @@ export const ECONOMY = {
   earlyBonus: 1,
   rerollCost: 1,
   shopSize: 5,
-  waveHpGrowth: 0.5,
+  waveHpGrowth: 0.4,
 } as const
 
 // 매 판 시작 신병: 배치 구역 가운데 열 맨 아래 칸
@@ -378,7 +378,8 @@ export const FX = {
 // GDD §5.6. 웨이브 HP 스케일(rules.waveHp)은 보스에도 적용한다(OQ-3: W5 1776, W10 2496)
 // color는 아트 전 임시색(ART §2: 적은 회갈색 계열, 붉은색·주황은 적의 공격·경보에만), size는 칸 대비 비율
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
-export const ENEMY_COMBAT = { damageGrowth: 0.1 }
+// pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
+export const ENEMY_COMBAT = { damageGrowth: 0.055, pressAfter: 9, pressRate: 0.25 }
 export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<

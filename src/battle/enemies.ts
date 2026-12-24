@@ -1,7 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
 import { ABILITY, AIM, COVER, ROCKET, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
@@ -31,6 +31,7 @@ export type Enemy = {
   shocked: boolean
   supp: Suppression // v2 §3 제압
   aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다)
+  held: number // 이번 출현에서 멈춰 쏜 누적 초(rules.pressRange)
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
   view: GameObjects.Container
   bar: GameObjects.Graphics
@@ -102,7 +103,7 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   view.setData('suppMark', supp)
   view.add(bar)
   scene.tweens.add({ targets: view, alpha: 1, duration: UI.fx.spawnFadeMs })
-  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, gone: false, view, bar }
+  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, held: 0, gone: false, view, bar }
 }
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
@@ -226,8 +227,9 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     }
     // 6. 교전 판정: 병과별 사거리 안 아군 중 도발 우선, 가까운 순. 없으면 계속 걷는다
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, ctx.allies, ENEMIES[e.type].range)
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, ctx.allies, pressRange(e.type, e.held))
     if (foe) {
+      e.held += dt
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
       const attack = enemyAttackStep(e.type, e.ready, dt, !e.aim && e.target !== foe.unit)

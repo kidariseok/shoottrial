@@ -844,3 +844,9 @@ export function rollOrders(owned: readonly string[], rand: () => number, n = 3):
   const pool = Object.keys(ORDERS).filter((id) => !owned.includes(id))
   return Array.from({ length: Math.min(n, pool.length) }, () => pool.splice(Math.floor(rand() * pool.length), 1)[0] as string)
 }
+
+// 오래 멈춰 쏜 적의 줄어든 사거리(칸). 붙어 싸우는 거리보다 짧아지지 않는다
+export function pressRange(type: EnemyType, held: number): number {
+  const { range } = ENEMIES[type]
+  return Math.min(range, Math.max(COMBAT.meleeReach, range - Math.max(0, held - ENEMY_COMBAT.pressAfter) * ENEMY_COMBAT.pressRate))
+}

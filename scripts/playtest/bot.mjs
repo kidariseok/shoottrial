@@ -63,7 +63,12 @@ async function run(o) {
       const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > k.maxHp * 0.5)
       if (!have) s.build(c, front[c]) } }
   const command = () => { // 전투 중 조작. 사람처럼 0.5초에 한 번만 판단한다
-    if (!smart || o.noCommands || s.phase !== 'fight' || steps % 5) return
+    if (o.noCommands || s.phase !== 'fight' || steps % 5) return
+    if (!smart) { // 초행자: 평균 5초에 한 번, 켜져 있는 버튼 아무거나 누른다
+      if (rnd() > 0.1 || !s.enemies.length) return
+      const e = s.enemies[Math.floor(rnd() * s.enemies.length)], k = Math.floor(rnd() * 4)
+      if (k === 0) s.focusEnemy(e); else if (k === 1) s.takeCover(); else if (k === 2) s.throwGrenade(e.col, e.y); else if (s.support > 0 && s.picking <= 0) { s.fireSupport(); s.pickColumn(e.col) }
+      return }
     const live = s.enemies.filter((e) => e.hp > 0 && !e.gone)
     const aims = live.filter((e) => e.aim)
     const threat = aims.find((e) => e.type === 'rpg') ?? live.find((e) => e.type === 'rpg' && e.y > 0.5) ?? aims[0]
@@ -115,12 +120,12 @@ const reset = async (o) => { const D = await import('/src/data.ts'); const dbg =
   if (o.patch) new Function('D', o.patch)(D)
   localStorage.clear(); const s = window.__S; dbg.seed = o.seed * 100003; s.ready = false; s.scene.resume(); s.scene.restart()
   for (let k = 0; k < 1200; k++) { await new Promise((r) => setTimeout(r, 10)); if (s.ready && !s.result && s.board) break }
-  if (!s.ready) throw new Error('재시작 실패'); s.game.scene.pause('battle') }
+  if (!s.ready) throw new Error('재시작 실패 ' + JSON.stringify({ status: s.scene.settings.status, paused: s.paused, result: s.result, hidden: document.hidden, frame: s.game.loop.frame })); s.game.scene.pause('battle') }
 await Promise.all(Array.from({ length: +workers }, async () => { let p
   while (jobs.length) { const j = jobs.shift(); const o = { ...CASES[j.ci], seed: j.seed }
     try { p ??= await page({ port, chromePort, path: '/?scene=battle&fx=low', w: 360, h: 780 }); await p.ev(`await (${reset.toString()})(${JSON.stringify(o)})`)
       const r = await p.ev(`return await (${run.toString()})(${JSON.stringify(o)})`); if (p.errors.length) r.errors = p.errors.splice(0, 3); res[j.ci].push(r) }
-    catch (e) { res[j.ci].push({ result: 'error', wave: 0, seed: j.seed, err: String(e).slice(0, 300) }); await p?.close(); p = undefined } }
+    catch (e) { res[j.ci].push({ result: 'error', wave: 0, seed: j.seed, err: [String(e).slice(0, 300), ...(p?.errors ?? []).slice(0, 2)].join(' | ') }); await p?.close(); p = undefined } }
   await p?.close() }))
 const med = (a) => [...a].sort((x, y) => x - y)[a.length >> 1]
 CASES.forEach((c, i) => { const rs = res[i]; { const L = rs.filter((r) => r.waves?.length && r.result !== 'win').map((r) => r.waves[r.waves.length - 1]); const q = (k) => med(L.map((l) => l[k]).filter((v) => v !== undefined)); if (L.length) console.log(`   패배 웨이브: 아군 ${q('n')}명 중 끝에 ${q('alive')}명 생존, 절반 쓰러진 시각 ${q('half')}초(${L.filter((l) => l.half !== undefined).length}/${L.length}판), 전멸 ${q('wipe')}초(${L.filter((l) => l.wipe !== undefined).length}/${L.length}판), 끝 ${q('sec')}초, 남은 적 ${q('foes')}, 돌파 ${JSON.stringify(L.reduce((m, l) => { for (const k in l.leak ?? {}) m[k] = (m[k] ?? 0) + l.leak[k]; return m }, {}))}`) } const d = {}; for (const r of rs) d[r.wave] = (d[r.wave] ?? 0) + 1; const er = rs.find((r) => r.err || r.errors)
