@@ -439,7 +439,7 @@ export const ENEMIES: Record<
   marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
   // V2-DESIGN §6.2. 기관총조의 firstShot은 거치 시간(AIM.mgteam), 폭파조의 사격은 폭약을 쓴 뒤의 약한 사격이다
   mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
-  sapper: { name: '폭파조', hp: 150, speed: 0.55, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
+  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
   commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, baseDmg: 2, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
