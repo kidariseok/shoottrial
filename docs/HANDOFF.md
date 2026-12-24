@@ -10,9 +10,10 @@
 - **2026-12-24부터 모든 작업은 맥미니에서 한다.** 맥북에어에서는 이 브랜치에 더 저장하지 않는다. 두 컴퓨터가 같은 브랜치에 동시에 쓰지 않는다.
 - 맥미니 폴더: `~/orca/workspaces/shoottrial/v2-battle`(이미 만들어 둔 워크트리). 원본 저장소는 `~/Developer/repos/shoottrial`이다.
 - 시작 순서
-  1. `git pull --ff-only`
+  1. `git pull --ff-only origin kidariseok/v2-battle`
   2. `npm ci` 다음 `npm run verify`(기준: 테스트 469개, 빌드 통과)
-  3. `git push --dry-run origin kidariseok/v2-battle`. 실패하면 사용자가 맥미니 터미널에서 `gh auth status`를 보고 직접 로그인한다. SSH로 연 세션에서는 키체인이 잠겨 있어 실패했다
+  3. 활성 티켓을 다시 켠다. git에 올라가지 않는 표시라 새 폴더에는 없다: `mkdir -p .harness && printf T-130 > .harness/active && git rev-parse HEAD > .harness/base`
+  4. `git push --dry-run origin kidariseok/v2-battle`. 실패하면 사용자가 맥미니 터미널에서 `gh auth status`를 보고 직접 로그인한다. SSH로 연 세션에서는 키체인이 잠겨 있어 실패했다
 - 읽는 순서: `AGENTS.md` → 이 절 → `docs/V2-DESIGN.md`(v2 규칙은 GDD보다 우선) → `docs/tickets/T-130-v2-battle-core.md`의 진행 기록.
 
 ## B. 사용자가 정한 것
@@ -50,6 +51,8 @@
 - 날씨 연출 `weather(scene, 'snow' | 'rain')`은 만들어 뒀지만 부르는 곳이 없다. 스테이지 ②③에서 쓴다.
 - 수류탄의 비중이 가장 크다. 집중 사격과 전원 엄폐는 하나만 빼면 승률 차이가 드러나지 않는다. 모래주머니를 더 세우는 이득도 뚜렷하지 않다.
 - 세로가 짧은 화면(높이 700px 이하)에서 진입로 맨 위가 화면 위쪽 정보에 33~57px 가린다. 상점 카드의 `i` 버튼은 32px로 작다(T-131 질문).
+- 첫 판 안내의 '배치' 말풍선이 대기석에서 먼 위쪽에 뜬다. 대기석 가까이로 옮기는 편이 낫다.
+- 보스전 화면이 복잡하다. 장갑차 조준 원(붉은 칠)과 가스 구름이 겹치면 아군이 가려진다. 사람이 봐도 읽히는지 확인한다.
 - 네 티켓의 `docs/GDD.md`·`TECH.md`·`ART.md` 반영은 아직이다. 그동안은 `V2-DESIGN.md`가 기준이다.
 
 ## E. 측정과 주의할 것
