@@ -813,8 +813,8 @@ export const V2_FX = {
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },
   rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
-  down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
+  down: { text: '복귀', unit: '초', color: '#ffe9a8', background: '#141c26', padding: { x: 6, y: 3 }, fontPx: 24, dy: -4 },
   suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
-  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 26 }, // 기관총조에 사격이 늦춰진 아군
+  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 14 }, // 기관총조에 사격이 늦춰진 아군
   command: { color: 0xb79cff, fill: 0.07, line: 0.6, lineW: 3, markW: 18, markH: 12, dy: 10, text: '지휘 공백!', textColor: '#d9c8ff' }, // 지휘관의 범위와 빨라진 적
 }

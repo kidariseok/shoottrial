@@ -96,10 +96,10 @@ function drawDown(ally: Ally): void {
     ally.view.setData('downText', undefined)
     return
   }
-  const { color, fontPx, dy } = V2_FX.down
-  const str = String(Math.ceil(ally.combat.downLeft))
+  const { text, unit, color, background, padding, fontPx, dy } = V2_FX.down
+  const str = `${text} ${Math.ceil(ally.combat.downLeft)}${unit}`
   if (!label) {
-    label = ally.view.scene.add.text(0, dy, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color }).setOrigin(0.5)
+    label = ally.view.scene.add.text(0, dy, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, backgroundColor: background, padding }).setOrigin(0.5)
     plateOf(ally.view).add(label)
     ally.view.setData('downText', label)
   } else if (label.text !== str) label.setText(str)
