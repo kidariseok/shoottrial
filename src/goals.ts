@@ -52,8 +52,8 @@ export function lossText({ wave, lost, cols, end, total, revived }: LineLoss): s
 // 받침이 있으면 앞의 조사, 없으면 뒤의 조사
 export const josa = (word: string, on: string, off: string): string => word + ((word.charCodeAt(word.length - 1) - 0xac00) % 28 > 0 ? on : off)
 
-// 조준·거치·설치를 눌러서 끊을 수 있는 적(V2-DESIGN §3·§6.2). 병과가 없어도 할 수 있는 대응이다
-const AIMING: readonly EnemyType[] = ['rpg', 'marksman', 'mgteam', 'sapper']
+// 조준·거치를 눌러서 끊을 수 있는 적(V2-DESIGN §3·§6.2). 병과가 없어도 할 수 있는 대응이다. 폭파조는 조준하지 않는다
+const AIMING: readonly EnemyType[] = ['rpg', 'marksman', 'mgteam']
 
 // 그 적을 잘 잡는 해금 병과. 병사 소개의 "잘 잡는 적"과 이름이 똑같을 때만 고른다. 소총수는 늘 있으니 맨 나중이다
 function answer(enemy: EnemyType, unlocked: readonly CardKey[]): CardKey | undefined {

@@ -4,7 +4,7 @@ import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
-import { defaultSave, leaveTraining, load, save, type Save } from '../save'
+import { defaultSave, leaveTraining, load, recordWin, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
 import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMotion } from './art'
@@ -1198,6 +1198,8 @@ export class BattleScene extends Scene {
     this.log({ e: 'run_end', result: kind, wave: this.wave, sec })
     saveRun({ t: Date.now(), result: kind, wave: this.wave, sec, events: this.runEvents })
     Object.assign(this.sv, afterRun(this.sv, this.wave))
+    // 결과 창은 1.5초 뒤에 열린다. 그 사이 앱이 꺼져도 승리가 남도록 여기서 적는다
+    if (win) Object.assign(this.sv, recordWin(this.sv, this.lineUsed.filter((u) => !u).length, this.squad))
     if (this.sv.training === 'skipped' && (this.countered || this.wave > COACH.doneWave)) this.sv.training = 'done'
     this.showCoach(null)
     void save(this.sv).catch(() => {})
@@ -1206,7 +1208,7 @@ export class BattleScene extends Scene {
     this.syncHud()
     ui.bindBattle(null)
     const show = () => ui.result(
-      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf(this.killers) },
+      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf([...this.killers, ...this.board.units().map((u) => u.unit)]) },
       () => this.scene.restart(),
       () => {
         this.scene.stop()
@@ -1242,8 +1244,6 @@ export class BattleScene extends Scene {
       if (fresh.length === 0) return
       this.guideQueue = [...fresh]
       this.nextGuide()
-      this.sv.seen = [...new Set([...(this.sv.seen ?? []), ...fresh])]
-      void save(this.sv).catch(() => {})
     }
     if (this.guideLeft <= 0) return
     this.guideLeft -= real
@@ -1255,6 +1255,10 @@ export class BattleScene extends Scene {
   private nextGuide() {
     const k = this.guideQueue.shift()
     this.guideLeft = k ? ENEMY_GUIDE.sec : 0
+    if (k && !this.sv.seen?.includes(k)) { // 실제로 띄운 것만 본 것으로 적는다. 못 본 종류는 다음 판에 나온다
+      this.sv.seen = [...(this.sv.seen ?? []), k]
+      void save(this.sv).catch(() => {})
+    }
     ui.enemyGuide(k ? [{
       id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
       img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),

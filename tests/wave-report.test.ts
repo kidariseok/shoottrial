@@ -24,5 +24,7 @@ describe('판의 활약', () => {
     expect(aceOf([{ card: 'rifle' }])).toBeUndefined()
     expect(aceOf([{ card: 'rifle', name: '김신병', kills: 3 }, { card: 'mg', name: '문기관', kills: 7 }, { card: 'sniper', name: '이상병', kills: 7 }])).toEqual({ name: '문기관', card: 'mg', kills: 7 })
     expect(aceOf([{ card: 'rifle', kills: 1 }])?.name).toBe('소총수')
+    // 겹쳐 진급한 병사는 합친 수로 견준다
+    expect(aceOf([{ card: 'rifle', kills: 10 }, { card: 'mg', kills: 12 }, { card: 'rifle', name: '김신병', kills: 18 }])?.name).toBe('김신병')
   })
 })

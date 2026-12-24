@@ -1664,11 +1664,17 @@ button.hud-orders::after { content: ''; position: absolute; inset: -2px -4px -26
   .ui-hud:not(.has-boss) .hud-row-info:not(.hidden) { display: contents; }
   .ui-hud:not(.has-boss) .ui-synergy-rail { display: none; }
   .ui-hud:not(.has-boss) button.hud-orders { position: absolute; top: calc(100% + 4px); right: 6px; min-width: 48px; height: 44px; justify-content: center; align-items: center; border: 1px solid var(--gold); border-radius: 6px; background: rgba(11, 14, 18, 0.8); color: var(--gold-bright); font-size: 13px; font-weight: 800; }
+  /* 준비 중에는 정찰 보고 띠(battle-v2.css --scout-h)의 5번째 칸을 가리지 않게 그 아래에 둔다 */
+  #ui:not(.phase-fight) .ui-hud:not(.has-boss) button.hud-orders { top: calc(100% + var(--scout-h) + 4px); }
+  #ui:has(.ui-enemy-guide:not(.hidden)) .ui-hud button.hud-orders { visibility: hidden; } /* 적 안내가 떠 있는 몇 초는 같은 자리라 감춘다 */
   .ui-hud:not(.has-boss) button.hud-orders::before { content: '작전'; }
   .ui-hud:not(.has-boss) button.hud-orders::after, .ui-hud:not(.has-boss) .hud-orders .order-chip { display: none; }
   .ui-hud:not(.has-boss) .order-tip:not(.fight) { right: 60px; }
 }
 .ui-hud button.hud-orders.hidden { display: none; }
+
+/* 결과 창에 줄이 모두 뜨는 판도 작은 화면에서 단추가 잘리지 않는다 */
+.result-card { max-height: 100%; overflow-y: auto; }
 
 /* T-140 브리핑: 글이 몇 줄이든 다음 단추는 늘 같은 자리, 같은 크기다 */
 .briefing-tap-hint { margin-top: auto; min-width: 150px; }

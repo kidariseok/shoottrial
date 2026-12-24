@@ -1018,7 +1018,7 @@ export function result(
 
   refsObj.resultBackdrop.innerHTML = ''
   const card = document.createElement('div')
-  card.className = 'ui-modal-card'
+  card.className = 'ui-modal-card result-card'
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
@@ -1087,10 +1087,10 @@ export function result(
   }
   const record = recordText(before.bestWave, r.wave) ?? (run ? betterText(prev, run) : null)
   if (record) steps.after(el('div', 'result-record', record))
-  // 이긴 기록은 진짜 판이 끝났을 때만 한 번 적는다
+  // 이긴 기록은 전투가 이긴 순간에 적었다(BattleScene.finish). 여기서는 다음 목표를 고르는 데만 쓴다
   const left = lastHud?.lines.filter(Boolean).length ?? 0
   const won = (s: Save): Save => (run && r.win ? recordWin(s, left, squad) : s)
-  if (run) void afterBattle(won).catch(() => {})
+  if (run) void afterBattle((s) => s).catch(() => {})
   const goal = nextGoal(won({ ...before, bestWave: Math.max(before.bestWave, r.wave) }), CARD_KEYS.filter((c) => unlocked.includes(c) || c === r.unlocked))
   const goalBox = el('div', 'result-line goal')
   const bar = el('div', 'goal-bar')

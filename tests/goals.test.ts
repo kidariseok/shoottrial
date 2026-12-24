@@ -135,3 +135,9 @@ describe('다음 목표', () => {
     expect(parseSave(JSON.stringify({ ...won, wins: 'x', bestLines: -1, wonWith: [1] }))).toEqual(old)
   })
 })
+
+describe('폭파조에게 뚫렸을 때', () => {
+  it('조준하지 않는 적에게 조준을 끊으라고 하지 않는다', () => {
+    expect(waveAdvice(4, ['rifle', 'blower', 'sniper'], ['rifle', 'blower', 'sniper'], ['sapper'])).not.toMatch(/폭파조[이가] 조준/)
+  })
+})

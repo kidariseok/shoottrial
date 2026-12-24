@@ -1,6 +1,8 @@
 // docs/TECH.md §5 세이브
+import { loadRuns } from './battle/persist'
 import { ROOKIE } from './data'
 import { prefsGet, prefsSet } from './platform'
+import type { PlayRun } from './rules'
 
 export type Save = {
   v: 1
@@ -116,7 +118,7 @@ async function read(): Promise<Save> {
   if (raw === null || raw === '') {
     return defaultSave()
   }
-  return parseSave(raw)
+  return fillWins(parseSave(raw), loadRuns())
 }
 
 // 아직 끝나지 않은 patchSave들. 그 사이에 부른 save()의 값에는 이 변경이 들어 있을 수 없다
@@ -147,6 +149,16 @@ export const offersTraining = (s: Save): boolean => !s.firstRun && s.training ==
 
 // 훈련에서 나온다. 한 번 배운 사람이 다시 하다가 나가도 배운 것으로 둔다
 export const leaveTraining = (s: Save, done: boolean): Save => ({ ...s, training: done || s.training === 'done' ? 'done' : 'skipped' })
+
+// 승리 수를 세기 전의 저장(wins 없음)은 남아 있는 판 기록에서 채운다. 이미 이긴 사람에게 첫 승리를 다시 시키지 않는다
+export function fillWins(s: Save, runs: readonly PlayRun[]): Save {
+  const won = runs.filter((r) => r.result === 'win')
+  if (s.wins !== undefined || won.length === 0) return s
+  return won.reduce((a: Save, r) => recordWin(a,
+    r.events.reduce((n, e) => (e.e === 'wave_clear' && e.wave === r.wave ? (e.lines ?? 0) : n), 0),
+    r.events.flatMap((e) => (e.e === 'card_buy' ? [e.card] : [])), // 산 카드는 모두 편성에 있던 병과다
+  ), s)
+}
 
 // 이긴 판을 적는다. left: 남긴 저지선 수, squad: 데려간 병과
 export const recordWin = (s: Save, left: number, squad: readonly string[]): Save => ({
