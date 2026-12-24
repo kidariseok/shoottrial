@@ -1,9 +1,9 @@
 // T-135: ?scene=sound 소리 확인 화면. 모든 배경음과 효과음을 눌러서 듣는다
 import {
-  BGM_KEYS, SFX_KEYS, hasSfx, loadSfx, playBgm, playSfx, seekBgmToLoop, setSettings, startVoice,
-  type BgmKey, type SfxKey,
+  SFX_KEYS, hasSfx, loadSfx, playAmb, playBgm, playSfx, seekToLoop, setSettings, startVoice,
+  type AmbKey, type BgmKey, type SfxKey,
 } from './audio'
-import { BGM, SFX } from './data-audio'
+import { BGM, SFX, type LoopKey } from './data-audio'
 
 const BURST = 10
 const BURST_MS = 140
@@ -58,7 +58,7 @@ function missing(text = '없음'): HTMLButtonElement {
   return b
 }
 
-async function hasBgm(key: BgmKey): Promise<boolean> {
+async function hasBgm(key: LoopKey): Promise<boolean> {
   try {
     const res = await fetch(`/assets/${key}.m4a`, { method: 'HEAD' })
     // 개발 서버는 없는 파일에 index.html을 준다
@@ -74,11 +74,11 @@ export function startSoundboard(): void {
   setSettings({ bgm: true, sfx: true }) // 저장된 설정은 건드리지 않고 이 화면에서만 켠다
 
   let pan = 0
-  let playing: BgmKey | null = null
+  const playing: Record<'bgm' | 'amb', LoopKey | null> = { bgm: null, amb: null }
 
   const root = make('div', '', 'sb')
   const top = make('div', '', 'sb-top')
-  top.append(make('h1', '소리 확인'), make('p', '눌러서 듣습니다. 위치는 효과음에만 적용됩니다. 이어폰을 끼면 좌우가 잘 들립니다.'))
+  top.append(make('h1', '소리 확인'), make('p', '눌러서 듣습니다. 눈바람은 배경음과 함께 깔립니다. 위치는 효과음에만 적용됩니다.'))
 
   const pans = make('div', '', 'sb-pan')
   for (const [text, value] of [['왼쪽', -1], ['가운데', 0], ['오른쪽', 1]] as const) {
@@ -92,17 +92,21 @@ export function startSoundboard(): void {
   top.append(pans)
 
   const bgmList = make('section')
-  bgmList.append(make('h2', '배경음'))
-  const bgmButtons = new Map<BgmKey, HTMLButtonElement>()
-  const setBgm = (key: BgmKey | null): void => {
-    playing = key
-    playBgm(key)
+  bgmList.append(make('h2', '배경음과 환경음'))
+  const bgmButtons = new Map<LoopKey, HTMLButtonElement>()
+  const slotOf = (key: LoopKey): 'bgm' | 'amb' => (key.startsWith('amb_') ? 'amb' : 'bgm')
+  const toggle = (key: LoopKey, on: boolean): void => {
+    const slot = slotOf(key)
+    playing[slot] = on ? key : null
+    if (slot === 'amb') playAmb(playing.amb as AmbKey | null)
+    else playBgm(playing.bgm as BgmKey | null)
     for (const [k, b] of bgmButtons) {
-      b.textContent = k === key ? '멈춤' : '듣기'
-      b.setAttribute('aria-pressed', String(k === key))
+      const now = playing[slotOf(k)] === k
+      b.textContent = now ? '멈춤' : '듣기'
+      b.setAttribute('aria-pressed', String(now))
     }
   }
-  for (const key of BGM_KEYS) {
+  for (const key of Object.keys(BGM) as LoopKey[]) {
     const el = row(BGM[key].name, key)
     bgmList.append(el)
     void hasBgm(key).then((ok) => {
@@ -110,13 +114,11 @@ export function startSoundboard(): void {
         el.append(missing())
         return
       }
-      const play = button('듣기', `${BGM[key].name} 듣기`, () => setBgm(playing === key ? null : key))
+      const play = button('듣기', `${BGM[key].name} 듣기`, () => toggle(key, playing[slotOf(key)] !== key))
       bgmButtons.set(key, play)
       const loop = button('반복 지점', `${BGM[key].name} 반복 지점 듣기`, () => {
-        const fresh = playing !== key
-        if (fresh) setBgm(key)
-        // 방금 연 곡은 길이를 알 때까지 잠깐 기다린다
-        setTimeout(() => seekBgmToLoop(LOOP_PREVIEW_SEC), fresh ? 500 : 0)
+        toggle(key, true)
+        void seekToLoop(slotOf(key), LOOP_PREVIEW_SEC)
       })
       el.append(play, loop)
     })

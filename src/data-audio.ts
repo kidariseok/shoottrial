@@ -46,8 +46,7 @@ export const SFX = {
 } as const satisfies Record<string, SfxDef>
 export type SfxKey = keyof typeof SFX
 
-// 길게 반복하는 소리
-// ponytail: 환경음도 배경음 자리를 쓴다. 배경음과 함께 깔려면(할 일 6) 자리를 하나 더 만든다
+// 길게 반복하는 소리. amb_로 시작하면 playAmb로 배경음과 함께 깐다
 export const BGM = {
   bgm_lobby: { name: '생활관', vol: 0.35 },
   bgm_prep: { name: '웨이브 준비', vol: 0.35 },
@@ -57,13 +56,16 @@ export const BGM = {
   bgm_result: { name: '판이 끝난 뒤', vol: 0.35 },
   amb_snow: { name: '눈바람(환경음)', vol: 0.3 },
 } as const satisfies Record<string, { name: string; vol: number }>
-export type BgmKey = keyof typeof BGM
+export type LoopKey = keyof typeof BGM
+export type AmbKey = Extract<LoopKey, `amb_${string}`>
+export type BgmKey = Exclude<LoopKey, AmbKey>
 
 export const AUDIO = {
   maxSfx: 8, // docs/TECH.md §6
   cutMs: 12, // 자리를 내주는 소리를 줄이는 시간(뚝 끊기는 잡음 방지)
   bgmFadeMs: 300,
-  loopOverlapMs: 250, // 끝나기 이만큼 전에 두 번째 재생기를 켠다(켜지는 지연을 흡수)
-  loopFadeMs: 120, // 두 재생기를 바꿔치는 시간
   duck: { to: 0.4, downMs: 40, holdMs: 250, upMs: 500 },
+  // 마지막 단 압축기. 총성·폭발 한 발(최고 0.5)은 문턱(-6dB = 0.5) 아래라 그대로 지나간다
+  // trim은 압축기가 저절로 키우는 몫(이 설정에서 1.28배, 크롬에서 잰 값)을 되돌린다. 위 값을 바꾸면 다시 잰다
+  limiter: { threshold: -6, ratio: 12, knee: 6, attack: 0.003, release: 0.15, trim: 0.78 },
 } as const

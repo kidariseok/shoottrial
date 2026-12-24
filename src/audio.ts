@@ -1,9 +1,9 @@
 // docs/TECH.md §6 오디오 (음소거 OR 규칙, 백그라운드·광고 정지 및 복귀 재개)
-// 모든 소리는 Web Audio를 거친다. iOS는 HTMLMediaElement.volume을 바꿀 수 없어 배경음도 GainNode로 조절한다(근거: T-135 진행 기록)
-import { AUDIO, BGM, SFX, type BgmKey, type SfxDef, type SfxKey } from './data-audio'
+// 모든 소리는 미리 풀어서 Web Audio로 낸다. iOS는 HTMLMediaElement.volume을 바꿀 수 없다(근거: T-135 진행 기록)
+import { AUDIO, BGM, SFX, type AmbKey, type BgmKey, type LoopKey, type SfxDef, type SfxKey } from './data-audio'
 import { onPause, onResume } from './platform'
 
-export type { BgmKey, SfxKey }
+export type { AmbKey, BgmKey, SfxKey }
 export type MuteReason = 'hidden' | 'ad'
 
 export interface AudioState {
@@ -19,7 +19,6 @@ export interface AudioState {
 }
 
 export const SFX_KEYS = Object.keys(SFX) as SfxKey[]
-export const BGM_KEYS = Object.keys(BGM) as BgmKey[]
 
 const LOOP_FREQ_HZ = 440
 const LOOP_GAIN = 0.12
@@ -82,7 +81,10 @@ function getContext(): AudioContext | null {
     const Ctor =
       window.AudioContext ||
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (Ctor) ctx = new Ctor()
+    if (Ctor) {
+      ctx = new Ctor()
+      output(ctx) // 압축기를 첫 소리와 함께 만들면 그 첫 타격이 작아진다. 미리 켜 둔다
+    }
   }
   return ctx
 }
@@ -94,178 +96,190 @@ function ramp(param: AudioParam, to: number, ms: number, now: number): void {
   param.linearRampToValueAtTime(to, now + ms / 1000)
 }
 
-// ── 배경음: 같은 파일을 여는 재생기 둘을 번갈아 써서 반복 지점의 틈을 덮는다 ──
-// 통째로 풀면 90초 스테레오 곡이 30MB쯤이라 흘려 재생한다
+// 모든 소리가 지나는 마지막 단. 여러 소리가 겹쳐도 1.0을 넘어 찢어지지 않게 누른다
+let master: AudioNode | null = null
 
-interface Deck {
-  el: HTMLAudioElement
-  gain: GainNode
+function output(ac: AudioContext): AudioNode {
+  if (master) return master
+  const { threshold, ratio, knee, attack, release, trim } = AUDIO.limiter
+  const comp = ac.createDynamicsCompressor()
+  comp.threshold.value = threshold
+  comp.ratio.value = ratio
+  comp.knee.value = knee
+  comp.attack.value = attack
+  comp.release.value = release
+  const level = ac.createGain()
+  level.gain.value = trim
+  comp.connect(level).connect(ac.destination)
+  return (master = comp)
 }
-interface Song {
+
+// ── 배경음·환경음: 통째로 풀어 샘플 단위로 반복한다 ──
+// 90초 스테레오에 35MB쯤 쓴다. 자리마다 지금 곡만 들고 있고, 바꾸는 300ms 동안만 둘이다
+
+interface Loop {
   out: GainNode
   vol: number
-  decks: [Deck, Deck] // [0]이 지금 들리는 쪽
-  timer: ReturnType<typeof setTimeout> | undefined
-  stopOld: ReturnType<typeof setTimeout> | undefined
+  buffer: AudioBuffer | null
+  from: number // 반복 구간(초)
+  to: number
+  src: AudioBufferSourceNode | null // 소리가 나는 동안만 있다
+  at: number // 멈춘 위치(초). 나는 동안은 시작한 위치
+  since: number // 시작한 때(ctx.currentTime)
+  fresh: boolean // 아직 한 번도 나지 않았다
+  ready: Promise<void>
+}
+interface Slot {
+  key: LoopKey | null
+  cur: Loop | null
+  leaving: { loop: Loop; timer: ReturnType<typeof setTimeout> } | null
 }
 
-let bgmKey: BgmKey | null = null
-let song: Song | null = null
+const bgm: Slot = { key: null, cur: null, leaving: null }
+const amb: Slot = { key: null, cur: null, leaving: null }
 let duckGain: GainNode | null = null
-const leaving = new Map<Song, ReturnType<typeof setTimeout>>()
 
-function makeSong(key: BgmKey, ac: AudioContext): Song {
-  if (!duckGain) {
-    duckGain = ac.createGain()
-    duckGain.connect(ac.destination)
+// m4a 머리(moov)에 적힌 앞 빈 구간과 진짜 길이(초). AAC는 앞에 빈 구간(보통 1024샘플)이 붙고,
+// 이것을 빼고 푸는지는 브라우저가 정한다. 크롬은 뺀다(T-135 진행 기록)
+export function aacRange(data: ArrayBuffer): { skip: number; length: number } | null {
+  const v = new DataView(data)
+  const four = (s: string): number => [...s].reduce((n, c) => n * 256 + c.charCodeAt(0), 0)
+  let start = 0
+  while (start + 8 <= v.byteLength && v.getUint32(start + 4) !== four('moov')) {
+    const size = v.getUint32(start)
+    if (size < 8) return null
+    start += size
   }
-  const out = ac.createGain()
-  out.connect(duckGain)
-  const deck = (level: number): Deck => {
-    const el = new Audio(`/assets/${key}.m4a`)
-    el.preload = 'auto'
-    el.loop = true // 바꿔치기가 늦거나 막혀도 음악은 끊기지 않는다
-    const gain = ac.createGain()
-    gain.gain.value = level
-    ac.createMediaElementSource(el).connect(gain)
-    gain.connect(out)
-    return { el, gain }
+  if (start + 8 > v.byteLength) return null
+  const end = Math.min(v.byteLength, start + v.getUint32(start)) - 24
+  // 상자 이름 바로 뒤(버전 칸)의 위치
+  const body = (type: string): number => {
+    for (let i = start + 8; i < end; i++) if (v.getUint32(i) === four(type)) return i + 4
+    return -1
   }
-  const s: Song = { out, vol: BGM[key].vol, decks: [deck(1), deck(0)], timer: undefined, stopOld: undefined }
-  for (const { el } of s.decks) {
-    for (const type of ['loadedmetadata', 'seeked']) el.addEventListener(type, () => {
-      if (s.decks[0].el === el) armLoop(s)
-    })
-  }
-  return s
+  const mdhd = body('mdhd')
+  const elst = body('elst')
+  // 버전 0(32비트 칸)만 읽는다. 우리 파일은 모두 이 꼴이다
+  if (mdhd < 0 || elst < 0 || v.getUint8(mdhd) !== 0 || v.getUint8(elst) !== 0) return null
+  const rate = v.getUint32(mdhd + 12)
+  const skip = v.getInt32(elst + 12)
+  if (rate === 0 || skip < 0) return null
+  return { skip: skip / rate, length: (v.getUint32(mdhd + 16) - skip) / rate }
 }
 
-// 반복 예약을 지우고 지금 들리는 재생기 하나만 남긴다
-function settleLoop(s: Song): void {
-  clearTimeout(s.timer)
-  clearTimeout(s.stopOld)
-  s.timer = s.stopOld = undefined
-  const [cur, next] = s.decks
-  next.el.pause()
-  cur.gain.gain.cancelScheduledValues(0)
-  next.gain.gain.cancelScheduledValues(0)
-  cur.gain.gain.value = 1
-  next.gain.gain.value = 0
-}
-
-function haltSong(s: Song): void {
-  settleLoop(s)
-  s.decks[0].el.pause()
-}
-
-function armLoop(s: Song): void {
-  clearTimeout(s.timer)
-  s.timer = undefined
-  const { el } = s.decks[0]
-  if (s !== song || el.paused || !Number.isFinite(el.duration)) return
-  const wait = (el.duration - el.currentTime) * 1000 - AUDIO.loopOverlapMs
-  s.timer = setTimeout(() => {
-    // 긴 타이머는 재생 위치와 어긋날 수 있어 가까이 와서 한 번 더 잰다
-    const left = (el.duration - el.currentTime) * 1000 - AUDIO.loopOverlapMs
-    if (left > 20) armLoop(s)
-    else swapDecks(s)
-  }, Math.max(0, wait))
-}
-
-function swapDecks(s: Song): void {
-  s.timer = undefined
-  const [cur, next] = s.decks
-  next.el.currentTime = 0
-  next.el.play().then(
-    () => {
-      if (s !== song || !ctx || cur.el.paused || next.el.paused) return
-      s.decks = [next, cur]
-      ramp(next.gain.gain, 1, AUDIO.loopFadeMs, ctx.currentTime)
-      ramp(cur.gain.gain, 0, AUDIO.loopFadeMs, ctx.currentTime)
-      clearTimeout(s.stopOld)
-      s.stopOld = setTimeout(() => {
-        s.stopOld = undefined
-        cur.el.pause()
-      }, AUDIO.loopFadeMs + 30)
-      armLoop(s)
-    },
-    () => {
-      // 두 번째 재생기가 막히면 el.loop가 처음으로 돌린다. 다음 바퀴에 다시 해 본다
-      if (s !== song || cur.el.paused) return
-      clearTimeout(s.timer)
-      s.timer = setTimeout(() => armLoop(s), AUDIO.loopOverlapMs * 2)
-    }
-  )
-}
-
-function dropLeaving(): void {
-  for (const [s, timer] of leaving) {
-    clearTimeout(timer)
-    closeSong(s)
-  }
-  leaving.clear()
-}
-
-function closeSong(s: Song): void {
-  haltSong(s)
-  s.out.disconnect()
-  for (const { el } of s.decks) {
-    el.removeAttribute('src') // 버퍼를 놓아 준다
-    el.load()
+async function loadLoop(slot: Slot, loop: Loop, key: LoopKey, ac: AudioContext): Promise<void> {
+  try {
+    const res = await fetch(`/assets/${key}.m4a`)
+    const data = await res.arrayBuffer()
+    if (!res.ok || slot.cur !== loop) return
+    const range = aacRange(data) // 풀면 data가 비므로 먼저 읽는다
+    const buffer = await ac.decodeAudioData(data)
+    if (slot.cur !== loop) return // 푸는 동안 곡이 바뀌었다
+    if (range) {
+      const kept = buffer.duration - range.length > range.skip / 2 // 빈 구간을 빼지 않고 풀었다
+      loop.from = kept ? range.skip : 0
+      loop.to = Math.min(buffer.duration, loop.from + range.length)
+    } else loop.to = buffer.duration
+    loop.at = loop.from
+    loop.buffer = buffer
+    syncSlot(slot)
+  } catch {
+    // 파일이 없거나 풀지 못하면 조용히 넘어간다
   }
 }
 
-// 현재 배경음을 음소거 상태에 맞춰 멈추거나 잇는다
-function syncBgm(): void {
+function startLoop(loop: Loop, ac: AudioContext): void {
+  const src = ac.createBufferSource()
+  src.buffer = loop.buffer
+  src.loop = true
+  src.loopStart = loop.from
+  src.loopEnd = loop.to
+  src.connect(loop.out)
+  src.start(0, loop.at)
+  loop.src = src
+  loop.since = ac.currentTime
+  if (!loop.fresh) return
+  loop.fresh = false
+  loop.out.gain.value = 0
+  ramp(loop.out.gain, loop.vol, AUDIO.bgmFadeMs, ac.currentTime)
+}
+
+function stopLoop(loop: Loop): void {
+  if (!loop.src || !ctx) return
+  const span = loop.to - loop.from
+  loop.at = loop.from + ((loop.at - loop.from + ctx.currentTime - loop.since) % span)
+  loop.src.stop()
+  loop.src.disconnect()
+  loop.src = null
+  loop.out.gain.cancelScheduledValues(0)
+  loop.out.gain.value = loop.vol
+}
+
+function dropLeaving(slot: Slot): void {
+  if (!slot.leaving) return
+  clearTimeout(slot.leaving.timer)
+  stopLoop(slot.leaving.loop)
+  slot.leaving.loop.out.disconnect()
+  slot.leaving = null
+}
+
+// 음소거 상태에 맞춰 멈추거나 멈춘 곳부터 잇는다
+function syncSlot(slot: Slot): void {
+  const loop = slot.cur
   if (isBgmMuted()) {
-    dropLeaving()
-    if (song) {
-      haltSong(song)
-      song.out.gain.cancelScheduledValues(0)
-      song.out.gain.value = song.vol
+    dropLeaving(slot)
+    if (loop) stopLoop(loop)
+  } else if (loop?.buffer && !loop.src && ctx) startLoop(loop, ctx)
+}
+
+function playLoop(slot: Slot, key: LoopKey | null): void {
+  if (key === slot.key) return
+  slot.key = key
+  dropLeaving(slot)
+  const old = slot.cur
+  slot.cur = null
+  if (old?.src && ctx) {
+    ramp(old.out.gain, 0, AUDIO.bgmFadeMs, ctx.currentTime)
+    slot.leaving = { loop: old, timer: setTimeout(() => dropLeaving(slot), AUDIO.bgmFadeMs) }
+  } else old?.out.disconnect()
+
+  if (key === null || typeof fetch === 'undefined') return
+  const ac = getContext()
+  if (!ac) return
+  const out = ac.createGain()
+  if (slot === bgm) {
+    if (!duckGain) {
+      duckGain = ac.createGain()
+      duckGain.connect(output(ac))
     }
-    return
+    out.connect(duckGain)
+  } else out.connect(output(ac))
+  const loop: Loop = {
+    out, vol: BGM[key].vol, buffer: null, from: 0, to: 0, src: null, at: 0, since: 0, fresh: true,
+    ready: Promise.resolve(),
   }
-  const s = song
-  if (!s || !s.decks[0].el.paused) return
-  // 자동재생이 막히면 조용히 넘어가고 다음 터치에서 다시 시도한다
-  s.decks[0].el.play().then(() => armLoop(s), () => {})
+  slot.cur = loop
+  loop.ready = loadLoop(slot, loop, key, ac)
 }
 
 export function playBgm(key: BgmKey | null): void {
-  if (key === bgmKey) return
-  bgmKey = key
-  dropLeaving()
+  playLoop(bgm, key)
+}
 
-  const old = song
-  song = null
-  if (old) {
-    if (isBgmMuted() || !ctx) closeSong(old)
-    else {
-      settleLoop(old)
-      ramp(old.out.gain, 0, AUDIO.bgmFadeMs, ctx.currentTime)
-      leaving.set(
-        old,
-        setTimeout(() => {
-          leaving.delete(old)
-          closeSong(old)
-        }, AUDIO.bgmFadeMs)
-      )
-    }
-  }
-  if (key === null || typeof Audio === 'undefined') return
-  const ac = getContext()
-  if (!ac) return
-  song = makeSong(key, ac)
-  song.out.gain.value = isBgmMuted() ? song.vol : 0
-  if (!isBgmMuted()) ramp(song.out.gain, song.vol, AUDIO.bgmFadeMs, ac.currentTime)
-  syncBgm()
+// 배경음과 함께 깔리는 환경음. 음소거 규칙은 배경음과 같고, 폭발 때 낮아지지 않는다
+export function playAmb(key: AmbKey | null): void {
+  playLoop(amb, key)
 }
 
 // 소리 확인 화면용: 끝나기 sec초 전으로 옮겨 반복 지점을 바로 듣는다
-export function seekBgmToLoop(sec: number): void {
-  const el = song?.decks[0].el
-  if (el && Number.isFinite(el.duration)) el.currentTime = Math.max(0, el.duration - sec)
+export async function seekToLoop(slotName: 'bgm' | 'amb', sec: number): Promise<void> {
+  const slot = slotName === 'bgm' ? bgm : amb
+  const loop = slot.cur
+  await loop?.ready
+  if (!loop?.buffer || slot.cur !== loop) return
+  stopLoop(loop)
+  loop.at = Math.max(loop.from, loop.to - sec)
+  syncSlot(slot)
 }
 
 function duckBgm(ac: AudioContext): void {
@@ -281,7 +295,8 @@ function duckBgm(ac: AudioContext): void {
 // 설정·백그라운드·광고 상태를 모든 소리에 적용한다
 function syncAudio(): void {
   if (isSfxMuted()) for (const v of [...voices]) v.stop()
-  syncBgm()
+  syncSlot(bgm)
+  syncSlot(amb)
   if (flagHidden || flagAd) void ctx?.suspend().catch(() => {})
   else void ctx?.resume().catch(() => {}) // 멈추는 중일 수 있어 상태를 보지 않고 부른다
   syncLoopNode()
@@ -316,7 +331,8 @@ function retryOnTouch(): void {
   if (flagHidden || flagAd) return
   // iOS는 전화 등으로 'interrupted'가 되기도 한다
   if (ctx && ctx.state !== 'running') void ctx.resume().catch(() => {})
-  syncBgm()
+  syncSlot(bgm)
+  syncSlot(amb)
 }
 
 export function initAudio(settings?: { bgm: boolean; sfx: boolean }): void {
@@ -467,7 +483,7 @@ export function startVoice(key: SfxKey, variant: number, { pan = 0, gain = 1 }: 
   level.gain.value = def.vol * gain
   const panner = ac.createStereoPanner()
   panner.pan.value = Math.max(-1, Math.min(1, pan))
-  src.connect(level).connect(panner).connect(ac.destination)
+  src.connect(level).connect(panner).connect(output(ac))
 
   const voice: Voice = {
     prio: def.prio,

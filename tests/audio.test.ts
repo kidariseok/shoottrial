@@ -1,6 +1,6 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AUDIO, BGM, SFX } from '../src/data-audio'
+import { AUDIO, BGM, SFX, type LoopKey } from '../src/data-audio'
 
 vi.mock('../src/platform', () => ({ onPause: vi.fn(), onResume: vi.fn() }))
 
@@ -50,12 +50,21 @@ class FakeNode {
   }
 }
 
+interface FakeBuffer { file: string; duration: number }
+
 class FakeSource extends FakeNode {
-  buffer: { file: string } | null = null
+  buffer: FakeBuffer | null = null
   playbackRate = new FakeParam()
   onended: (() => void) | null = null
   stoppedAt: number | null = null
-  start() {
+  loop = false
+  loopStart = 0
+  loopEnd = 0
+  offset = 0
+  out: FakeNode | null = null
+  start(_when = 0, offset = 0) {
+    this.offset = offset
+    this.out = this.to as FakeNode
     sources.push(this)
   }
   stop(t = 0) {
@@ -79,61 +88,39 @@ class FakeContext {
   createGain() { return new FakeNode() }
   createStereoPanner() { return new FakeNode() }
   createBufferSource() { return new FakeSource() }
-  createMediaElementSource(el: FakeAudio) { return (el.node = new FakeNode()) }
-  decodeAudioData(file: string) {
-    return broken.has(file) ? Promise.reject(new Error('풀 수 없음')) : Promise.resolve({ file })
+  createDynamicsCompressor() {
+    const p = () => new FakeParam()
+    return Object.assign(new FakeNode(), { threshold: p(), ratio: p(), knee: p(), attack: p(), release: p() })
   }
-}
-
-class FakeAudio extends EventTarget {
-  loop = false
-  preload = ''
-  duration = 10
-  paused = true
-  played = 0
-  node!: FakeNode
-  private at = 0
-  private since = 0
-  constructor(public src: string) {
-    super()
-    made.push(this)
-  }
-  get currentTime() { return this.paused ? this.at : this.at + sec() - this.since }
-  set currentTime(v: number) { this.at = v; this.since = sec() }
-  play() {
-    this.played += 1
-    if (playBlocked) return Promise.reject(new Error('재생 거절'))
-    if (this.paused) { this.since = sec(); this.paused = false }
-    return Promise.resolve()
-  }
-  pause() { this.at = this.currentTime; this.paused = true }
-  removeAttribute() {}
-  load() {}
-  /** 스피커로 나가는 크기(교대용 × 곡 페이드 × 폭발 때 낮추기) */
-  get level() {
-    if (this.paused) return 0
-    const deck = this.node.to as FakeNode
-    const out = deck.to as FakeNode
-    return deck.gain.value * out.gain.value * ((out.to as FakeNode | null)?.gain.value ?? 0)
+  async decodeAudioData(data: ArrayBuffer): Promise<FakeBuffer> {
+    const file = new TextDecoder().decode(data)
+    await decoding[file]
+    if (broken.has(file)) throw new Error('풀 수 없음')
+    return { file, duration: 10 }
   }
 }
 
 let audio: typeof import('../src/audio')
-let made: FakeAudio[]
+let decoding: Record<string, Promise<void>> // 푸는 데 오래 걸리는 파일
 let sources: FakeSource[]
 let context: FakeContext
 let missing: Set<string>
 let broken: Set<string>
-let playBlocked: boolean
 let resumeBlocked: boolean
 let listeners: Record<string, () => void>
 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 const touch = () => { listeners.pointerdown!(); listeners.pointerup!() }
-const song = (key: string) => made.filter((el) => el.src === `/assets/${key}.m4a`)
-const level = (key: string) => song(key).reduce((sum, el) => sum + el.level, 0)
-const playing = (key: string) => song(key).some((el) => !el.paused)
-const alive = () => sources.filter((s) => s.stoppedAt === null)
+const loops = (key: string) => sources.filter((s) => s.loop && s.file === key)
+const playing = (key: string) => loops(key).filter((s) => s.stoppedAt === null).length
+/** 마지막 단으로 들어가는 크기(곡 페이드 × 폭발 때 낮추기) */
+const level = (key: string) =>
+  loops(key).reduce((sum, s) => {
+    if (s.stoppedAt !== null || context.state !== 'running') return sum
+    const bus = s.out!.to as FakeNode
+    return sum + s.out!.gain.value * ('threshold' in bus ? 1 : bus.gain.value)
+  }, 0)
+const alive = () => sources.filter((s) => !s.loop && s.stoppedAt === null)
 
 async function boot(): Promise<void> {
   vi.resetModules()
@@ -143,17 +130,16 @@ async function boot(): Promise<void> {
 }
 
 beforeEach(async () => {
-  made = []
   sources = []
   missing = new Set()
   broken = new Set()
-  playBlocked = resumeBlocked = false
+  resumeBlocked = false
+  decoding = {}
   listeners = {}
   vi.useFakeTimers()
-  vi.stubGlobal('Audio', FakeAudio)
   vi.stubGlobal('fetch', (url: string) => {
     const file = url.replace('/assets/', '').replace('.m4a', '')
-    return Promise.resolve({ ok: !missing.has(file), arrayBuffer: () => Promise.resolve(file) })
+    return Promise.resolve({ ok: !missing.has(file), arrayBuffer: () => Promise.resolve(new TextEncoder().encode(file).buffer) })
   })
   vi.stubGlobal('window', {
     AudioContext: FakeContext,
@@ -167,6 +153,7 @@ beforeEach(async () => {
 afterEach(() => {
   audio.mute('hidden')
   audio.playBgm(null)
+  audio.playAmb(null)
   expect(audio.getAudioState().activeSfx).toBe(0)
   expect(vi.getTimerCount()).toBe(0)
   vi.restoreAllMocks()
@@ -195,16 +182,18 @@ describe('소리 표', () => {
   })
 })
 
+const vol = (key: LoopKey) => BGM[key].vol
+
 describe('playBgm', () => {
   it('서서히 커지고, 같은 키는 다시 시작하지 않는다', async () => {
     audio.playBgm('bgm_lobby')
     await wait(150)
-    expect(level('bgm_lobby')).toBeCloseTo(BGM.bgm_lobby.vol / 2)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby') / 2)
     audio.playBgm('bgm_lobby')
-    expect(made).toHaveLength(2)
-    expect(made[0]!.played).toBe(1)
     await wait(150)
-    expect(level('bgm_lobby')).toBeCloseTo(BGM.bgm_lobby.vol)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby'))
+    expect(loops('bgm_lobby')).toHaveLength(1)
+    expect(loops('bgm_lobby')[0]).toMatchObject({ loopStart: 0, loopEnd: 10, offset: 0 })
   })
 
   it('다른 키는 이전 곡을 페이드 후 멈춘다', async () => {
@@ -212,11 +201,11 @@ describe('playBgm', () => {
     await wait(300)
     audio.playBgm('bgm_defcon2')
     await wait(150)
-    expect(level('bgm_lobby')).toBeCloseTo(BGM.bgm_lobby.vol / 2)
-    expect(level('bgm_defcon2')).toBeCloseTo(BGM.bgm_defcon2.vol / 2)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby') / 2)
+    expect(level('bgm_defcon2')).toBeCloseTo(vol('bgm_defcon2') / 2)
     await wait(150)
-    expect(playing('bgm_lobby')).toBe(false)
-    expect(level('bgm_defcon2')).toBeCloseTo(BGM.bgm_defcon2.vol)
+    expect(playing('bgm_lobby')).toBe(0)
+    expect(level('bgm_defcon2')).toBeCloseTo(vol('bgm_defcon2'))
   })
 
   it('null 이면 페이드 후 정지하고 다시 복귀하지 않는다', async () => {
@@ -227,24 +216,97 @@ describe('playBgm', () => {
     audio.mute('ad')
     audio.unmute('ad')
     touch()
-    expect(playing('bgm_lobby')).toBe(false)
-    expect(made[0]!.played).toBe(1)
+    await wait(0)
+    expect(playing('bgm_lobby')).toBe(0)
+    expect(loops('bgm_lobby')).toHaveLength(1)
   })
 
-  it.each(mutes)('%s 때 페이드 중인 이전 곡과 현재 곡을 즉시 멈추고, 풀리면 현재 곡만 잇는다', async (reason) => {
+  it('푸는 동안 곡이 또 바뀌면 늦게 풀린 옛 곡은 나오지 않는다', async () => {
+    let slow = () => {}
+    decoding.bgm_lobby = new Promise((r) => { slow = r })
+    audio.playBgm('bgm_lobby')
+    await wait(50)
+    audio.playBgm('bgm_defcon2')
+    await wait(500)
+    slow()
+    await wait(500)
+    expect(loops('bgm_lobby')).toHaveLength(0)
+    expect(playing('bgm_defcon2')).toBe(1)
+    // 갔다가 돌아와도 새로 부른 쪽 하나만 난다
+    let slower = () => {}
+    decoding.bgm_defcon1 = new Promise((r) => { slower = r })
+    audio.playBgm('bgm_defcon1')
+    await wait(10)
+    audio.playBgm('bgm_defcon2')
+    audio.playBgm('bgm_defcon1')
+    slower()
+    await wait(500)
+    expect([playing('bgm_defcon1'), playing('bgm_defcon2')]).toEqual([1, 0])
+    // 끈 뒤에 풀려도 나지 않는다
+    let last = () => {}
+    decoding.bgm_boss = new Promise((r) => { last = r })
+    audio.playBgm('bgm_boss')
+    await wait(10)
+    audio.playBgm(null)
+    last()
+    await wait(500)
+    expect(loops('bgm_boss')).toHaveLength(0)
+  })
+
+  it('푸는 동안 음소거되면 나지 않다가, 풀리면 처음부터 난다', async () => {
+    audio.playBgm('bgm_lobby')
+    audio.mute('ad')
+    await wait(500)
+    expect(loops('bgm_lobby')).toHaveLength(0)
+    audio.unmute('ad')
+    expect(playing('bgm_lobby')).toBe(1)
+    expect(loops('bgm_lobby')[0]!.offset).toBe(0)
+  })
+
+  it('없거나 풀지 못한 곡은 조용히 넘어가고 다음 곡은 난다', async () => {
+    missing.add('bgm_prep')
+    broken.add('bgm_boss')
+    audio.playBgm('bgm_prep')
+    await wait(10)
+    audio.playBgm('bgm_boss')
+    await wait(10)
+    touch()
+    expect(sources).toHaveLength(0)
+    audio.playBgm('bgm_lobby')
+    await wait(10)
+    expect(playing('bgm_lobby')).toBe(1)
+  })
+
+  it.each(mutes)('%s 때 페이드 중인 이전 곡과 현재 곡을 즉시 멈추고, 풀리면 현재 곡만 멈춘 곳부터 잇는다', async (reason) => {
     audio.playBgm('bgm_lobby')
     await wait(120)
     audio.playBgm('bgm_defcon2')
+    await wait(13_500) // 한 바퀴(10초)를 넘긴 뒤에도 자리를 안다
+    audio.playBgm('bgm_defcon1')
     await wait(60)
-    const at = song('bgm_defcon2')[0]!.currentTime
+    audio.playBgm('bgm_defcon2')
+    await wait(60)
     muteBy(reason)
-    expect(made.every((el) => el.paused)).toBe(true)
+    expect(sources.every((s) => s.stoppedAt !== null)).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
     await wait(1000)
     unmuteBy(reason)
-    expect(playing('bgm_lobby')).toBe(false)
-    expect(level('bgm_defcon2')).toBeCloseTo(BGM.bgm_defcon2.vol)
-    expect(song('bgm_defcon2')[0]!.currentTime).toBeCloseTo(at) // 처음부터가 아니라 멈춘 곳부터
+    expect(playing('bgm_defcon1')).toBe(0)
+    expect(level('bgm_defcon2')).toBeCloseTo(vol('bgm_defcon2'))
+    expect(loops('bgm_defcon2').at(-1)!.offset).toBeCloseTo(0.06)
+  })
+
+  it('한 바퀴를 넘긴 뒤 음소거해도 멈춘 곳부터 잇는다', async () => {
+    audio.playBgm('bgm_lobby')
+    await wait(13_500)
+    for (const at of [3.5, 5.5]) {
+      audio.mute('hidden')
+      await wait(5000)
+      audio.unmute('hidden')
+      expect(loops('bgm_lobby').at(-1)!.offset).toBeCloseTo(at)
+      await wait(2000)
+    }
+    expect(playing('bgm_lobby')).toBe(1)
   })
 
   it.each(['hidden', 'ad'] as const)('%s 먼저 해제해도 나머지 조건 해제까지 기다린다', async (first) => {
@@ -256,10 +318,10 @@ describe('playBgm', () => {
     expect(context.state).toBe('suspended')
     audio.unmute(first)
     touch()
-    expect(playing('bgm_lobby')).toBe(false)
+    expect(playing('bgm_lobby')).toBe(0)
     expect(context.state).toBe('suspended')
     audio.unmute(last)
-    expect(playing('bgm_lobby')).toBe(true)
+    expect(playing('bgm_lobby')).toBe(1)
     expect(context.state).toBe('running')
   })
 
@@ -269,10 +331,10 @@ describe('playBgm', () => {
     audio.playBgm('bgm_defcon2')
     await wait(60)
     audio.playBgm('bgm_defcon1')
-    expect(playing('bgm_lobby')).toBe(false)
+    expect(playing('bgm_lobby')).toBe(0)
     await wait(300)
-    expect(playing('bgm_defcon2')).toBe(false)
-    expect(level('bgm_defcon1')).toBeCloseTo(BGM.bgm_defcon1.vol)
+    expect(playing('bgm_defcon2')).toBe(0)
+    expect(level('bgm_defcon1')).toBeCloseTo(vol('bgm_defcon1'))
   })
 
   it('음소거 중 곡을 바꾸면 마지막 곡만 복귀한다', async () => {
@@ -281,24 +343,25 @@ describe('playBgm', () => {
     audio.mute('ad')
     audio.playBgm('bgm_defcon2')
     audio.playBgm('bgm_defcon1')
-    expect(made.every((el) => el.paused)).toBe(true)
+    await wait(10)
+    expect(sources.every((s) => s.stoppedAt !== null)).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
     audio.unmute('ad')
-    expect(['bgm_lobby', 'bgm_defcon2', 'bgm_defcon1'].map(playing)).toEqual([false, false, true])
-    expect(song('bgm_defcon2')[0]!.played).toBe(0)
+    expect(['bgm_lobby', 'bgm_defcon2', 'bgm_defcon1'].map(playing)).toEqual([0, 0, 1])
+    expect(loops('bgm_defcon2')).toHaveLength(0)
   })
 
-  it('자동재생 거절 후 첫 터치에서 재시도하고, 재생 중이면 다시 부르지 않는다', async () => {
-    playBlocked = true
+  it('소리 허가 전에 부른 곡은 첫 터치에서 나고, 다시 터치해도 겹치지 않는다', async () => {
+    context.state = 'suspended'
+    resumeBlocked = true
     audio.playBgm('bgm_lobby')
-    await wait(0)
-    expect(playing('bgm_lobby')).toBe(false)
-    playBlocked = false
+    await wait(500)
+    expect(level('bgm_lobby')).toBe(0)
+    resumeBlocked = false
     touch()
-    expect(playing('bgm_lobby')).toBe(true)
-    const played = made[0]!.played
     touch()
-    expect(made[0]!.played).toBe(played)
+    expect(level('bgm_lobby')).toBeGreaterThan(0)
+    expect(loops('bgm_lobby')).toHaveLength(1)
   })
 
   it('null 전환 뒤 페이드 중인 곡도 즉시 음소거한다', async () => {
@@ -306,7 +369,7 @@ describe('playBgm', () => {
     await wait(300)
     audio.playBgm(null)
     audio.mute('hidden')
-    expect(playing('bgm_lobby')).toBe(false)
+    expect(playing('bgm_lobby')).toBe(0)
     expect(vi.getTimerCount()).toBe(0)
   })
 
@@ -319,47 +382,60 @@ describe('playBgm', () => {
     audio.unmute('hidden')
     audio.unmute('ad')
     touch()
-    expect(playing('bgm_lobby')).toBe(false)
+    expect(playing('bgm_lobby')).toBe(0)
     expect(audio.playSfx('sfx_boom')).toBe(false)
   })
 })
 
-describe('배경음 반복 지점', () => {
-  it('끝나기 전에 두 번째 재생기로 넘기고 소리가 비지 않는다', async () => {
+describe('환경음', () => {
+  it('배경음과 함께 깔리고, 곡을 바꿔도 그대로이며, 음소거는 같이 따른다', async () => {
     audio.playBgm('bgm_lobby')
-    await wait(9000)
-    for (let round = 0; round < 3; round++) {
-      for (let ms = 0; ms < 9750; ms += 10) {
-        await wait(10)
-        expect(level('bgm_lobby')).toBeGreaterThan(BGM.bgm_lobby.vol * 0.95)
-      }
+    audio.playAmb('amb_snow')
+    await wait(400)
+    expect(level('bgm_lobby')).toBeCloseTo(vol('bgm_lobby'))
+    expect(level('amb_snow')).toBeCloseTo(vol('amb_snow'))
+    audio.playBgm('bgm_defcon2')
+    audio.playAmb('amb_snow')
+    await wait(400)
+    expect(loops('amb_snow')).toHaveLength(1)
+    for (const reason of mutes) {
+      muteBy(reason)
+      expect([playing('amb_snow'), playing('bgm_defcon2')]).toEqual([0, 0])
+      unmuteBy(reason)
+      expect([playing('amb_snow'), playing('bgm_defcon2')]).toEqual([1, 1])
     }
-    const [a, b] = song('bgm_lobby')
-    expect([a!.played, b!.played]).toEqual([2, 2])
-    expect(song('bgm_lobby').filter((el) => !el.paused)).toHaveLength(1)
-  })
-
-  it('넘기는 도중 음소거해도 하나만 이어지고 다음 반복도 된다', async () => {
-    audio.playBgm('bgm_lobby')
-    await wait(9800)
-    expect(song('bgm_lobby').every((el) => !el.paused)).toBe(true)
-    audio.mute('hidden')
-    expect(vi.getTimerCount()).toBe(0)
-    audio.unmute('hidden')
-    await wait(0)
-    expect(song('bgm_lobby').filter((el) => !el.paused)).toHaveLength(1)
-    expect(level('bgm_lobby')).toBeCloseTo(BGM.bgm_lobby.vol)
-    await wait(10000)
-    expect(level('bgm_lobby')).toBeGreaterThan(BGM.bgm_lobby.vol * 0.95)
-  })
-
-  it('두 번째 재생기가 막혀도 첫 재생기가 혼자 돈다', async () => {
-    audio.playBgm('bgm_lobby')
+    audio.playAmb(null)
     await wait(300)
-    playBlocked = true
-    await wait(12000)
-    expect(made[0]!.loop).toBe(true)
-    expect(level('bgm_lobby')).toBeCloseTo(BGM.bgm_lobby.vol)
+    expect([playing('amb_snow'), playing('bgm_defcon2')]).toEqual([0, 1])
+  })
+})
+
+describe('AAC 앞 빈 구간', () => {
+  const head = () => {
+    const buf = readFileSync('public/assets/bgm_lobby.m4a')
+    return buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer
+  }
+
+  it('실제 m4a 머리에서 앞 빈 구간과 길이를 읽고, 모르는 파일은 null이다', () => {
+    const range = audio.aacRange(head())!
+    expect(range.skip).toBeGreaterThan(0)
+    expect(range.skip).toBeLessThan(0.1)
+    expect(range.length).toBeGreaterThan(20)
+    expect(audio.aacRange(new ArrayBuffer(0))).toBeNull()
+    expect(audio.aacRange(new TextEncoder().encode('<!doctype html><html>').buffer as ArrayBuffer)).toBeNull()
+  })
+
+  it.each([['빼고 푼', false], ['남기고 푼', true]] as const)('브라우저가 빈 구간을 %s 경우 모두 같은 소리만 반복한다', async (_, kept) => {
+    const data = head()
+    const { skip, length } = audio.aacRange(data)!
+    vi.stubGlobal('fetch', () => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(data) }))
+    context.decodeAudioData = () => Promise.resolve({ file: 'bgm_lobby', duration: length + (kept ? skip : 0) })
+    audio.playBgm('bgm_lobby')
+    await wait(10)
+    const [src] = loops('bgm_lobby')
+    expect(src!.loopStart).toBeCloseTo(kept ? skip : 0, 6)
+    expect(src!.offset).toBeCloseTo(kept ? skip : 0, 6)
+    expect(src!.loopEnd - src!.loopStart).toBeCloseTo(length, 6)
   })
 })
 
