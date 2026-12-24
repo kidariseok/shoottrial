@@ -1647,3 +1647,4 @@ body { height: 100dvh; }
 .squad-advice p { margin: 0; }
 .squad-gap.warn { color: var(--gold-bright); font-weight: 700; }
 .squad-rec { min-height: 52px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.modal-header { word-break: keep-all; }

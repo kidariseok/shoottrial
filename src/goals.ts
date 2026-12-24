@@ -46,7 +46,7 @@ export function waveAdvice(wave: number, unlocked: readonly CardKey[], squad: re
     const card = answer(enemy, unlocked)
     if (card) {
       const who = josa(CARDS[card].name, '이', '가')
-      const todo = squad.includes(card) ? `${SOLDIER_INTRO[card].spot}에 세우세요.` : '출전 편성에 넣어 보세요.'
+      const todo = squad.includes(card) ? `${SOLDIER_INTRO[card].spot}에 세우세요.` : '생활관에서 전투 투입을 눌러 편성에 넣어 보세요.'
       return `${josa(name, '은', '는')} ${who} 잘 잡습니다. ${todo}`
     }
     if (AIMING.includes(enemy)) return `${josa(name, '이', '가')} 조준하면 바로 누르세요. 공격이 끊깁니다.`
