@@ -1,7 +1,7 @@
 // 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
-// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "orders": ["ap"](처음부터 가짐)
+// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐)
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
 import { start, stop, page } from './cdp.mjs'
 import { writeFileSync } from 'node:fs'
@@ -12,6 +12,7 @@ async function run(o) {
   const { CARDS, LAYOUT, RANKS, SPECIALTIES } = D
   const s = window.__S, C = LAYOUT.cols, R = LAYOUT.deployRows
   delete s.unlockNext
+  if (!o.unlocked) { const first = (await import('/src/save.ts')).defaultSave().unlocked; s.unlocked = first; s.sv.unlocked = first; s.pool = first; refill(s.store, first); s.syncShop() } // 앞 판의 결과 저장이 늦게 써져 해금이 다음 판으로 새지 않게 매판 처음 카드로 되돌린다
   if (o.unlocked) { s.unlockNext = () => {} /* 카드 목록을 정한 조건에는 5웨이브 해금이 새 카드를 섞지 않는다 */; s.unlocked = o.unlocked; s.pool = o.unlocked; refill(s.store, s.pool); s.syncShop() }
   let rs = o.seed * 7 + 1; const rnd = () => { rs = (rs * 1103515245 + 12345) & 0x7fffffff; return rs / 0x7fffffff }
   const SPEC = { rifle: 'A', sniper: 'B', blower: 'A', cook: 'A', miner: 'A', chem: 'A', medic: 'A', mortar: 'A', antitank: 'A', signal: 'A', mg: 'A', engineer: 'A' }
@@ -41,8 +42,8 @@ async function run(o) {
   const count = (c) => units().filter((u) => u.unit.card === c).length
   const score = (c) => { // 똑똑한 봇: 역할을 섞고 합성 가능한 카드를 우선
     if (o.mode !== 'smart') return -CARDS[c].cost
-    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 5.5, engineer: 4.5 }[c]
-    const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1 }[c]
+    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
+    const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1, ...o.cap }[c]
     const twin = units().some((u) => u.unit.card === c && u.unit.rank === 1)
     if (cap && count(c) >= cap && !twin) return -99
     return base + (twin ? 2 : 0) - count(c) * 0.3 }
@@ -126,7 +127,7 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'SPECIALTIES']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))
