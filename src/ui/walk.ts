@@ -115,7 +115,11 @@ const L = {
 }
 
 // 비상 방송(사용자 확정 문구). 6초마다 다음 줄
+// 전역한 뒤에는 비상을 푼다: 붉은 등을 끄고 따뜻한 빛을 깔고, 방송도 바뀐다
+const peace = (): boolean => !!getLobbySave().discharged
+const PEACE = { lines: ['종전 뒤 첫 밤이다. 오늘은 모두 푹 자도 좋다.', '식당에서 알린다. 내일 아침은 박취사 특식이다.', '지난 전선은 훈련으로 남는다. 언제든 다시 설 수 있다.'], light: 0xffc27a, alpha: 0.06, text: '#ffe3b0', bar: 0xe8c35a, lamp: 0x5b6a4a }
 const broadcast = (): readonly string[] => {
+  if (peace()) return PEACE.lines
   const { name, order } = nowFront()
   return [`전 장병은 전투 투입하라. ${name} 방면 북방연합군 침투.`, '비상 소집. 전 장병은 즉시 방어 위치로.', `현 시간부로 데프콘 2 발령. ${order}.`]
 }
@@ -167,6 +171,8 @@ export class WalkScene extends Scene {
   private wasd: Record<string, Input.Keyboard.Key> | null = null
   private alarmOn = true
   private tint!: GameObjects.Rectangle
+  private bulbs: GameObjects.Arc[] = []
+  private bcastEdge!: GameObjects.Rectangle
   private lamps: GameObjects.Arc[] = []
   private bcastText!: GameObjects.Text
   private bcastIdx = 0
@@ -210,6 +216,7 @@ export class WalkScene extends Scene {
     this.stickDir = { x: 0, y: 0 }
     this.alarmOn = loadAlarmFx()
     this.lamps = []
+    this.bulbs = []
     this.trainDots = []
     this.wasOpen = false
 
@@ -768,11 +775,12 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     this.tint = this.add.rectangle(0, 0, W, this.scale.height, 0xff1e1e, 0).setOrigin(0, 0).setDepth(800)
     for (const x of [34, W - 34]) {
       this.lamps.push(this.add.circle(x, this.hudBottom + 66, 62, 0xff2a1a, 0).setDepth(801).setBlendMode(BlendModes.ADD))
-      this.add.circle(x, this.hudBottom + 66, 12, 0xff3b2a).setDepth(802).setStrokeStyle(3, 0x3a1410)
+      this.bulbs.push(this.add.circle(x, this.hudBottom + 66, 12, 0xff3b2a).setDepth(802).setStrokeStyle(3, 0x3a1410))
     }
     const bar = this.add.container(0, this.hudBottom + barGap).setDepth(920)
     bar.add(this.add.rectangle(0, 0, W, 44, 0x10151a, 0.88).setOrigin(0, 0))
-    bar.add(this.add.rectangle(0, 0, 6, 44, 0xe0412f).setOrigin(0, 0))
+    this.bcastEdge = this.add.rectangle(0, 0, 6, 44, 0xe0412f).setOrigin(0, 0)
+    bar.add(this.bcastEdge)
     this.bcastText = this.add.text(20, 22, broadcast()[0]!, { fontFamily: FONT, fontSize: '21px', color: '#ffb3a6' }).setOrigin(0, 0.5)
     bar.add(this.bcastText)
     this.bcastIdx = 0
@@ -780,9 +788,20 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
   }
 
   private updateAlarm(time: number, panelOpen: boolean): void {
-    this.tint.setFillStyle(0xff1e1e, pulseAlpha(time, PULSE_MS, PULSE_MAX) * (panelOpen ? 0.5 : 1))
-    // 두 램프는 서로 반대 위상(반주기 차이)으로 켜진다
-    this.lamps.forEach((g, i) => g.setAlpha((pulseAlpha(time + (i ? PULSE_MS / 2 : 0), PULSE_MS, PULSE_MAX) / PULSE_MAX) * 0.9))
+    if (peace()) {
+      // 전역 장면은 이 화면 위에서 끝난다. 처음 한 번만 바꾼다
+      if (this.bcastEdge.fillColor !== PEACE.bar) {
+        this.tint.setFillStyle(PEACE.light, PEACE.alpha).setBlendMode(BlendModes.ADD)
+        this.lamps.forEach((g) => g.setAlpha(0))
+        this.bulbs.forEach((b) => b.setFillStyle(PEACE.lamp))
+        this.bcastEdge.setFillStyle(PEACE.bar)
+        this.bcastText.setColor(PEACE.text).setText(PEACE.lines[(this.bcastIdx = 0)]!)
+      }
+    } else {
+      this.tint.setFillStyle(0xff1e1e, pulseAlpha(time, PULSE_MS, PULSE_MAX) * (panelOpen ? 0.5 : 1))
+      // 두 램프는 서로 반대 위상(반주기 차이)으로 켜진다
+      this.lamps.forEach((g, i) => g.setAlpha((pulseAlpha(time + (i ? PULSE_MS / 2 : 0), PULSE_MS, PULSE_MAX) / PULSE_MAX) * 0.9))
+    }
     if (this.bcastAt === 0) this.bcastAt = time
     if (time - this.bcastAt < BROADCAST_MS) return
     this.bcastAt = time

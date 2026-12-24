@@ -559,7 +559,7 @@ function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
   row.append(el('span', 'lobby-record-label', '최고 기록'), el('span', 'lobby-record-val', `웨이브 ${currentSave.bestWave}`))
-  const notice = el('p', 'lobby-panel-note', `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
+  const notice = el('p', 'lobby-panel-note', currentSave.discharged ? '[당직] 전쟁은 끝났다. 지난 전선은 훈련으로 다시 설 수 있다.' : `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
   const map = el('button', 'mil-btn action-go lobby-map-btn', '전선 지도') as HTMLButtonElement
   map.type = 'button'
   map.addEventListener('click', () => openMap())
