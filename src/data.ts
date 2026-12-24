@@ -463,10 +463,10 @@ export const ENEMY_GUIDE = {
     sapper: { act: '모래주머니에 폭약을 붙인다.', tip: '달려올 때 눌러서 집중 사격한다.' },
     mgteam: { act: '자리를 잡고 아군을 제압한다.', tip: '거치하는 동안 눌러서 끊는다.' },
     boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tip: '대전차병과 K9 포격이 잘 듣는다.' },
-    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병이 먼저 노린다. 지뢰도 잘 듣는다.' },
+    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병과 지뢰에 약하다.' },
     commander: { act: '가까운 적을 빠르게 한다.', tip: '저격수가 먼저 노린다.' },
     marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
-    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병이 먼저 노린다. 지뢰도 잘 듣는다.' },
+    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병과 지뢰에 약하다.' },
   } satisfies Record<EnemyType, { act: string; tip: string }>,
 }
 

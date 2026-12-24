@@ -766,7 +766,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
   if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: `웨이브당 소생 ${NEW_CARDS.medic.sergeantUses}회`, mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
   return rows
 }
 

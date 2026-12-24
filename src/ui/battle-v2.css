@@ -657,12 +657,12 @@
 }
 
 /* ---- 처음 만나는 적 안내 ---- */
+/* 맨 왼쪽 열은 비운다: 그 자리에 지뢰 토큰 더미가 있다 */
 .ui-enemy-guide {
   position: absolute;
-  left: 50%;
+  right: calc(var(--sa-right) + 12px);
   top: calc(var(--sa-top) + var(--hud-h) + 8px);
-  transform: translateX(-50%);
-  width: min(340px, calc(100% - 24px));
+  width: min(290px, calc(76% - 12px));
   padding: 6px 10px 8px;
   border: 2px solid var(--gold);
   border-radius: 8px;
