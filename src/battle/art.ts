@@ -96,6 +96,10 @@ export function hitSprite(view: GameObjects.Container): boolean {
   }
   const s = spriteOf(view)
   if (!s) return false
+  // 여럿이 한꺼번에 쏘거나 2배속이어도 한 몸이 1초에 세 번 넘게 번쩍이지 않는다. 그래서 게임 속도가 아니라 실제 시각으로 잰다
+  const now = view.scene.game.loop.time
+  if (now - ((view.getData('hitAt') as number | undefined) ?? -ART.hitGapMs) < ART.hitGapMs) return true
+  view.setData('hitAt', now)
   s.setTint(ART.hitTint).setTintMode(TintModes.FILL)
   view.setData('hit', ART.hitMs / UI.fx.msPerSec)
   return true

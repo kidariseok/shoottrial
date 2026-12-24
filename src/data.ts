@@ -735,6 +735,7 @@ export const ART = {
   shadow: { w: 84, h: 24, alpha: 0.35, color: 0x000000 },
   foam: { alpha: 0.55, color: 0xbfd6de }, // 물속을 걷는 적의 발밑
   hitMs: 120, // 피격 틴트 시간
+  hitGapMs: 340, // 같은 몸이 다시 번쩍일 수 있을 때까지(실제 시간). 1초에 세 번을 넘지 않는다
   hitTint: 0xffffff,
   fallAngle: 80, // 쓰러질 때 기울기(도)
   dogPlusTint: 0x8a7468, // 강화 군견: 같은 그림에 진한 틴트

@@ -57,10 +57,10 @@ export const MEDAL_RULE = { firstWave: 5, counters: 20, veterans: 3, armor: 3, g
 // ready: 싸울 수 있는 병과로 만들어졌다. 아니면 증명만 적어 두고, 만들어지는 대로 쓸 수 있다
 export const ELITES = [
   { id: 'commando', name: '특임대원', lines: 5, lure: '섬광탄으로 적의 조준을 한꺼번에 끊는다', ready: true },
-  { id: 'shingung', name: '신궁 사수', lines: 3, lure: '날아오는 것은 무엇이든 쏘아 떨어뜨린다', ready: true },
+  { id: 'shingung', name: '신궁 사수', lines: 3, lure: '날아오는 로켓과 드론을 공중에서 떨어뜨린다', ready: true },
   { id: 'k9', name: 'K9 자주포반', lines: 3, lure: '한 줄을 통째로 뒤흔드는 포격을 스스로 쏜다', ready: true },
-  { id: 'ugv', name: '무인전투차', lines: 3, lure: '맨 앞에서 버티며 쉬지 않고 쏜다', ready: false },
-  { id: 'heli', name: '항공 관제관', lines: 4, lure: '공격헬기를 불러 전장을 가로지른다', ready: false },
+  { id: 'ugv', name: '무인전투차', lines: 3, lure: '맨 앞에서 버티며 쉬지 않고 쏜다', ready: true },
+  { id: 'heli', name: '항공 관제관', lines: 4, lure: '공격헬기를 불러 전장을 가로지른다', ready: true },
 ] as const satisfies readonly { id: string; name: string; lines: number; lure: string; ready: boolean }[]
 export type EliteId = (typeof ELITES)[number]['id']
 
