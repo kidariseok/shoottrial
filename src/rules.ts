@@ -3,6 +3,10 @@ import { COACH,
   ABILITY,
   ART,
   BATTLE,
+  BRANCHES,
+  BRANCH_FX,
+  BRANCH_MIN,
+  type Branch,
   CARDS,
   CARD_KEYS,
   COMBAT,
@@ -28,11 +32,16 @@ import { COACH,
   type EnemyType,
   AIM,
   COMMAND,
+  COMMANDER,
   COVER,
   DOWN,
+  ENGINEER,
+  MG,
   MOD_KEYS,
   ORDERS,
+  PIN,
   ROCKET,
+  SAPPER,
   SUPPRESS,
   type Mods,
 } from './data'
@@ -122,6 +131,9 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): S
     ...Array<EnemyType>(def.assault).fill('assault'),
     ...Array<EnemyType>(def.shield).fill('shield'),
     ...Array<EnemyType>(def.marksman).fill('marksman'),
+    ...Array<EnemyType>(def.mgteam).fill('mgteam'),
+    ...Array<EnemyType>(def.sapper).fill('sapper'),
+    ...Array<EnemyType>(def.commander).fill('commander'),
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -314,6 +326,7 @@ export function interval(card: CardKey, rank: number, synergyCount: number, defc
   if (card === 'blower' && spec === 'B') v *= SPECIALTIES.blower.B.interval
   if (card === 'mortar') v *= SYN_FX.mortarInterval[synergyTier(card, synergyCount)] ?? 1
   if (card === 'antitank' && spec === 'B') v *= SPECIALTIES.antitank.B.interval
+  if (card === 'mg' && spec === 'B') v *= SPECIALTIES.mg.B.interval
   if (defcon1) v *= BATTLE.defcon1AllyInterval
   v *= signalMult
   return gassed ? v * GAS.slow : v
@@ -673,7 +686,7 @@ export function mergeSpecialty(a: Unit, b: Unit): Specialty | undefined {
   return merge(a, b) !== null && a.rank > 1 && a.spec === b.spec ? a.spec : undefined
 }
 export function attackRange(card: CardKey, spec?: Specialty): number {
-  return CARDS[card].range + (card === 'rifle' && spec ? SPECIALTIES.rifle[spec].range : 0)
+  return CARDS[card].range + (card === 'rifle' && spec ? SPECIALTIES.rifle[spec].range : card === 'mg' && spec === 'B' ? SPECIALTIES.mg.B.range : 0)
 }
 export function rifleDamage(atk: number, distance: number, spec?: Specialty): number {
   return atk * (spec === 'B' && distance <= SPECIALTIES.rifle.B.reach + COMBAT.tieEps ? SPECIALTIES.rifle.B.damage : 1)
@@ -694,11 +707,15 @@ export function dotTick(remaining: number, dt: number, dps: number, vuln = 0): {
 
 // 정산 호출자는 배치 유닛만 넘기고 클리어 때 한 번 가산한다(쓰러진 유닛 포함).
 export const cookWaveBonus = cookSupplyBonus
-export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1): [string, string][] {
+export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, signalMult = 1, branches?: readonly Branch[]): [string, string][] {
   const { card, rank, spec } = unit
   const value = stats(card, rank, spec)
   const num = (n: number) => Number(n.toFixed(3)).toString()
-  const rows: [string, string][] = [['최대 HP', num(value.hp)], ['직접 공격', num(value.atk)], ['공격 간격', card === 'signal' ? '직접 공격 없음' : `${num(interval(card, rank, synergyCount, defcon1, false, spec, signalMult))}초`]]
+  const rows: [string, string][] = [['최대 HP', num(value.hp)], ['직접 공격', num(value.atk)], ['공격 간격', card === 'signal' ? '직접 공격 없음' : `${num(interval(card, rank, synergyCount, defcon1, false, spec, signalMult) * branchInterval(card, branches ?? []))}초`]]
+  // 전투 정보창은 지금 켜졌는지까지, 도감·상점은 조건과 효과만 보여 준다
+  const branch = branchOf(card)
+  const mates = BRANCHES[branch].cards.filter((c) => c !== card).map((c) => CARDS[c].name)
+  rows.push([`병과 · ${BRANCHES[branch].name}`, `${branches ? (branches.includes(branch) ? '켜짐 · ' : '꺼짐 · ') : ''}짝 ${mates.join(', ')} · ${BRANCHES[branch].effect}`])
   if (spec) rows.push(['특기', `${SPECIALTIES[card][spec].name} · ${SPECIALTIES[card][spec].description}`])
   if (card === 'cook') {
     const reach = cookReach(rank, synergyCount)
@@ -714,11 +731,13 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   } else if (card === 'antitank') {
     rows.push(['사거리', `${attackRange(card, spec)}칸`], ['장갑 배율', `×${num(antitankDamage(1, 'boss', synergyCount, spec))}`])
   } else if (card === 'blower') rows.push(['사거리', `${blowerRange(synergyCount)}칸`], ['도발', `${blowerTaunt(spec)}칸`], ['취약', `${blowerVuln(spec)}초`])
+  else if (card === 'engineer') rows.push(['수리', `${num(engineerRepair(rank, spec))} · 가장 상한 모래주머니`], ['다시 세우기', `${num(engineerRebuildSec(spec))}초 · HP ${num(ENGINEER.rebuildHp * UI.log.pct)}%`], ['작업 범위', `${engineerReach(rank)}칸`])
   else rows.push(['사거리', `${attackRange(card, spec)}칸`])
+  if (card === 'mg') rows.push(['한 발 제압', `${num(suppressAmount(card, { spec, branches }))}${spec === 'A' ? ` · 모래주머니 뒤 ${num(suppressAmount(card, { spec, behind: true, branches }))}` : ''}`], ['방패병 제압', `절반(×${num(MG.shieldShare)}) · 다른 총은 못 묶음`])
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
-  if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '사선 뒤 적에게 50% 관통 피해', signal: '화력 지원 피해 300' }[card]])
+  if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '사선 뒤 적에게 50% 관통 피해', signal: '화력 지원 피해 300', mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
   return rows
 }
 
@@ -828,8 +847,11 @@ export function aimStarts(type: EnemyType, ready: number): boolean {
 }
 
 export type Suppression = { gauge: number; left: number; immune: number }
-export function suppressHit(s: Suppression, type: EnemyType, amount: number): { state: Suppression; triggered: boolean } {
-  if (amount <= 0 || s.left > 0 || s.immune > 0 || SUPPRESS.immune.includes(type)) return { state: s, triggered: false }
+// by: 쏜 보직. 방패병은 기관총사수가 쏠 때만 일부 쌓인다. 보스는 누구에게도 묶이지 않는다
+const suppressShare = (type: EnemyType, by?: CardKey): number => (!SUPPRESS.immune.includes(type) ? 1 : type === 'shield' && by === 'mg' ? MG.shieldShare : 0)
+export function suppressHit(s: Suppression, type: EnemyType, raw: number, by?: CardKey): { state: Suppression; triggered: boolean } {
+  const amount = raw * suppressShare(type, by)
+  if (amount <= 0 || s.left > 0 || s.immune > 0) return { state: s, triggered: false }
   const gauge = s.gauge + amount
   return gauge >= SUPPRESS.max ? { state: { gauge: 0, left: SUPPRESS.sec, immune: 0 }, triggered: true } : { state: { ...s, gauge }, triggered: false }
 }
@@ -842,12 +864,13 @@ export function suppressTick(s: Suppression, dt: number): Suppression {
 }
 
 // 부상에서 돌아오기까지 초. downs는 이번 웨이브에 쓰러진 횟수(1부터)
-export function downSec(downs: number, medicNear: boolean, mods: Mods): number {
-  return ((DOWN.baseSec + DOWN.stepSec * Math.max(0, downs - 1)) * (medicNear ? DOWN.medicMult : 1)) / (1 + mods.downSpeed)
+export function downSec(downs: number, medicNear: boolean, mods: Mods, branches: readonly Branch[] = []): number {
+  return (branches.includes('support') ? BRANCH_FX.downSec : 1) * ((DOWN.baseSec + DOWN.stepSec * Math.max(0, downs - 1)) * (medicNear ? DOWN.medicMult : 1)) / (1 + mods.downSpeed)
 }
 
-export function gainCommand(now: number, sec: number, kills: number, mods: Mods): number {
-  return Math.min(COMMAND.max, now + (COMMAND.regen * sec + COMMAND.perKill * kills) * (1 + mods.command))
+export function gainCommand(now: number, sec: number, kills: number, mods: Mods, branches: readonly Branch[] = []): number {
+  const regen = COMMAND.regen * sec * (branches.includes('recon') ? 1 + BRANCH_FX.command : 1) // 정찰 연계는 시간에 따른 회복만 늘린다
+  return Math.min(COMMAND.max, now + (regen + COMMAND.perKill * kills) * (1 + mods.command))
 }
 export const grenadeCost = (mods: Mods): number => Math.round(COMMAND.grenadeCost * (1 - mods.grenadeCost))
 export const grenadeDamage = (wave: number, mods: Mods): number => COMMAND.grenadeDamage * (1 + COMMAND.grenadeGrowth * (wave - 1)) * (1 + mods.blast)
@@ -876,3 +899,58 @@ export function pressRange(type: EnemyType, held: number): number {
   const { range } = ENEMIES[type]
   return Math.min(range, Math.max(COMBAT.meleeReach, range - Math.max(0, held - ENEMY_COMBAT.pressAfter) * ENEMY_COMBAT.pressRate))
 }
+
+// ---- 위병소 묶음(docs/V2-DESIGN.md §6.2) ----
+
+// 기관총조의 사거리. 줄어들기 시작한 뒤에는 조금 더 다가가서 거치하고, 거치한 자리에서 resetSec초는 버틴다
+export function mgteamRange(held: number, set: boolean): number {
+  return pressRange('mgteam', !set && held > ENEMY_COMBAT.pressAfter ? held + PIN.resetSec : held)
+}
+
+// 살아 있는 모래주머니 바로 뒤(COVER.allyReach칸)에 있는가. 사수·사격 방향과 무관하다
+export function behindSandbag(sandbags: CoverPos[], at: Pos): boolean {
+  return sandbags.some((b) => b.hp > 0 && b.col === at.col && at.y > b.y && at.y - b.y <= COVER.allyReach)
+}
+
+// 폭파조가 달려갈 모래주머니: 자기 열 앞쪽에 서 있는 것 중 가장 가까운 것
+export function sapperGoal<T extends CoverPos>(sandbags: T[], e: Pos): T | null {
+  return sandbags.filter((b) => b.hp > 0 && b.col === e.col && b.y > e.y).sort((p, q) => p.y - q.y)[0] ?? null
+}
+export const sapperArrived = (goal: Pos, e: Pos): boolean => goal.y - e.y <= SAPPER.gap + COMBAT.tieEps
+
+// 지휘관의 범위 안인가(자기 자신과 보스는 빠진다)
+export function commanded<T extends Pos & { type: EnemyType }>(e: T, commander: T): boolean {
+  return e !== commander && e.type !== 'boss' && dist(e, commander) <= COMMANDER.radius + COMBAT.tieEps
+}
+// 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
+export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {
+  return commanders.some((c) => commanded(e, c)) ? COMMANDER.haste : 1
+}
+
+// 직사 한 발이 쌓는 제압량. behind: 모래주머니 뒤, focused: 집중 사격 표적
+export function suppressAmount(card: CardKey, o: { spec?: Specialty; behind?: boolean; focused?: boolean; mods?: Mods; branches?: readonly Branch[] } = {}): number {
+  return (SUPPRESS.perHit[card] ?? 0)
+    * (card === 'mg' && o.spec === 'A' && o.behind ? SPECIALTIES.mg.A.suppress : 1)
+    * (1 + (o.mods?.suppress ?? 0))
+    * (branchOf(card) === 'infantry' && o.branches?.includes('infantry') ? BRANCH_FX.suppress : 1)
+    * (o.focused ? COMMAND.focusSuppress : 1)
+}
+// 기관총사수 병장: 멈춰 있는 적에게 더 세다
+export const mgDamage = (atk: number, rank: number, suppressed: boolean): number => atk * (rank >= ABILITY.sergeant && suppressed ? 1 + MG.sergeantDmg : 1)
+
+export const engineerRepair = (rank: number, spec?: Specialty): number => ENGINEER.repair * (rank >= ABILITY.corporal ? ENGINEER.corporalRepair : 1) * (spec === 'A' ? SPECIALTIES.engineer.A.repair : 1)
+export const engineerRebuildSec = (spec?: Specialty): number => ENGINEER.rebuildSec * (spec === 'B' ? SPECIALTIES.engineer.B.rebuild : 1)
+export const engineerReach = (rank: number): number => CARDS.engineer.range + (rank >= ABILITY.sergeant ? ENGINEER.sergeantReach : 0)
+// 범위 안에서 가장 많이 상한 모래주머니(부서진 것이 먼저). busy는 다른 공병이 이미 다시 세우는 것
+export function engineerTarget<T extends { col: number; row: number; hp: number; maxHp: number }>(sandbags: T[], at: { col: number; row: number }, reach: number, busy: ReadonlySet<T>): T | null {
+  return sandbags.filter((b) => b.hp < b.maxHp && !busy.has(b) && withinReach(b.col - at.col, b.row - at.row, reach)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0] ?? null
+}
+
+// ---- 병과 연계(docs/V2-DESIGN.md §6.3) ----
+const BRANCH_KEYS = Object.keys(BRANCHES) as Branch[]
+export const branchOf = (card: CardKey): Branch => BRANCH_KEYS.find((b) => (BRANCHES[b].cards as readonly CardKey[]).includes(card))!
+// 배치된 보직(쓰러진 아군 포함) -> 켜진 병과
+export function activeBranches(deployed: readonly CardKey[]): Branch[] {
+  return BRANCH_KEYS.filter((b) => BRANCHES[b].cards.filter((c) => deployed.includes(c)).length >= BRANCH_MIN)
+}
+export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)

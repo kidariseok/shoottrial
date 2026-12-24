@@ -279,8 +279,8 @@ describe('T-112 인물 표시', () => {
 })
 
 describe('T-113 열 보직 도감', () => {
-  it('기존 여섯 종과 새 네 종을 빠짐없이 표시한다', () => {
-    expect(ALL_CARDS).toEqual(['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal'])
+  it('열두 종을 빠짐없이 표시한다', () => {
+    expect(ALL_CARDS).toEqual(['rifle', 'sniper', 'blower', 'cook', 'miner', 'chem', 'medic', 'mortar', 'antitank', 'signal', 'mg', 'engineer'])
     for (const [card, label, initial, name, intro] of [
       ['medic', '의무병', '의', '윤의무', '아무도 두고 가지 않는 의무반'],
       ['mortar', '박격포병', '박', '고박격', '좌표를 외워 두는 81mm 박격포 담당'],

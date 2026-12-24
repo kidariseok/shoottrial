@@ -5,13 +5,13 @@ import type { Board } from './board'
 import { hasArt } from './art'
 import { coverBreak, coverHit } from './fx-v2'
 
-// 엄폐물 하나. y는 칸 단위. row는 모래주머니가 놓인 배치 행(잔해는 -1)
-export type Cover = { kind: 'sandbag' | 'rubble'; col: number; row: number; y: number; hp: number; maxHp: number; view: GameObjects.Container; bar: GameObjects.Graphics }
-// 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다
-export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[] }
+// 엄폐물 하나. y는 칸 단위. row는 모래주머니가 놓인 배치 행(잔해는 -1). work는 공병이 다시 세우려고 들인 초
+export type Cover = { kind: 'sandbag' | 'rubble'; col: number; row: number; y: number; hp: number; maxHp: number; work: number; view: GameObjects.Container; bar: GameObjects.Graphics }
+// 모래주머니는 카드 뒤에, 잔해는 적 앞에 그린다. guard: 모래주머니가 받는 피해 배율(공병 병과 연계)
+export type Covers = { scene: Scene; board: Board; back: GameObjects.Container; front: GameObjects.Container; list: Cover[]; guard: number }
 
 export function createCovers(scene: Scene, board: Board): Covers {
-  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [] }
+  return { scene, board, back: scene.add.container(), front: scene.add.container().setDepth(UI.fx.enemyDepth + 0.5), list: [], guard: 1 }
 }
 
 // 온전·반파·파괴 세 모습. 그림이 없으면 도형으로 그린다
@@ -31,10 +31,34 @@ function draw(c: Cover): void {
       g.fillRoundedRect(-s.w / 2 + (i * s.w) / n, s.h / 2 - h, s.w / n - 2, h, 6).strokeRoundedRect(-s.w / 2 + (i * s.w) / n, s.h / 2 - h, s.w / n - 2, h, 6)
     }
   }
-  c.view.setAlpha(c.hp <= 0 ? UI.fx.fallenAlpha : 1)
+  const building = c.hp <= 0 && c.work > 0
+  c.view.setAlpha(building ? V2_FX.rebuild.alpha : c.hp <= 0 ? UI.fx.fallenAlpha : 1)
   const { w, h, gap } = V2_FX.bar
   c.bar.clear().setVisible(c.hp > 0 && c.hp < c.maxHp)
   c.bar.fillStyle(UI.bar.bg).fillRect(-w / 2, gap, w, h).fillStyle(ratio <= UI.bar.lowRatio ? UI.bar.low : UI.bar.ok).fillRect(-w / 2, gap, w * Math.max(0, ratio), h)
+}
+
+// 공병의 수리. 실제로 고친 양을 돌려준다
+export function repairCover(c: Cover, amount: number): number {
+  const fixed = Math.min(c.maxHp - c.hp, amount)
+  c.hp += fixed
+  draw(c)
+  return fixed
+}
+
+// 공병이 부서진 것을 다시 세운다. need초를 채우면 최대 HP의 ratio로 서고 true. 하던 일은 공병이 쓰러져도 남는다
+export function rebuildCover(c: Cover, dt: number, need: number, ratio: number): boolean {
+  c.work += dt
+  const done = c.work >= need
+  if (done) {
+    c.work = 0
+    c.hp = c.maxHp * ratio
+  }
+  draw(c)
+  if (done) return true
+  const { w, h, gap } = V2_FX.bar
+  c.bar.setVisible(true).fillStyle(UI.bar.bg).fillRect(-w / 2, gap, w, h).fillStyle(V2_FX.rebuild.color).fillRect(-w / 2, gap, (w * c.work) / need, h)
+  return false
 }
 
 function add(cs: Covers, kind: Cover['kind'], col: number, row: number, y: number, maxHp: number): Cover {
@@ -53,7 +77,7 @@ function add(cs: Covers, kind: Cover['kind'], col: number, row: number, y: numbe
   const bar = cs.scene.add.graphics()
   view.add(bar)
   ;(kind === 'sandbag' ? cs.back : cs.front).add(view)
-  const c = { kind, col, row, y, hp: maxHp, maxHp, view, bar }
+  const c = { kind, col, row, y, hp: maxHp, maxHp, work: 0, view, bar }
   cs.list.push(c)
   draw(c)
   return c
@@ -101,6 +125,7 @@ export function settleCovers(cs: Covers, mods: Mods): void {
   remove(cs, (c) => c.kind === 'rubble')
   for (const c of cs.list) {
     c.hp = Math.min(c.maxHp, c.hp + c.maxHp * (COVER.repair + mods.coverRepair))
+    c.work = 0
     draw(c)
   }
 }
@@ -116,7 +141,7 @@ export function patchCovers(cs: Covers, ratio: number): void {
 
 export function hurtCover(cs: Covers, c: Cover, dmg: number): void {
   if (c.hp <= 0 || dmg <= 0) return
-  c.hp = Math.max(0, c.hp - dmg)
+  c.hp = Math.max(0, c.hp - dmg * (c.kind === 'sandbag' ? cs.guard : 1))
   draw(c)
   ;(c.hp <= 0 ? coverBreak : coverHit)(cs.scene, c.view.x, c.view.y)
 }
@@ -130,6 +155,6 @@ export function absorb(cs: Covers, c: Cover | null, dmg: number): number {
 }
 
 // 폭발: 반지름 안 엄폐물 전부에 큰 피해
-export function blastCovers(cs: Covers, at: Pos, radius: number, dmg: number): void {
-  for (const c of cs.list) if (c.hp > 0 && dist(at, c) <= radius) hurtCover(cs, c, dmg * COVER.blastMult)
+export function blastCovers(cs: Covers, at: Pos, radius: number, dmg: number, coverDmg = dmg * COVER.blastMult): void {
+  for (const c of cs.list) if (c.hp > 0 && dist(at, c) <= radius) hurtCover(cs, c, coverDmg)
 }
