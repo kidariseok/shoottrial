@@ -130,5 +130,47 @@
     "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Series of five evenly spaced single rifle shots, one every second from a distance. Sharp dry muffled cracks in quick succession with subtle reflections across the snow.",
     "date": "2026-12-24",
     "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_boom": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Thunderous close mortar shell explosion immediately followed by heavy clods of earth and snow showering down on the microphone. Deep concussive impact, rumbling outdoor echo.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_boom_2": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A series of three extremely powerful mortar explosions in a snowfield spaced every three seconds. Huge booming concussion, low rolling thunder tail with showers of gravel and frozen soil audibly scattering onto snow after each blast.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_mine": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A single buried landmine explodes upwards at close range. Very sharp short snap into a muffled subterranean thud, dirt clumps raining down rapidly.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_grenade": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. A loud compact fragmentation grenade explosion. Sharp bright explosive bang with a short heavy bass punch then a fast gritty shrapnel shower.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_support_whistle": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. One incoming artillery shell falling through the air, a clear rapid descending high whistle with a Doppler air rush lasting about one second. Whistle only, no impact.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_support_blast": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Heavy artillery barrage, three overlapping thunderous blasts in rapid succession in the first two seconds, scattering rubble and a deep rolling decay.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
+  },
+  "sfx_boom_3": {
+    "tool": "OpenAI Sound (generate-audio)",
+    "prompt": "Isolated game sound effects library in silent space. Snow-damped outdoor reflections. Clean separate variations with absolute silence between. No voices, music or background. Thunderous close mortar shell explosion immediately followed by heavy clods of earth and snow showering down on the microphone. Deep concussive impact, rumbling outdoor echo.",
+    "date": "2026-12-24",
+    "license": "OpenAI 이용약관상 결과물은 사용자 소유"
   }
 }
