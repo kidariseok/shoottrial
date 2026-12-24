@@ -1571,8 +1571,9 @@
       "license": "proprietary",
       "edited": true,
       "checked": "2026-12-24",
-      "scale": 0.286501,
-      "poseHeight": 83
+      "scale": 0.161491,
+      "poseHeight": 104,
+      "matchFirstFrame": true
     },
     {
       "id": "enemy_mgteam_hit",

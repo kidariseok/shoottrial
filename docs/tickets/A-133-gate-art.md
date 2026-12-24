@@ -62,6 +62,8 @@
 
 ## 진행 기록
 
+- 이어하기 기준 07b9194e647b. 적 기관총조의 거치 자세 두 컷만 새로 요청하고 5웨이브 불빛과 비교한다. 추가 2회 이내, 나머지 25키와 src 유지.
+
 - 이어하기 2026-12-24 17:33 KST, 기준 a8e1f9b47131. T-133 확정에 따라 문기관 7키를 추가한다. 새 요청 3회 이내로 전신과 카드·아이콘을 만들고 비교·상점·배치와 적 기관총조 사격 장면을 확인한다.
 
 - 이어하기 2026-12-24 17:28 KST, gpt-6.3-astra, 기준 17d76dc. 사용자 재승인으로 사격·조준·피격 연출을 제외한 기관총조 6자세를 최대 3회 요청하고 4키와 증빙을 갱신한다.
@@ -163,13 +165,33 @@ Original fictional allied adult machine gunner for our mobile game. Match the at
 One landscape 3:2 image with two separate illustrations. LEFT half: one front-facing waist-up character card portrait of this machine gunner, same framing as reference portrait, full helmet visible, confident calm determined face, carrying the machine gun vertically at his shoulder pointing up, visible folded bipod, brass ammunition belt across torso. No shovel or sandbag. RIGHT half: a single inventory icon showing only a closed olive green metal ammunition box with handle and a short golden cartridge belt draped across it. Strong bold silhouette, readable when tiny. Clean margins on every side around each illustration, no overlap, no divider, no border.
 ```
 
+### 적 기관총조 거치 방향 수정
+
+- [x] 9회차 성공. 걷기 시트와 지정사수·돌격병 공격 시트를 참조해 정면으로 바꿨다. 104px 높이로 환산한 총구가 y≈83이라 불빛 중심 y=64와 약 19px 차이가 나서 수정용으로만 사용했다.
+- [x] 10회차 성공. 9회차를 참조해 총구를 양손 사이로 높이고 양각대를 늘렸다. 누적 10/12회(성공 9장, 거절 1회). art/source/_a133/mgset.png와 mgset2.png는 git 제외. 후자의 두 자세를 6회차 4·5번 대신 사용했다.
+- [x] enemy_mgteam_attack만 matchFirstFrame으로 걷기 높이 104px에 맞췄다. 발끝 y=116 기준 총구는 두 컷 모두 (64,64) 부근이다. 5웨이브와 11종 비교·실루엣을 다시 촬영했다. 나머지 25키와 전투 코드는 유지했다.
+
+9회차
+
+```
+Draw exactly two separate pixel-art game sprites, one per half of a wide 2:1 canvas. Same fictional army machine gun soldier as the first reference, identical plain broad-brim brown steel helmet, olive brown uniform, brown pouches and boots. Match chunky chibi pixels, navy outline and colors. FRONT view from slightly above. Use the middle poses of the other references for direction.
+Two quiet stationary poses of this soldier kneeling behind his machine gun on its deployed bipod, facing the bottom of the screen. No firing or recoil. The barrel is foreshortened, coming toward the viewer and slightly downward, NOT sideways. Show the dark round muzzle dead center horizontally just BELOW his face, at chest level about halfway down the figure. Two long wide splayed bipod legs form a large open triangle extending down to the level of his knees on the ground. Keep the face high above the gun. In the left sprite his hands rest on the grips; in the right sprite he settles slightly lower with bent elbows. Gun and bipod stay fixed in both poses. Large wide helmet, compact short legs.
+Same scale and baseline. No touching or cropping, generous solid flat #ff00ff magenta margin all around both poses. No floor shadow, flashes, smoke, bullets, effects, injuries, text, badges, markings, stars, logos, flags, red bands or pink or purple on character.
+```
+
+10회차
+
+```
+Edit this original mobile game pixel-art pair of a fictional army machine gunner. Keep the exact same two kneeling soldiers, broad brim steel helmets, faces, uniforms, colors and solid #FF00FF background. No firing, no flash, no smoke, no recoil, no lettering or markings. Correct the height of BOTH guns for a fixed game animation anchor. Raise the front end of each stationary machine gun so the circular front opening is centered precisely BETWEEN the two hands, at chest height just under the chin. Show the barrel very foreshortened, looking almost directly into the round end, centered horizontally. The bipod legs must now be substantially LONGER and spread out from between the hands down past the knees, like a tall capital A. Keep feet of bipod fixed at the original ground level. The gun opening must be halfway between top of helmet and ground, not down by the knees. Same wide two-frame sheet with wide empty margins.
+```
+
 ## 결과 보고
 
-- docs/shots/A-133-mgteam-fire.png는 ?scene=battle&wave=5&unlock=all&supply=99&seed=42 에서 소총수를 첫 열 가운데 줄에 놓고 촬영했다. 왼쪽 위 기관총조의 총열은 오른쪽 위로 뻗는데 불빛은 얼굴 앞에서 생기고 탄은 아래로 내려가 어색하다. 전투 중에는 다른 병사나 잔해가 가리기도 한다. 요청대로 적 그림과 전투 코드는 유지했다.
+- docs/shots/A-133-mgteam-fire.png는 ?scene=battle&wave=5&unlock=all&supply=99&seed=42 에서 소총수를 첫 열 가운데 줄에 놓고 촬영했다. 왼쪽 위 기관총조가 정면을 향해 거치한 순간이다. 배너가 없는 장면에서 불빛이 눈을 가리지 않고 얼굴 아래 양손 사이 총구에 겹친다. 탄은 같은 열 아래쪽으로 진행한다.
 
 - docs/shots/A-133-mg.png는 ?scene=battle&unlock=all&supply=99&seed=42 에서 구매 후 문기관을 둘째 열 앞줄에 배치하고 다시 리롤한 화면이다. 배치 유닛과 상점 카드가 함께 보인다. 위쪽 총열과 벌어진 양각대로 소총수·저격수·공병 및 적 기관총조와 구분된다. 문기관의 진급·피격·앉기는 시트로 확인했고 실제 전투 재생은 확인하지 못했다.
 
-- docs/shots/A-133-mgteam.png는 ?scene=battle&wave=5&seed=42 전투 중 왼쪽 첫 열의 기관총조다. 넓은 철모와 어깨 위 사선 총열, 낮은 거치 자세와 양각대를 비교·실루엣 화면에서 확인했다. 거치 시 총은 화면 오른쪽으로 약간 위를 향한다. 실제 전투에서 기관총조의 피격·퇴장 순간은 확인하지 못했다.
+- docs/shots/A-133-mgteam.png는 ?scene=battle&wave=5&seed=42 전투 중 왼쪽 첫 열의 기관총조다. 넓은 철모와 어깨 위 사선 총열, 낮은 거치 자세와 양각대를 비교·실루엣 화면에서 확인했다. 실제 전투에서 기관총조의 피격·퇴장 순간은 확인하지 못했다.
 
 - 바뀐 파일은 public/assets의 PNG 26개와 index.json, art/LEDGER.json, art/source의 키별 meta.json, 티켓과 증빙이다. 전투 코드·처리 도구 변경 없음.
 - npm run verify 통과. 32개 파일 491개 테스트, 에셋 137키, 빌드 성공(청크 크기 경고). git diff --check 통과.
