@@ -1,0 +1,7 @@
+{
+  "tool": "codex-imagegen",
+  "prompt": "docs/tickets/A-144-elite-art.md",
+  "despill": true,
+  "targetHeight": 100,
+  "checked": "2026-12-25"
+}

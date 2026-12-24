@@ -83,7 +83,9 @@
 
 ## 질문
 
-없음. 2026-12-25 사용자가 7차 계획을 승인했다(생성 횟수는 총괄이 정했다).
+- [ ] 총괄 확인: bg_bridge 지시는 도로 x=144~576인 반면 현재 drawBridge의 BRIDGE.left/right=84/276(360폭), 즉 720폭에서 x=168~552다. 티켓의 폭과 현재 화면 폭 중 어느 기준을 따를지 확인 요청. 강둑 y=836/1560(현재 코드)은 유지 예정.
+
+기존: 없음. 2026-12-25 사용자가 7차 계획을 승인했다(생성 횟수는 총괄이 정했다).
 
 ## 진행 기록
 
@@ -115,3 +117,55 @@ Use case: stylized-concept. Create a large transparent portrait for an original 
 ```
 Create sprite sheet of the SAME elite commando in latest portrait, match existing game's small chibi pixel art with large helmet short legs, navy outline. Black special equipment, orange armband, single modest gold shoulder plate. STRICT overhead three-quarter BACK VIEW, facing top of screen away from viewer. Full body every pose. Rifle barrel UP. Landscape sheet STRICT FOUR columns TWO rows eight equal cells with wide blank margins no dividers. Row1: idle, breathing idle, raise compact rifle, steady aim upward. Row2: recover aim, step back balance, seated quiet head bowed, seated quiet variant. No firing or weapon effects, no smoke or shadows or blood or pain. No text, numbers, badges, logos, flags, pink or purple on character. SOLID FLAT MAGENTA #FF00FF background. All figures same size and foot baseline, no overlaps.
 ```
+
+3회 성공, 신궁 초상 채택.
+
+```
+Original Korean mobile defense game elite Shingung air-defense soldier portrait, transparent background 4:5. Chibi pixel art chunky square pixels navy outline top-left cel light matching existing soldier art. FRONT three-quarter half body, adult calm proud soldier olive digital camouflage helmet, orange armband, leafy camouflage cloak over shoulders. Prominent long portable air defense missile launcher resting on shoulder aimed into sky; publicly visible exterior only, no technical diagrams. Golden edge lighting. Whole launcher and head uncropped, generous transparent margin. No firing, smoke, weapon effects, shadows, injuries, blood, text, numbers, flags, logos, real insignia, pink or purple.
+```
+
+4회 성공, 신궁 동작표 채택.
+
+```
+Same Shingung soldier as attached portrait. Chibi pixel art navy outline short legs large helmet, orange armband olive camouflage leafy cloak, long shoulder-mounted portable air-defense launcher pointing diagonally UP at sky. STRICT BACK VIEW overhead three-quarter, face invisible. Landscape sheet FOUR columns TWO rows exactly eight separated full-body poses on solid #ff00ff magenta, same scale generous margins no lines. Row1 idle, breathing idle, hoist launcher skyward, brace shoulder aim upward. Row2 lower launcher slightly, step back to balance, quietly seated head bowed, seated variant. Preserve same body size equipment and baseline. No firing, flash, smoke, effects, floor shadow, blood, injury, pain, text, numbers, logos, flags, real insignia, pink or purple on figure.
+```
+
+5회 성공, K9 초상 채택.
+
+```
+Original mobile defense game elite K9 self propelled howitzer portrait, transparent background portrait 4:5. Stylized chibi pixel art chunky square pixels, clean dark navy outline, top-left cel light. Complete olive tracked vehicle with a broad large turret and exceptionally LONG cannon barrel, front three-quarter elevated view showcasing all tracks and turret in one piece, cannon toward upper left. Golden rim light and small orange allied identification panel. Only publicly visible exterior, simplified game proportions. Proud heroic equipment presentation with generous margin, all barrel uncropped. No firing, recoil effect, smoke, personnel, ground shadows, text, numbers, logos, flags or real insignia, pink or purple, blood.
+```
+
+6회 성공, K9 동작표 채택.
+
+```
+Same olive K9 self propelled howitzer as portrait but clean small game sprites, no glow or halo. Chibi chunky pixel art dark navy outline. STRICT overhead three-quarter REAR VIEW vehicle front and exceptionally long cannon point UP toward top edge. All turret and tracks included together in EVERY sprite. Landscape sheet FOUR columns TWO rows eight evenly separated full vehicle poses, identical size wide margins. Row1 stationary, stationary subtle suspension change, brace barrel, barrel recoils backward into turret with NO discharge. Row2 barrel restored, hull tilts slightly, stopped vehicle leaning sideways without smoke or damage, variant stopped leaning. Flat solid #FF00FF magenta background. No firing, flash, smoke, particles, ground shadows, personnel, blood, text, numbers, logos, flags, pink or purple on vehicle. Orange small identification panel. Complete long barrel uncropped in every cell.
+```
+
+7회 성공, 드론 생성. 7~9회 키별 처리 완료, 10회 분리 예정.
+
+```
+Original mobile defense game enemy drone sprite sheet. Chunky chibi pixel art dark navy outlines top-left cel light. Small fictional quadcopter with FOUR rotor arms, angular earth-brown metal body, one small red camera eye, simplified strapped payload below body. Overhead three-quarter FRONT view aimed toward bottom of screen. Landscape THREE columns TWO rows exactly six separated sprites equal size centered with generous margins solid #FF00FF magenta background. Row1 flying level, flying tilted, nose tips down preparing dive. Row2 diving nose down a little more, jolts sideways, quietly landed tilted rotors stopped. No explosions, flames, smoke, effects, floor or ground shadow, blood, injuries, text, numbers, logos, flags or actual insignia. No pink purple on drone. Clear readable four-rotor silhouette.
+```
+
+8회 성공, 침투조 생성. 7~9회 키별 처리 완료, 10회 분리 예정.
+
+```
+Original mobile defense game enemy infiltrator of fictional Northern Union army. Match chunky chibi pixel art large head short legs, dark navy outline top-left cel light. Earth brown olive uniform, face concealed in cloth mask, ragged cloak of grass and fabric strips around shoulders and helmet, low crouched posture compact short rifle. FRONT view from overhead three-quarter, faces bottom edge. Landscape sprite sheet THREE columns TWO rows exactly six equal separated full-body poses generous margin solid #FF00FF magenta backdrop. Row1 crouch walk left foot, crouch walk right foot, raise rifle toward viewer. Row2 quiet low aim no discharge, step back balance, seated head bowed quietly. Same scale same baseline. No firing, flash, smoke, particles, floor shadow, blood, pain, injuries, text, numbers, logos, badges, flags, actual insignia, pink purple on figure. Distinct ragged triangular silhouette.
+```
+
+9회 성공, 박격포조 생성. 7~9회 키별 처리 완료, 10회 분리 예정.
+
+```
+Original mobile defense game's fictional Northern Union enemy mortar crewman, ONE soldier with small mortar and shell box. Chunky chibi pixel art large brown steel helmet short legs, earth brown uniform, navy outline top-left cel light, overhead three-quarter FRONT VIEW facing bottom. Landscape sheet THREE columns TWO rows six separate equal full-body sprites centered wide margins on SOLID #FF00FF magenta. Row1: walk with mortar tube on shoulder left foot, same walk right foot, kneeling beside small deployed mortar tube and shell crate with hand raised. Row2 hand rests beside mortar rim in quiet operating posture, step back balance beside mortar, quietly seated head bowed beside stopped mortar. In operating poses mortar muzzle at mid torso height pointing toward bottom foreground, barrel inclined. One soldier per cell. Same body scale. No firing, flash, smoke, particles, shadows, blood, injuries, pain, text, numbers, logos, insignia, flags, pink purple on figure.
+```
+
+10회 성공, 전차 부품 생성. 7~9회 키별 처리 완료, 10회 분리 예정.
+
+```
+Original mobile defense game fictional enemy tank components sheet, chunky chibi pixel art dark navy outline, brown olive low wide heavy armor unlike narrow armored car. Overhead three-quarter FRONT view, hull front faces straight DOWN. Wide landscape image exactly TWO equal halves on SOLID #FF00FF magenta, generous margin. LEFT half: complete broad LOW tracked hull only with thick sloping front glacis at bottom, exposed circular turret mounting plate centered top deck, NO turret NO barrel. RIGHT half: standalone matching squat turret with long cannon pointing vertically DOWN, circular rotation pivot at turret center, no hull. Both orthographic overhead consistent perspective top-left cel light. Each full object isolated no overlap no shadows. No firing, smoke, effects, text, numbers, logos, insignia, flags, blood, pink or purple.
+```
+
+- [x] 특임대원 초상·동작 5키와 신궁·K9 각 5키, 새 적 12키 처리. 차량만 중앙 피벗·170px 높이를 적용하도록 기존 도구를 보완했고 기존 키 동작은 유지했다.
+- [x] docs/shots/A-144-commando-compare.png 크기 비교, A-144-commando-battle.png 실제 합류 버튼 동작, A-144-bridge-before.png 현재 배경 기록. 총 생성 10/24, 거절 0, 폐기 0.
+- 다음: 안개천 폭 답변 후 전차 부품 처리·안개천·무인전투차·관제관·초소·철책·완충지대, 전체 검증·비교 증빙. 현재 서버 5194와 Playwright 브라우저는 작업 재개를 위해 실행 중.
