@@ -3,7 +3,7 @@ import { hudBottom, scoutStrip } from './scout'
 import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { aceOf, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { aceOf, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -96,6 +96,8 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  private killsBefore = 0 // 이 웨이브가 시작될 때의 처치 수
+  private bossDowns = 0 // 이 웨이브에 격파한 장갑차. 저지선을 뚫고 사라진 것은 세지 않는다
   private killers = new Set<Unit>() // 적을 쓰러뜨린 병사(판 것도 남긴다)
   private killTimes: number[] = [] // 연속 처치 연출용
   public selecting = false
@@ -764,6 +766,8 @@ export class BattleScene extends Scene {
     this.spawned = []
     this.clock = 0
     this.nextIdx = 0
+    this.killsBefore = this.kills
+    this.bossDowns = 0
     if (this.wave === BATTLE.defcon1From && !WAVES[this.wave - 1]?.flag) {
       ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
       shake(this, 'heavy')
@@ -943,6 +947,7 @@ export class BattleScene extends Scene {
   }
 
   startSettle() {
+    const before = this.supply
     clearAlliedActions(this)
     this.clearWave()
     this.endSupport()
@@ -955,6 +960,8 @@ export class BattleScene extends Scene {
     this.settleLeft = BATTLE.settleSec
     // 이자는 정산 시점 보급 기준. 마지막 웨이브 승리는 이 함수를 거치지 않는다
     this.supply += income({ supply: this.supply, flag: WAVES[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
+    const lost = this.runEvents.filter((ev) => ev.e === 'line_lost' && ev.wave === this.wave).length
+    if (!this.training) ui.banner(waveReport({ wave: this.wave, kills: this.kills - this.killsBefore, lost, bosses: this.bossDowns, supply: this.supply - before }), 'info')
     this.syncShop()
   }
 
@@ -1059,6 +1066,7 @@ export class BattleScene extends Scene {
         if (e.vuln > 0) this.vulnKills += 1
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
+          this.bossDowns += 1
           playAt(BATTLE_AUDIO.bossDown, e.col)
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
           shake(this, 'heavy')

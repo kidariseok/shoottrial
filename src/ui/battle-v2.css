@@ -629,6 +629,13 @@
 }
 
 /* ---- 배너 · 코치: 전투 중에는 적이 지나지 않는 대기석 위에 둔다 ---- */
+/* 웨이브 정산은 두 줄이다 */
+.ui-banner {
+  width: max-content; /* 가운데 맞춤 때문에 폭이 반으로 줄어 줄이 넘치는 것을 막는다 */
+  white-space: pre-line;
+  word-break: keep-all;
+}
+
 #ui.phase-fight > .ui-banner {
   top: auto;
   bottom: calc(var(--dock-bottom) + var(--command-height) + 10px);

@@ -1108,3 +1108,7 @@ export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: nu
   const best = [...units].reduce<{ name?: string; card: CardKey; kills?: number } | null>((a, u) => ((u.kills ?? 0) > (a?.kills ?? 0) ? u : a), null)
   return best ? { name: best.name ?? CARDS[best.card].name, card: best.card, kills: best.kills ?? 0 } : undefined
 }
+
+// 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
+export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; supply: number }): string =>
+  `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
