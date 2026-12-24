@@ -295,6 +295,7 @@ export const UI = {
     bannerFlag: '대규모 적 접근!',
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
+    bannerBossDown: '장갑차 격파',
     bannerRevive: '긴급 부활 — 저지선 3개 복구',
     // ?scene=log 기록 화면(GDD §11). 열마다 쓰는 짧은 말은 별도 키로 둔다
     logTitle: '판 기록',

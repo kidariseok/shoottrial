@@ -1069,6 +1069,8 @@ export class BattleScene extends Scene {
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
           this.bossDowns += 1
+          const of = this.plan.filter((ev) => ev.type === 'boss').length
+          ui.banner(of > 1 ? `${UI.text.bannerBossDown} ${this.bossDowns}/${of}` : UI.text.bannerBossDown, 'info')
           playAt(BATTLE_AUDIO.bossDown, e.col)
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
           shake(this, 'heavy')
