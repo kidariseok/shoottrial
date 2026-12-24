@@ -34,7 +34,7 @@ const sampleHud: Hud = {
   waves: 10,
   defcon: 2,
   supply: 7,
-  baseHp: 18,
+  lines: [true, true, true, true, true],
   phase: 'prep',
   prepLeft: 20,
   speed: 1,
@@ -313,13 +313,13 @@ describe('T-113 열 보직 도감', () => {
   it('새 보직의 실제 역할 수치를 도감에 전달한다', () => {
     const medic = new Map(getCodexRows('medic'))
     expect(medic.get('소생 처치')).toBe('4초')
-    expect(medic.get('소생 HP')).toBe('30%')
-    expect(medic.get('소생 횟수')).toBe('웨이브 1회')
+    expect(medic.get('소생 HP')).toBe('60%')
+    expect(medic.get('소생 횟수')).toBe('웨이브 2회')
     const mortar = new Map(getCodexRows('mortar'))
     expect(mortar.get('사거리')).toBe('2~8칸')
     expect(mortar.get('낙하 지연')).toBe('0.8초')
     expect(mortar.get('폭발 반지름')).toBe('1칸')
-    expect(new Map(getCodexRows('antitank')).get('장갑 배율')).toBe('×2')
+    expect(new Map(getCodexRows('antitank')).get('장갑 배율')).toBe('×4')
     const signal = new Map(getCodexRows('signal'))
     expect(signal.get('공격 간격')).toBe('직접 공격 없음')
     expect(signal.get('아군 공격 간격')).toBe('×0.85')

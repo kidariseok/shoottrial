@@ -1,4 +1,4 @@
-import { BATTLE, CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
+import { CARDS, CARD_KEYS, CHARACTERS,RANK_VISUAL, ROOKIE, SPECIALTIES, type CardKey } from '../data'
 import { unitInfoRows } from '../rules'
 import type { Hud, Phase } from './screens'
 
@@ -227,7 +227,7 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
     role: '원거리',
     tone: 'ranged',
     summary: '전열 관통',
-    tip: '전장 전체 사거리. RPG병·지정사수 등 원거리 적을 선제 제거.',
+    tip: '전장 전체 사거리. 지휘관이 있으면 먼저 노리고, 사선에 선 적을 함께 꿰뚫는다.',
   },
   blower: {
     role: '탱커',
@@ -268,14 +268,14 @@ export const CARD_ROLE_META: Record<CardKey, CardRoleMeta> = {
   antitank: {
     role: '결전',
     tone: 'heavy',
-    summary: '장갑 ×3',
-    tip: '방패병과 보스 장갑차(W5·W10)를 관통 파괴하는 대장갑 결전 병기.',
+    summary: '장갑 우선',
+    tip: '방패병·강화 군견·장갑차를 먼저 노린다. 병장이 되면 현궁으로 장갑차를 어디서든 맞힌다.',
   },
   signal: {
     role: '버프',
     tone: 'support',
     summary: '공속 버프',
-    tip: '인접 아군 공격 간격 단축 + 화력 지원 포격 강화. 고화력 병과 옆 배치 추천.',
+    tip: '인접 아군 공격 간격 단축 + K9 포격 강화. 고화력 병과 옆 배치 추천.',
   },
   mg: {
     role: '제압',
@@ -332,7 +332,7 @@ export function commandView(id: CommandId, h: Hud): CommandView {
     case 'support': {
       const aiming = h.aiming === 'support'
       return {
-        label: '화력 지원',
+        label: 'K9 포격',
         sub: aiming ? '열 고르는 중' : `남은 횟수 ${Math.max(0, h.support ?? 0)}`,
         ready: aiming || canFireSupport(h.phase, h.support),
         aiming,
@@ -366,7 +366,10 @@ export const ORDER_TIER_NAMES = { 1: '일반', 2: '희귀', 3: '특급' } as con
 // ponytail: 유닛별 처치·피해는 모른다, 전투가 그 값을 넘기게 되면 그것을 먼저 쓴다
 export function resultHighlight(win: boolean, last: Hud | null): string | null {
   if (!last) return null
-  if (win) return last.baseHp >= BATTLE.baseHp ? '위병소 피해 없이 사수' : `위병소 HP ${last.baseHp}을 남기고 사수`
+  if (win) {
+    const left = last.lines.filter(Boolean).length
+    return left === last.lines.length ? '저지선을 하나도 잃지 않고 사수' : `저지선 ${left}개를 남기고 사수`
+  }
   const top = sortSynergies(last.synergies).find((s) => s.on)
   if (top) return `${getCardName(top.card)} ${top.count}명이 전선의 중심`
   const orders = last.orders?.length ?? 0
@@ -376,7 +379,7 @@ export function resultHighlight(win: boolean, last: Hud | null): string | null {
 // 진 판에서 쓰지 않고 남긴 수단을 알려 준다. 남긴 것이 없으면 돈이 들지 않는 저지를 알려 준다(집중 사격이 없는 전투면 null)
 export function resultTip(last: Hud | null): string | null {
   if (!last) return null
-  if ((last.support ?? 0) > 0) return `화력 지원이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
+  if ((last.support ?? 0) > 0) return `K9 포격이 ${last.support}회 남아 있었습니다. 적이 한 열에 몰릴 때 쓰세요.`
   if (last.command !== undefined && last.coverCost !== undefined && last.command >= last.coverCost)
     return `지휘력이 ${last.command} 남아 있었습니다. 빨간 조준이 여럿 뜨면 전원 엄폐를 쓰세요. 모래주머니도 보수됩니다.`
   return last.focusCooldown === undefined ? null : '빨간 원이나 선이 뜨면 조준하는 적을 누르세요. 사격이 끊기고 지휘력을 돌려받습니다.'

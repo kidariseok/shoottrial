@@ -1,3 +1,4 @@
+import { LAYOUT } from '../data'
 import { debug } from '../debug'
 import {
   askRevive,
@@ -28,12 +29,15 @@ const mockCtl: BattleCtl = {
   buildCover: () => applyDemoHud({ ...currentDemoHud, aiming: currentDemoHud.aiming === 'build' ? null : 'build' }),
 }
 
+// 남은 저지선 n개(왼쪽부터 채운다)
+const lines = (n: number): boolean[] => Array.from({ length: LAYOUT.cols }, (_, c) => c < n)
+
 let currentDemoHud: Hud = {
   wave: 3,
   waves: 10,
   defcon: 2,
   supply: 2,
-  baseHp: 18,
+  lines: lines(5),
   phase: 'prep',
   prepLeft: 19,
   speed: 1,
@@ -66,7 +70,7 @@ const V2_HUD: Hud = {
   waves: 10,
   defcon: 2,
   supply: 7,
-  baseHp: 16,
+  lines: lines(4),
   phase: 'fight',
   prepLeft: 0,
   speed: 1,
@@ -104,6 +108,7 @@ function demoShop(open: boolean, supply: number): void {
 const V2_STEPS: Record<string, () => void> = {
   fight: () => v2Fight({}),
   poor: () => v2Fight({ command: 20, focusCooldown: 4, support: 0 }),
+  last: () => v2Fight({ lines: [false, false, true, false, false] }), // 마지막 저지선
   aim: () => v2Fight({ aiming: 'grenade' }),
   boss: () => v2Fight({ wave: 10, defcon: 1, boss: { name: '장갑차', ratio: 0.62 } }),
   prep: () => v2Prep({}),
@@ -136,7 +141,7 @@ const V2_STEPS: Record<string, () => void> = {
     coach({ id: 'build', text: '세운 모래주머니는 부서져도 웨이브가 끝나면 절반 복구됩니다', anchor: 'field' })
   },
   lose: () => {
-    v2Fight({ wave: 7, baseHp: 0, defcon: 1, phase: 'settle' })
+    v2Fight({ wave: 7, lines: lines(0), defcon: 1, phase: 'settle' })
     result({ win: false, wave: 7, kills: 96 }, () => console.log('[result] onAgain()'), () => console.log('[result] onLobby()'))
   },
   // 값이 계속 바뀌는 화면: 누르는 도중에 버튼이 바뀌거나 글자가 밀리지 않는지 본다
@@ -192,7 +197,7 @@ function ensureDemoControls(): void {
   const supportToggleBtn = document.createElement('button')
   supportToggleBtn.type = 'button'
   supportToggleBtn.className = 'mil-btn demo-support-toggle-btn'
-  supportToggleBtn.textContent = '화력 지원 켜짐/꺼짐'
+  supportToggleBtn.textContent = 'K9 포격 켜짐/꺼짐'
   supportToggleBtn.addEventListener('click', () => {
     stopDemoCycle()
     const isCurrentlyOn =
@@ -249,7 +254,7 @@ function runStep(stepName: string): void {
         waves: 10,
         defcon: 1,
         supply: 5,
-        baseHp: 18,
+        lines: lines(5),
         phase: 'fight',
         prepLeft: 0,
         speed: 1,
@@ -278,7 +283,7 @@ function runStep(stepName: string): void {
         waves: 10,
         defcon: 1,
         supply: 5,
-        baseHp: 14,
+        lines: lines(3),
         phase: 'fight',
         prepLeft: 0,
         speed: 2,
@@ -308,7 +313,7 @@ function runStep(stepName: string): void {
         waves: 10,
         defcon: 2,
         supply: 4,
-        baseHp: 15,
+        lines: lines(4),
         phase: 'fight',
         prepLeft: 0,
         speed: 1,
@@ -338,7 +343,7 @@ function runStep(stepName: string): void {
         waves: 10,
         defcon: 1,
         supply: 1,
-        baseHp: 0,
+        lines: lines(0),
         phase: 'fight',
         prepLeft: 0,
         speed: 1,
@@ -366,7 +371,7 @@ function runStep(stepName: string): void {
         waves: 10,
         defcon: 1,
         supply: 8,
-        baseHp: 12,
+        lines: lines(3),
         phase: 'settle',
         prepLeft: 0,
         speed: 1,

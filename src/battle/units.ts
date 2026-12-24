@@ -1,12 +1,12 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, NEW_CARDS, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
-import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
-import { bullet, critText, lob, scorch } from './fx-v2'
+import { bullet, critText, lob, missile, scorch } from './fx-v2'
 import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
 
 // 배치 카드의 전투 상태. Unit 객체가 키라 이동·교환은 상태가 따라간다
@@ -20,12 +20,14 @@ const states = new WeakMap<Unit, Combat>()
 const alliesByScene = new WeakMap<Scene, Ally[]>()
 type Channel = { source: Unit; target: Unit; left: number; protect: number; protectionMult: number; hp: number; wave: number | undefined; mark: GameObjects.Line }
 type Shell = { source: Unit; wave: number | undefined; launchLeft: number; col: number; y: number; left: number; radius: number; atk: number; vuln: number; mark: GameObjects.Ellipse }
-const actions = new WeakMap<Scene, { channels: Channel[]; shells: Shell[] }>()
+// 날아가는 현궁. 표적을 따라가고, 닿기 전에 표적이 사라지면 빈 땅에 터진다
+type Missile = { from: Ally; target: Enemy; wave: number | undefined; left: number; damage: number }
+const actions = new WeakMap<Scene, { channels: Channel[]; shells: Shell[]; missiles: Missile[] }>()
 
 function actionsOf(scene: Scene) {
   let pending = actions.get(scene)
   if (!pending) {
-    pending = { channels: [], shells: [] }
+    pending = { channels: [], shells: [], missiles: [] }
     actions.set(scene, pending)
     scene.events.once('shutdown', () => {
       clearAlliedActions(scene)
@@ -43,6 +45,7 @@ export function clearAlliedActions(scene: Scene): void {
   for (const action of [...pending.channels, ...pending.shells]) action.mark.destroy()
   pending.channels.length = 0
   pending.shells.length = 0
+  pending.missiles.length = 0
 }
 
 function combatOf(unit: Unit): Combat {
@@ -331,7 +334,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         if (source) {
           playAt(BATTLE_AUDIO.attack.mortar, source.col)
           lob(scene, source.view.x, source.view.y, shell.mark.x, shell.mark.y, shell.left, 'shell')
-          muzzle(scene, source.view.x, source.view.y - UI.fx.muzzleDy)
+          muzzle(scene, source.view.x, source.view.y - UI.fx.muzzleDy, source.unit.rank)
           playAct(source.view, artKey('ally', 'mortar', 'attack'), mortarDelay(source.unit.rank))
         }
       }
@@ -348,6 +351,21 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     scorch(scene, shell.mark.x, shell.mark.y, shell.radius * LAYOUT.cell)
     shake(scene, 'light')
     shell.mark.destroy()
+    return false
+  })
+  // 현궁도 게임 dt로 날아간다. 위에서 내리꽂으므로 엄폐물과 앞줄의 적에 막히지 않는다
+  pending.missiles = pending.missiles.filter((m) => {
+    if (m.wave !== ctx.wave) return false
+    m.left -= dt
+    if (m.left > COMBAT.tieEps) return true
+    const { target } = m
+    playAt(BATTLE_AUDIO.explosion, target.col)
+    explosion(scene, target.view.x, target.view.y)
+    shake(scene, 'light')
+    if (target.hp > 0 && !target.gone) {
+      shoot(m.from, target, m.damage, {})
+      target.stun = Math.max(target.stun, antitankStun(m.from.unit.rank))
+    }
     return false
   })
   const busy = new Set<Cover>() // 이번 틱에 공병이 다시 세우고 있는 모래주머니
@@ -413,25 +431,26 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         const screen = ctx.board.toScreen(point.col, point.y)
         for (const offset of mortarShotOffsets(rank)) pending.shells.push({ source: a.unit, wave: ctx.wave, launchLeft: offset, ...point, left: mortarDelay(rank) + offset, radius, atk: stats(card, rank, spec).atk, vuln: spec === 'B' ? SPECIALTIES.mortar.B.vulnSec : 0, mark: mortarWarning(scene, screen.x, screen.y, radius).setVisible(offset === 0) })
         playAt(BATTLE_AUDIO.attack.mortar, a.col)
-        muzzle(scene, mx, my)
+        muzzle(scene, mx, my, rank)
         act()
         c.cd = iv
         break
       }
       case 'antitank': {
-        const first = seek(a, CARDS.antitank.range)
+        const first = hunterTarget('antitank', rank, a, enemies, focus)
         if (!first) break
         playAt(BATTLE_AUDIO.attack.antitank, a.col)
-        const behind = rank >= ABILITY.sergeant ? enemies.filter((e) => e !== first && e.hp > 0 && !e.gone && onRay(a, first, e, COMBAT.pierceWidth)).sort((p, q) => dist(a, p) - dist(a, q)) : []
-        const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
-        for (const e of [first, ...behind]) {
-          shoot(a, e, antitankDamage(atk, e.type, counts.antitank, spec, e !== first), {}) // 대전차탄은 잔해를 뚫는다
-          e.stun = Math.max(e.stun, antitankStun(rank))
-          burst(scene, 'spark', e.view.x, e.view.y)
+        const damage = antitankDamage(stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row), first.type, counts.antitank, spec, rank)
+        muzzle(scene, mx, my, rank)
+        if (rank >= NEW_CARDS.antitank.missileRank) {
+          pending.missiles.push({ from: a, target: first, wave: ctx.wave, left: NEW_CARDS.antitank.flight, damage })
+          missile(scene, mx, my, first.view.x, first.view.y, NEW_CARDS.antitank.flight)
+        } else {
+          shoot(a, first, damage, {}) // 대전차탄은 잔해를 뚫는다
+          first.stun = Math.max(first.stun, antitankStun(rank))
+          burst(scene, 'spark', first.view.x, first.view.y)
+          bullet(scene, mx, my, first.view.x, first.view.y, { side: 'ally', kind: 'heavy', rank })
         }
-        muzzle(scene, mx, my)
-        const last = behind[behind.length - 1] ?? first
-        bullet(scene, mx, my, last.view.x, last.view.y, { side: 'ally', kind: 'heavy' })
         act()
         c.cd = iv
         break
@@ -445,21 +464,21 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         playAt(BATTLE_AUDIO.attack[a.unit.card], a.col)
         const atk = stats(card, rank, spec).atk * chemDamageMult(chems, a.col, a.row)
         const shots = card === 'rifle' && rank >= ABILITY.corporal ? ABILITY.burstCount : 1
-        muzzle(scene, mx, my)
+        muzzle(scene, mx, my, rank)
         act()
         // ponytail: 점사 피해를 한 틱에 적용, 연출만 시차
         for (let i = 0; i < shots; i++) {
           if (target.hp <= 0) break
           shoot(a, target, card === 'rifle' ? rifleDamage(atk, dist(a, target), spec) : card === 'mg' ? mgDamage(atk, rank, target.supp.left > 0) : atk, { crit: true, small: true, block: true })
           if (card === 'chem' && spec === 'B' && target.hp > 0) target.poison = SPECIALTIES.chem.B.poisonSec
-          bullet(scene, mx, my, target.view.x, target.view.y, { side: 'ally', kind: card === 'mg' ? 'mg' : 'rifle', delaySec: i * ABILITY.burstGap })
+          bullet(scene, mx, my, target.view.x, target.view.y, { side: 'ally', kind: card === 'mg' ? 'mg' : 'rifle', delaySec: i * ABILITY.burstGap, rank })
         }
         c.cd = iv
         break
       }
       case 'sniper': {
-        // 가장 가까운 적을 향해 쏘고, 그 사선(폭 pierceWidth) 위 뒤쪽 적을 가까운 순으로 관통한다
-        const first = seek(a, CARDS.sniper.range)
+        // 지휘관을 먼저, 없으면 가장 가까운 적을 향해 쏘고, 그 사선(폭 pierceWidth) 위 뒤쪽 적을 가까운 순으로 관통한다
+        const first = hunterTarget('sniper', rank, a, enemies, focus)
         if (!first) break
         playAt(BATTLE_AUDIO.attack.sniper, a.col)
         const behind = enemies
@@ -477,7 +496,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
         act()
         if (rank >= ABILITY.sergeant) first.stun = Math.max(first.stun, ABILITY.sniperStun)
         const last = targets[targets.length - 1] as Enemy
-        snipeLine(scene, a.view.x, my, last.view.x, last.view.y)
+        snipeLine(scene, a.view.x, my, last.view.x, last.view.y, rank)
         shake(scene, 'light')
         c.cd = iv
         break

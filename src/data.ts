@@ -62,8 +62,8 @@ export const CARDS: Record<
   sniper: { name: '저격수', initial: '저', color: 0x2f5d8a, cost: 3, hp: 70, atk: 60, interval: 2.5, range: 12 }, // 판 전체(대각선 약 8.6칸보다 크다)
   blower: { name: '제설병', initial: '제', color: 0x2a8c8c, cost: 2, hp: 180, atk: 4, interval: 1.5, range: 2 },
   cook: { name: '취사병', initial: '취', color: 0x8a8a3a, cost: 2, hp: 90, atk: 0, interval: 2.0, range: 1 }, // 인접 8칸의 반지름
-  miner: { name: '지뢰설치병', initial: '지', color: 0x6a5a8a, cost: 2, hp: 80, atk: 6, interval: 1.0, range: 3 },
-  chem: { name: '화학병', initial: '화', color: 0xb0b420, cost: 2, hp: 90, atk: 6, interval: 1.0, range: 3 }, // §5.2 지뢰설치병과 같은 단발 사격. 노랑 계열(r > g 금지)
+  miner: { name: '지뢰설치병', initial: '지', color: 0x6a5a8a, cost: 2, hp: 80, atk: 24, interval: 1.0, range: 3 },
+  chem: { name: '화학병', initial: '화', color: 0xb0b420, cost: 2, hp: 90, atk: 24, interval: 1.0, range: 3 }, // §5.2 지뢰설치병과 같은 단발 사격. 노랑 계열(r > g 금지)
   medic: { name: '의무병', initial: '의', color: 0x61aa83, cost: 2, hp: 90, atk: 0, interval: 1, range: 1 },
   mortar: { name: '박격포병', initial: '박', color: 0x808046, cost: 3, hp: 70, atk: 45, interval: 3, range: 8 },
   antitank: { name: '대전차병', initial: '대', color: 0x6a7992, cost: 3, hp: 80, atk: 100, interval: 4, range: 5 },
@@ -78,13 +78,13 @@ export const SPECIALTIES = {
   rifle: { A: { name: '사수', description: '사거리 +1.5칸, 공격 간격 ×1.15', range: 1.5, interval: 1.15 }, B: { name: '돌격', description: '사거리 −1칸, 간격 ×0.75, 1.5칸 안 피해 ×1.3', range: -1, interval: 0.75, reach: 1.5, damage: 1.3 } },
   sniper: { A: { name: '정밀', description: '첫 명중 대상 피해 ×1.5', damage: 1.5 }, B: { name: '관통', description: '사선 폭 0.8칸, 관통 감쇠 10%', width: 0.8, falloff: 0.1 } },
   blower: { A: { name: '방벽', description: 'HP ×1.2, 받는 피해 −25%, 도발 2.5칸', hp: 1.2, armor: 0.75, taunt: 2.5 }, B: { name: '돌풍', description: '밀기 ×1.5, 취약 3.5초, 간격 ×0.8', knock: 1.5, vuln: 3.5, interval: 0.8 } },
-  cook: { A: { name: '영양', description: '회복량 18', heal: 18 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
+  cook: { A: { name: '영양', description: '회복량 36', heal: 36 }, B: { name: '보급', description: '웨이브 클리어 보급 +1', supply: 1 } },
   miner: { A: { name: '다량 매설', description: '지뢰 토큰 +1', tokens: 1 }, B: { name: '부비트랩', description: '폭발 범위 안 적 1초 기절', stun: 1 } },
   chem: { A: { name: '제독', description: '제독·보호 범위 +1칸, 제독 주기 2초', reach: 1, interval: 2 }, B: { name: '화생방 사격', description: '직접 공격에 3초 중독, 초당 4 피해', poisonSec: 3, poisonDps: 4 } },
-  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 50%', treatmentReduction: 2, reviveRatio: 0.5 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
+  medic: { A: { name: '응급처치', description: '소생 시간 −2초, 소생 HP 100%', treatmentReduction: 2, reviveRatio: 1 }, B: { name: '위생', description: '인접 아군 받는 피해 −10%', damageMult: 0.9 } },
   mortar: { A: { name: '고폭', description: '폭발 반지름 +0.6칸', radius: 0.6 }, B: { name: '조명탄', description: '착탄 범위 취약 +20%, 4초', vulnSec: 4 } },
-  antitank: { A: { name: '철갑', description: '장갑 피해 ×3', armorMult: 3 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
-  signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: '화력 지원 +1회 추가', charges: 1 } },
+  antitank: { A: { name: '철갑', description: '장갑 피해 배율 +1', armorBonus: 1 }, B: { name: '연속', description: '공격 간격 ×0.7', interval: 0.7 } },
+  signal: { A: { name: '지휘', description: '인접 아군 공격 간격 −25%', intervalMult: 0.75 }, B: { name: '화력 유도', description: 'K9 포격 +1회 추가', charges: 1 } },
   mg: { A: { name: '거치 사격', description: '모래주머니 뒤에 있으면 제압 ×1.5(방패병에게도)', suppress: 1.5 }, B: { name: '이동 사격', description: '공격 간격 ×0.8, 사거리 −1칸', interval: 0.8, range: -1 } },
   engineer: { A: { name: '보강', description: '수리량 ×1.5', repair: 1.5 }, B: { name: '야전 축성', description: '부서진 모래주머니를 다시 세우는 시간 절반', rebuild: 0.5 } },
 } as const
@@ -111,13 +111,13 @@ export const RANK_VISUAL = {
   title: { y: -80, fontPx: 20 },
 } as const
 
-// GDD §5.3. copies는 계급별 이등병 환산 장수(판매 환급·합성 재료 수)
+// V2-DESIGN §6.6. copies는 그 계급이 되는 데 드는 겹친 장수(이등병 1장부터). 판매 환급도 겹친 장수만큼이다
 export const RANKS = {
   names: ['이등병', '일병', '상병', '병장'],
   max: 4,
   mult: 1.5,
-  copies: [1, 2, 4, 8],
-} as const
+  copies: [1, 2, 3, 5] as readonly number[],
+}
 
 // GDD §5.4. 단계가 켜지는 인원 수(계급 무관). 목록에 없는 단계는 없다
 export const SYNERGY: Record<CardKey, readonly number[]> = {
@@ -139,13 +139,13 @@ export const SYNERGY: Record<CardKey, readonly number[]> = {
 export const BRANCH_MIN = 2
 export const BRANCHES = {
   infantry: { name: '보병', cards: ['rifle', 'mg'], effect: '소총수·기관총사수 제압량 +20%' },
-  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −10%' },
-  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −20%' },
-  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −20%' },
+  artillery: { name: '포병', cards: ['mortar', 'antitank'], effect: '박격포병·대전차병 공격 간격 −30%' },
+  engineers: { name: '공병', cards: ['blower', 'miner', 'engineer'], effect: '모래주머니가 받는 피해 −50%' },
+  support: { name: '지원', cards: ['cook', 'medic', 'chem'], effect: '부상 복귀 시간 −70%' },
   recon: { name: '정찰', cards: ['sniper', 'signal'], effect: '지휘력 회복 +20%' },
 } as const satisfies Record<string, { name: string; cards: readonly CardKey[]; effect: string }>
 export type Branch = keyof typeof BRANCHES
-export const BRANCH_FX = { suppress: 1.2, interval: 0.9, coverDamage: 0.8, downSec: 0.8, command: 0.2 }
+export const BRANCH_FX = { suppress: 1.2, interval: 0.7, coverDamage: 0.5, downSec: 0.3, command: 0.2 }
 
 // GDD §6
 export const ECONOMY = {
@@ -157,7 +157,7 @@ export const ECONOMY = {
   earlyBonus: 1,
   rerollCost: 1,
   shopSize: 5,
-  waveHpGrowth: 0.5,
+  waveHpGrowth: 0.7,
 } as const
 
 // 매 판 시작 신병: 배치 구역 가운데 열 맨 아래 칸
@@ -196,8 +196,8 @@ export const UI = {
     gas: 0xb8c84a, // 가스 칸(탁한 황록)
     gasWarn: 0xd23c3c, // 화학탄 예고(적의 예고라 붉은색 허용, ART §2)
     dogPlusStroke: 0xffffff, // 강화 군견 테두리
-    supportPick: 0xffe066, // 화력 지원 열 고르기 강조(노랑)
-    supportWarn: 0xd23c3c, // 화력 지원 예고선(경보라 붉은색 허용, ART §2)
+    supportPick: 0xffe066, // K9 포격 열 고르기 강조(노랑)
+    supportWarn: 0xd23c3c, // K9 포격 예고선(경보라 붉은색 허용, ART §2)
   },
   fx: {
     snapMs: 120,
@@ -206,6 +206,7 @@ export const UI = {
     promoteMs: 200,
     popupMs: 700,
     popupRise: 60,
+    stackHintDy: 84, // 끌어다 겹칠 때 뜨는 안내의 높이(대상 카드 중심에서 위로)
     dragDepth: 100,
     hlAlpha: 0.9,
     hlWidth: 4, // 놓을 수 있는 칸 윤곽 굵기
@@ -240,11 +241,12 @@ export const UI = {
     reviveAlpha: 0.9,
     reviveMs: 400,
     supportPickAlpha: 0.25, // 열 고르기 강조 알파
-    supportLineW: 10, // 화력 지원 예고선 굵기
+    supportLineW: 10, // K9 포격 예고선 굵기
     supportLineAlpha: 0.85,
   },
   text: {
     promote: '진급!',
+    stackDone: '최고 계급',
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
     line: '위병소 방어선',
@@ -271,7 +273,7 @@ export const UI = {
     bannerFlag: '대규모 적 접근!',
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
-    bannerRevive: '위병소 부활 — 최후 저지선 복구',
+    bannerRevive: '긴급 부활 — 저지선 3개 복구',
     // ?scene=log 기록 화면(GDD §11). 열마다 쓰는 짧은 말은 별도 키로 둔다
     logTitle: '판 기록',
     logRuns: '판 수',
@@ -292,7 +294,7 @@ export const UI = {
     logLow: ' (낮음)',
     logSep: ' · ',
     logPct: '%',
-    logSupport: '화력 지원 평균',
+    logSupport: 'K9 포격 평균',
     logTimes: '회',
   },
   // 카드 도형 치수. LAYOUT.cell 기준 좌표이며 카드 중심이 원점이다. rank는 계급 작대기 묶음
@@ -328,7 +330,6 @@ export const FX = {
   maxTexts: 24, // 동시에 떠 있는 숫자·글자 상한(넘으면 새 숫자는 건너뛴다)
   textPoolPerKey: 3, // 같은 숫자·색 글자를 숨겨 두고 다시 쓰는 개수(캔버스 텍스처를 다시 만들지 않는다)
   textPoolMax: 30, // 숨겨 둔 글자 전체 상한(글자마다 텍스처라 무한정 쌓지 않는다)
-  supportRowScale: 0.4, // 화력 지원이 한 열 8칸에 터뜨리는 폭발 하나당 파티클 배율
   autoLowFps: 40, // 이 프레임 속도 아래가 autoLowSec 이어지면 연출을 절반으로 낮춘다(세션 동안 유지)
   autoLowSec: 2,
   autoLowGraceSec: 3, // 판 시작 직후 로딩 끊김은 세지 않는다
@@ -428,7 +429,6 @@ export const ENEMIES: Record<
     speed: number
     dmg: number
     interval: number
-    baseDmg: number
     knock: number
     range: number
     firstShot: number
@@ -438,18 +438,36 @@ export const ENEMIES: Record<
     size: number
   }
 > = {
-  infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, baseDmg: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
-  dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.5, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x6a5f50, size: 0.45 },
-  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
-  boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
-  dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
-  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
-  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
-  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
+  infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, knock: 1, range: 3.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x80786a, size: 0.55 },
+  dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.5, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x6a5f50, size: 0.45 },
+  rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, knock: 1, range: 4.5, firstShot: 1.6, armor: 1, splash: 1.1, color: 0x5f6b73, size: 0.55 },
+  boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, knock: 0.25, range: 3, firstShot: 0.8, armor: 1, splash: 0, color: 0x4a5560, size: 0.9 },
+  dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.0, range: 1.5, firstShot: 0.15, armor: 1, splash: 0, color: 0x4a4238, size: 0.45 }, // §5.6 군견보다 단단하고 덜 밀린다
+  assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
+  shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
+  marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
   // V2-DESIGN §6.2. 기관총조의 firstShot은 거치 시간(AIM.mgteam), 폭파조의 사격은 폭약을 쓴 뒤의 약한 사격이다
-  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
-  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
-  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, baseDmg: 2, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
+  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
+  sapper: { name: '폭파조', hp: 200, speed: 0.75, dmg: 6, interval: 1, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
+  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
+}
+
+// 처음 만나는 적 안내(V2-DESIGN §6.6): 하는 일 한 줄(act)과 잡는 법 한 줄(tip). sec 뒤나 누르면 사라진다
+export const ENEMY_GUIDE = {
+  sec: 12,
+  text: {
+    infantry: { act: '걸어오며 총을 쏜다.', tip: '모래주머니 뒤에 소총수를 세운다.' },
+    dog: { act: '빠르게 달려와 문다.', tip: '제설병이 밀어내는 사이에 쏜다.' },
+    rpg: { act: '멀리서 조준해 모래주머니까지 부순다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
+    assault: { act: '빠르게 파고들어 가까이서 몰아 쏜다.', tip: '기관총사수로 묶거나 지뢰를 깐다.' },
+    sapper: { act: '모래주머니에 폭약을 붙인다.', tip: '달려올 때 눌러서 집중 사격한다.' },
+    mgteam: { act: '자리를 잡고 아군을 제압한다.', tip: '거치하는 동안 눌러서 끊는다.' },
+    boss: { act: '단단한 장갑으로 버티며 밀고 온다.', tip: '대전차병과 K9 포격이 잘 듣는다.' },
+    shield: { act: '방패로 총알 피해를 줄인다.', tip: '대전차병과 지뢰에 약하다.' },
+    commander: { act: '가까운 적을 빠르게 한다.', tip: '저격수가 먼저 노린다.' },
+    marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tip: '붉은 고리가 뜨면 눌러서 조준을 끊는다.' },
+    dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tip: '대전차병과 지뢰에 약하다.' },
+  } satisfies Record<EnemyType, { act: string; tip: string }>,
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -463,19 +481,20 @@ export const GRID = {
 // 충격파: 보스 y가 이 값 이상이 되거나 맨 앞 아군에게 막히는 순간 중 먼저, 한 번(확정). 등장 순간(0)이 아니다
 export const BOSS = { shockStun: 1.5, shockY: GRID.deployTop }
 
-// GDD §5.8 화력 지원. delay(예고선 뒤 포격)·pickSec(열 고르기 제한)은 초
-export const SUPPORT = { charges: 2, damage: 200, delay: 1.0, pickSec: 5 }
+// V2-DESIGN §6.6 K9 포격. 웨이브마다 perWave회 채워지고 max회까지 모인다(통신병·연락관의 추가분은 따로 센다)
+// 열 하나에 at(칸 단위 y)의 순서로 한 발씩 떨어진다. 한 발은 그 열에서 위아래 radius칸의 적을 맞힌다. 피해는 적 HP와 같은 비율로 오른다(rules.supportDamage)
+// delay(첫 발까지)·gap(포탄 사이)·flight(날아오는 시간)·pickSec(열 고르기 제한)은 초. gap은 2배속에서도 번쩍임이 1초 3번을 넘지 않는 값이다
+export const SUPPORT = { perWave: 1, max: 2, damage: 200, armorMult: 6, at: [1.2, 3.5, 5.8] as readonly number[], radius: 1.2, delay: 1.0, gap: 0.7, flight: 0.9, pickSec: 5 }
 
 // GDD §5.6 군견. triggerGap은 배치 구역 윗변 앞 칸 수, laneMs는 열 옮김 트윈 시간(연출 보정값)
 export const DOG = { triggerGap: 0.5, laneMs: 250 }
 
-// GDD §4·§4.1·§4.2. 준비/정산 초, 위병소 HP, 데프콘 1(웨이브 7~) 규칙
+// GDD §4·§4.1·§4.2. 준비/정산 초, 데프콘 1(웨이브 7~) 규칙. 위병소 HP는 없다: 저지선(열마다 하나)을 모두 쓰면 함락된다(V2-DESIGN §6.6)
 // maxDt·slideSpeed는 연출·판정 보정값
 export const BATTLE = {
   prepFirst: 30,
   prepNext: 20,
   settleSec: 1.5,
-  baseHp: 20,
   defcon1From: 7,
   defcon1AllyInterval: 0.8,
   defcon1SpawnGap: 0.7,
@@ -509,7 +528,7 @@ export const ABILITY = {
   knockSergeant: 2,
   burnSec: 3,
   burnDps: 8,
-  cookHeal: 12,
+  cookHeal: 24,
   cookBuff: 0.2,
   cookRevive: 0.5, // 기존 수치 계약 호환용. 취사병은 소생하지 않는다.
   cookReachSergeant: 2,
@@ -552,7 +571,7 @@ export const MINES = {
   tokensByRank: [1, 2, 3, 4] as readonly number[],
   sergeantBonus: 2,
   synergyBonus: 1,
-  damage: 150,
+  damage: 150, // 1웨이브 값. K9처럼 웨이브의 적 HP와 같은 비율로 오른다(rules.mineDamage)
   bossMult: 3,
   blast: 1,
 }
@@ -568,12 +587,12 @@ export const SQUAD = { size: 8 } // 출전 편성: 한 판에 데려가는 병�
 // 같은 페이지에서 "다시 투입"할 때마다 난수 시드에 더하는 간격(판마다 다른 출현 순서)
 export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3
 
-// GDD §10 보상형 광고 슬롯 횟수·양, §4.2 부활 HP
+// GDD §10 보상형 광고 슬롯 횟수·양, 부활이 되살리는 저지선(열 번호, V2-DESIGN §6.6)
 export const REWARD = {
   adRerollMax: 3,
   adSupplyMax: 1,
   adSupplyAmount: 5,
-  reviveHp: 10,
+  reviveLines: [1, 2, 3] as readonly number[],
 }
 
 // GDD §11. 키는 localStorage 키, maxRuns 최근 판 수, recent 목록 길이, lowRate 구매율 경고선
@@ -628,11 +647,12 @@ export const SPECIALTY_RULES = { cookTargets: 2 } as const
 
 // GDD §5.2~5.4·§5.8 새4종. 지연·보호는 초, 반지름은 칸 단위다.
 export const NEW_CARDS = {
-  medic: { treatmentSec: 4, reviveRatio: 0.3, uses: 1, sergeantUses: 2, protectionSec: 3, protectionMult: 0.5 },
+  medic: { treatmentSec: 4, reviveRatio: 0.6, uses: 2, sergeantUses: 4, protectionSec: 3, protectionMult: 0.5 },
   mortar: { minRange: 2, radius: 1, delay: 0.8, secondShotDelay: 0.5, sergeantRadius: 0.5, sergeantDelay: 0.5 },
-  antitank: { armorMult: 2, pierceMult: 0.5, stunSec: 1 },
-  signal: { reach: 1, intervalMult: 0.85, corporalReach: 2, sergeantDamage: 300, maxBonus: 3 },
-} as const
+  // missileRank부터 현궁(V2-DESIGN §6.6): 장갑차를 판 어디서든 노리고 위에서 내리꽂는다. flight는 날아가는 초
+  antitank: { armorMult: 4, missileRank: 4, missileArmorMult: 9, stunSec: 1, flight: 0.7 },
+  signal: { reach: 1, intervalMult: 0.85, corporalReach: 2, sergeantSupport: 1.5, maxBonus: 3 },
+}
 
 // 새4종 예고/소생 연출 보정값. 전투 판정에는 NEW_CARDS를 쓴다.
 export const NEW_CARD_FX = {
@@ -721,8 +741,8 @@ export const ORDERS: Record<string, { name: string; desc: string; style: string;
   fortify: { name: '요새화', desc: '엄폐물 HP +70%, 웨이브가 끝나면 완전히 수리된다', style: '요새', tier: 1, mods: { coverHp: 0.7, coverRepair: 0.5 } },
   trench: { name: '교통호', desc: '엄폐물 뒤의 아군이 20% 빨리 공격한다', style: '요새', tier: 2, mods: { coverHaste: 0.2 } },
   wire: { name: '철조망', desc: '지뢰 구역을 지나는 적이 35% 느려진다', style: '요새', tier: 1, mods: { wire: 0.35 } },
-  liaison: { name: '포병 연락관', desc: '화력 지원 +2회', style: '포병', tier: 2, mods: { support: 2 } },
-  he: { name: '고폭탄', desc: '박격포·수류탄·지뢰·화력 지원 피해 +40%', style: '포병', tier: 2, mods: { blast: 0.4 } },
+  liaison: { name: '포병 연락관', desc: 'K9 포격 +2회', style: '포병', tier: 2, mods: { support: 2 } },
+  he: { name: '고폭탄', desc: '박격포·수류탄·지뢰·K9 포격 피해 +40%', style: '포병', tier: 2, mods: { blast: 0.4 } },
   grenades: { name: '수류탄 상자', desc: '수류탄에 드는 지휘력 -40%', style: '포병', tier: 1, mods: { grenadeCost: 0.4 } },
   minefield: { name: '지뢰 지대', desc: '준비 단계마다 지뢰 2개를 더 받는다', style: '함정', tier: 1, mods: { mines: 2 } },
   plates: { name: '방탄 플레이트', desc: '모든 아군의 최대 HP +20%', style: '지속', tier: 2, mods: { maxHp: 0.2 } },

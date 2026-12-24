@@ -52,7 +52,7 @@ describe('T-121 적 역할과 대응', () => {
     expect(enemyDirectDamage('shield', 100, 0)).toBeCloseTo(55)
     expect(enemyDirectDamage('shield', 100, 1)).toBeCloseTo(66)
     expect(enemyDirectDamage('infantry', 100, 0)).toBe(100)
-    expect(antitankDamage(100, 'shield')).toBe(200)
+    expect(antitankDamage(100, 'shield')).toBe(400)
     expect(mineDamage('shield', true)).toBe(450)
     expect(mineDamage('shield', false)).toBe(150)
   })

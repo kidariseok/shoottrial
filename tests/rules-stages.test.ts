@@ -7,11 +7,11 @@ import { createRng } from '../src/debug'
 describe('GDD 수치 고정', () => {
   it('§5.6 적 표', () => {
     const gdd = {
-      infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, baseDmg: 1, knock: 1, range: 3.5 },
-      dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.5, range: 1.5 },
-      rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, baseDmg: 2, knock: 1, range: 4.5 },
-      boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3 },
-      dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5 },
+      infantry: { name: '보병', hp: 120, speed: 0.35, dmg: 10, interval: 1, knock: 1, range: 3.5 },
+      dog: { name: '군견', hp: 80, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.5, range: 1.5 },
+      rpg: { name: 'RPG병', hp: 180, speed: 0.3, dmg: 35, interval: 3, knock: 1, range: 4.5 },
+      boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, knock: 0.25, range: 3 },
+      dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, knock: 1.0, range: 1.5 },
     }
     expect([...ENEMY_KEYS]).toEqual(['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander'])
     for (const [k, v] of Object.entries(gdd)) {
@@ -22,7 +22,6 @@ describe('GDD 수치 고정', () => {
         speed: e.speed,
         dmg: e.dmg,
         interval: e.interval,
-        baseDmg: e.baseDmg,
         knock: e.knock,
         range: e.range,
       }).toEqual(v)
@@ -50,7 +49,6 @@ describe('GDD 수치 고정', () => {
       prepFirst: 30,
       prepNext: 20,
       settleSec: 1.5,
-      baseHp: 20,
       defcon1From: 7,
       defcon1AllyInterval: 0.8,
       defcon1SpawnGap: 0.7,
@@ -74,7 +72,7 @@ describe('GDD 수치 고정', () => {
       knockSergeant: 2,
       burnSec: 3,
       burnDps: 8,
-      cookHeal: 12,
+      cookHeal: 24,
       cookBuff: 0.2,
       cookRevive: 0.5,
       cookReachSergeant: 2,

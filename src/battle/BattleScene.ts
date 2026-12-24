@@ -1,8 +1,8 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
-import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, baseFallen, breachLines, coachId, type CoachId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -12,7 +12,7 @@ import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
-import { bossIntro, commandFx, finalBlow, lob, scorch, streak } from './fx-v2'
+import { bossIntro, commandFx, finalBlow, howitzer, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
@@ -23,13 +23,14 @@ import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWa
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
 
+type Strike = { col: number; left: number; damage: number; line: GameObjects.Rectangle; sent: number; landed: number; kills: number }
+
 export class BattleScene extends Scene {
   // 헤드리스 검증이 읽으므로 모두 public
   public board!: Board
   public art = art // 실제 그림이 있는 키(없는 키는 도형). 헤드리스가 읽는다
   public phase: FlowPhase = 'prep'
   public wave = 1
-  public baseHp = 0
   public supply = 0
   public speed: 1 | 2 = 1
   public kills = 0
@@ -37,7 +38,7 @@ export class BattleScene extends Scene {
   public enemies: Enemy[] = []
   public plan: SpawnEvent[] = []
   public spawned: SpawnEvent[] = []
-  public lineUsed: boolean[] = []
+  public lineUsed: boolean[] = [] // 열마다 하나인 저지선을 썼는가. 모두 쓰면 함락
   public prepLeft = 0
   public settleLeft = 0
   public clock = 0
@@ -48,10 +49,12 @@ export class BattleScene extends Scene {
   public gas!: Gas
   public gasDrops: GasDrop[] = [] // 이번 웨이브 화학탄 일정(헤드리스가 읽는다)
   public gasExtra = 0 // ?gas=N: 웨이브마다 화학탄 N회 추가
-  // 화력 지원(GDD §5.8): picking 남은 초(0이면 고르는 중 아님), strikes 예약된 포격
-  public support = 0
+  // K9 포격(V2-DESIGN §6.6): 웨이브마다 차는 횟수(최대 SUPPORT.max)와 통신병·연락관의 추가 횟수를 따로 센다. 기본 횟수부터 쓴다
+  // picking 남은 초(0이면 고르는 중 아님), strikes 예약된 포격(sent: 날린 포탄 수, landed: 떨어진 포탄 수)
+  public supportBase = 0
+  public supportExtra = 0
   public picking = 0
-  public strikes: { col: number; left: number; damage: number; line: GameObjects.Rectangle }[] = []
+  public strikes: Strike[] = []
   public supportSources: SupportSource[] = []
   private supportOverride = false
   private pickBands: GameObjects.Rectangle[] = []
@@ -60,6 +63,8 @@ export class BattleScene extends Scene {
   public rockets: Rocket[] = []
   public command = 0 // 지휘력(소수)
   public coaching: CoachId | null = null // 떠 있는 첫 판 안내
+  private guideLeft = 0 // 처음 만나는 적 안내가 떠 있을 남은 실제 초
+  private guideWave = 0 // 안내를 이미 살핀 웨이브
   private coachSlow = 0 // 안내 때문에 시간을 더 늦출 수 있는 실제 초
   public countered = false // 이번 판에 조준을 끊어 봤는가
   public focus: Enemy | null = null
@@ -95,7 +100,7 @@ export class BattleScene extends Scene {
   public modal = false // 부활 제안이 떠 있는 동안 전투 정지
   public reviveUsed = false
   public gaveUp = false // 포기로 끝났는가(03-05 기록이 쓴다)
-  private lineMarks: GameObjects.GameObject[] = [] // 최후 저지선 소진 표시(부활 때 지운다)
+  private lineMarks: GameObjects.GameObject[][] = [] // 열마다 저지선 소진 표시(부활하면 되살린 열만 지운다)
   private shopKey = ''
   // 판 기록(GDD §11). Phaser Scene.events를 덮지 않도록 runEvents로 짓는다
   public runEvents: LogEvent[] = []
@@ -120,7 +125,6 @@ export class BattleScene extends Scene {
     ui.chooseSpecialty(null)
     this.phase = 'prep'
     this.wave = Math.min(WAVES.length, Math.max(1, debug.wave ?? 1))
-    this.baseHp = BATTLE.baseHp
     this.supply = debug.supply ?? ECONOMY.startSupply
     this.kills = 0
     this.result = null
@@ -135,10 +139,13 @@ export class BattleScene extends Scene {
     const sup = new URLSearchParams(location.search).get('support')
     this.supportOverride = sup !== null
     this.supportSources = []
-    this.support = sup === null ? SUPPORT.charges : Number(sup) || 0
+    this.supportBase = 0
+    this.supportExtra = Number(sup) || 0 // ?support=N: 채우지 않고 N회로 시작한다
     this.rockets = []
     this.command = COMMAND.start
     this.coaching = null
+    this.guideLeft = 0
+    this.guideWave = 0
     this.coachSlow = COACH.slowSec
     this.countered = false
     this.focus = null
@@ -187,7 +194,11 @@ export class BattleScene extends Scene {
     this.waveRewarded = true
     this.supply += cookSupplyBonus(this.board.deployed().map((d) => d.unit))
     this.flushVulnKills()
-    this.log({ e: 'wave_clear', wave: this.wave, base_hp: Math.max(0, this.baseHp), supply: this.supply })
+    this.log({ e: 'wave_clear', wave: this.wave, lines: this.lineUsed.filter((u) => !u).length, supply: this.supply })
+  }
+
+  get support(): number {
+    return this.supportBase + this.supportExtra
   }
 
   // 지원 보너스는 판당 출처별 한 번. 판매·재배치나 웨이브 전환으로 다시 충전하지 않는다.
@@ -196,7 +207,7 @@ export class BattleScene extends Scene {
     const signals = collectAllies(this.board).filter((a) => a.combat.alive && a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row }))
     const grant = supportGrant(this.supportSources, signals)
     this.supportSources = grant.sources
-    this.support += grant.bonus
+    this.supportExtra += grant.bonus
   }
 
   // 취약 처치 수를 기록하고 0으로 되돌린다(없으면 기록하지 않는다)
@@ -414,6 +425,7 @@ export class BattleScene extends Scene {
     playAmb(BATTLE_AUDIO.amb)
     this.phase = 'prep'
     this.board.setPhase('prep')
+    if (!this.supportOverride) this.supportBase = supportRefill(this.supportBase)
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)
     this.waveRewarded = false
     this.dealMines()
@@ -462,7 +474,7 @@ export class BattleScene extends Scene {
     this.syncMods()
     this.log({ e: 'order', wave: this.wave, id })
     const got = ORDERS[id]!.mods
-    this.support += got.support ?? 0
+    this.supportExtra += got.support ?? 0
     if (got.coverHp) reinforce(this.covers, this.mods)
     if (got.mines) this.dealMines() // 고르는 시점은 준비 단계 첫 순간이라 아직 묻은 토큰이 없다
     this.syncLock()
@@ -653,10 +665,11 @@ export class BattleScene extends Scene {
   // 상점 패널. 값이 바뀔 때만 ui.shop을 부른다(부를 때마다 5칸을 새로 그린다)
   syncShop() {
     const open = this.phase === 'prep' && !this.inputBlocked()
-    const key = `${open}|${this.supply}|${this.store.offers.join(',')}`
+    const offers = toOffers(this.store, this.board.units()) // 겹치거나 팔면 진급 표시도 바뀐다
+    const key = JSON.stringify([open, this.supply, offers])
     if (key === this.shopKey) return
     this.shopKey = key
-    ui.shop(open, toOffers(this.store), this.supply, (i) => this.buy(i), () => this.reroll(), () => this.go())
+    ui.shop(open, offers, this.supply, (i) => this.buy(i), () => this.reroll(), () => this.go())
   }
 
   buy(i: number) {
@@ -697,7 +710,7 @@ export class BattleScene extends Scene {
     this.startFight()
   }
 
-  // 화력 지원 열 고르기(전투 단계, 남은 횟수가 있을 때). 5열 강조 + 카드 입력 잠금
+  // K9 포격 열 고르기(전투 단계, 남은 횟수가 있을 때). 5열 강조 + 카드 입력 잠금
   fireSupport() {
     if (!this.inputBlocked()) this.syncSignalSupport()
     if (this.inputBlocked() || this.phase !== 'fight' || this.support <= 0 || this.picking > 0) return
@@ -715,10 +728,11 @@ export class BattleScene extends Scene {
     if (this.inputBlocked() || this.picking <= 0) return
     this.endPick()
     if (col < 0) return
-    this.support -= 1
+    if (this.supportBase > 0) this.supportBase -= 1
+    else this.supportExtra -= 1
     const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
     const signals = collectAllies(this.board).filter((a) => a.combat.alive && a.unit.card === 'signal').map((a) => ({ ...a.unit, col: a.col, row: a.row }))
-    const strike = { col, left: SUPPORT.delay, damage: supportDamage(signals) * (1 + this.mods.blast), line }
+    const strike: Strike = { col, left: SUPPORT.delay, damage: supportDamage(signals, this.wave) * (1 + this.mods.blast), line, sent: 0, landed: 0, kills: 0 }
     this.strikes.push(strike)
     playAt(BATTLE_AUDIO.supportFall, col, strike)
   }
@@ -733,42 +747,53 @@ export class BattleScene extends Scene {
   // 전투가 끝나면 고르기·남은 포격을 버린다(줄어든 횟수는 돌려주지 않는다)
   private endSupport() {
     this.endPick()
-    for (const s of this.strikes) {
-      s.line.destroy()
-      stopSfx(s)
-    }
+    for (const s of this.strikes) this.endStrike(s)
     this.strikes = []
   }
 
-  // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포격 지연을 줄이고, 때가 되면 포격한다
+  // 기록은 포탄이 아니라 포격 한 번에 하나다
+  private endStrike(s: Strike) {
+    s.line.destroy()
+    stopSfx(s)
+    if (s.landed > 0) this.log({ e: 'fire_support', wave: this.wave, col: s.col, kills: s.kills })
+  }
+
+  // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포탄의 낙하를 재고, 때가 되면 차례로 터뜨린다
   private tickSupport(dt: number) {
     if (this.picking > 0) {
       this.picking -= dt
       if (this.picking <= 0) this.endPick()
     }
-    for (const s of this.strikes) s.left -= dt
-    for (const s of this.strikes.filter((s) => s.left <= 0)) {
-      stopSfx(s) // 2배속이면 낙하음이 포격보다 길다
-      this.strike(s.col, s.line, s.damage)
-    }
-    this.strikes = this.strikes.filter((s) => s.left > 0)
+    this.strikes = this.strikes.filter((s) => {
+      s.left -= dt
+      const due = (k: number) => s.left + k * SUPPORT.gap // k번째 포탄이 떨어지기까지
+      while (s.sent < SUPPORT.at.length && due(s.sent) <= SUPPORT.flight) {
+        const p = this.board.toScreen(s.col, SUPPORT.at[s.sent]!)
+        howitzer(this, p.x, p.y, Math.max(0, due(s.sent)))
+        s.sent += 1
+      }
+      while (s.landed < s.sent && due(s.landed) <= 0) this.landShell(s)
+      if (s.landed < SUPPORT.at.length) return true
+      this.endStrike(s)
+      return false
+    })
   }
 
-  // 그 열의 살아 있는 적 전부에게 피해. 처치 수는 기존 정리 단계가 센다
-  private strike(col: number, line: GameObjects.Rectangle, damage: number = SUPPORT.damage) {
-    line.destroy()
-    playAt(BATTLE_AUDIO.supportBlast, col)
-    let kills = 0
-    for (const e of this.enemies) {
-      if (e.col !== col || e.gone || e.hp <= 0) continue
-      hurtEnemy(this, e, damage)
-      if (e.hp <= 0) kills += 1
+  // K9 포탄 한 발. 처치 수는 기존 정리 단계가 센다
+  private landShell(s: Strike) {
+    const y = SUPPORT.at[s.landed]!
+    const p = this.board.toScreen(s.col, y)
+    s.landed += 1
+    stopSfx(s) // 2배속이면 낙하음이 첫 포탄보다 길다
+    playAt(BATTLE_AUDIO.supportBlast, s.col)
+    for (const e of supportHits(s.col, y, this.enemies)) {
+      hurtEnemy(this, e, supportHit(s.damage, e.type))
+      if (e.hp <= 0) s.kills += 1
     }
-    // 한 열 전체가 한꺼번에 터지는 순간이 가장 무겁다: 파티클을 줄이고 그림 폭발은 한 칸 걸러 얹는다
-    for (let r = 0; r < GRID.lineY; r++) explosion(this, this.board.toScreen(col, r + 0.5).x, this.board.toScreen(col, r + 0.5).y, FX.supportRowScale, r % 2 === 0)
+    explosion(this, p.x, p.y)
+    scorch(this, p.x, p.y, SUPPORT.radius * LAYOUT.cell)
     shake(this, 'heavy')
-    hitStop()
-    this.log({ e: 'fire_support', wave: this.wave, col, kills })
+    if (s.landed === 1) hitStop() // 멈칫은 포격 한 번에 한 번
   }
 
   startSettle() {
@@ -792,6 +817,7 @@ export class BattleScene extends Scene {
     if (!this.result) this.syncSignalSupport()
     const real = Math.min(delta / 1000, BATTLE.maxDt)
     this.tickCoach(real)
+    this.tickGuide(real)
     const pace = this.speed * (this.coaching === 'counter' && this.coachSlow > 0 ? COACH.slow : 1)
     this.tweens.timeScale = pace // 날아가는 그림과 판정이 같은 빠르기로 흐른다
     const dt = stopping(real) ? 0 : real * pace // 히트스톱 중에는 전투 시간이 흐르지 않는다
@@ -856,7 +882,7 @@ export class BattleScene extends Scene {
     const reached = tickEnemies(foes, dt)
     tickRockets(foes, dt)
     this.rockets = foes.rockets
-    for (const e of reached) this.reachLine(e)
+    for (const { col, line } of breachLines(this.lineUsed, reached.filter((e) => !e.gone && e.hp > 0).map((e) => e.col))) this.sweepLine(col, line)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
     tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
@@ -891,7 +917,7 @@ export class BattleScene extends Scene {
       return true
     })
     // 5. 종료 판정
-    if (this.baseHp <= 0) this.onBaseDown()
+    if (baseFallen(this.lineUsed)) this.onBaseDown()
     else if (this.nextIdx >= this.plan.length && this.enemies.length === 0) {
       if (this.wave === WAVES.length) {
         this.clearWave()
@@ -900,37 +926,30 @@ export class BattleScene extends Scene {
     }
   }
 
-  // 방어선에 닿은 적: 열마다 처음 한 번은 최후 저지선, 이후에는 위병소 피해
-  private reachLine(e: Enemy) {
-    if (e.gone) return
-    if (!this.lineUsed[e.col]) {
-      this.lineUsed[e.col] = true
-      for (const o of this.enemies) {
-        if (o.col !== e.col || o.gone || o.hp <= 0) continue
-        o.gone = true
-        removeEnemy(o)
-      }
-      e.gone = true
-      removeEnemy(e)
-      const top = this.board.toScreen(e.col, 0)
-      const lineY = this.board.worldY(LAYOUT.lineY)
-      playAt(BATTLE_AUDIO.lastLine, e.col)
-      laneFlash(this, top.x, top.y, lineY)
-      shake(this, 'heavy')
-      // 방어선 띠 위 그 열 칸에 소진 표시
-      const cy = lineY + LAYOUT.lineH / 2
-      const box = this.add.rectangle(top.x, cy, LAYOUT.cell - UI.fx.lineUsedInset * 2, LAYOUT.lineH, UI.colors.lineUsed)
-      const label = this.add.text(top.x, cy, UI.text.lineUsed, { fontFamily: UI.text.fontFamily, fontSize: `${UI.fx.lineUsedPx}px`, color: UI.text.color }).setOrigin(0.5)
-      this.lineMarks.push(box, label)
-      return
+  // 저지선 하나가 터져 col 열의 적을 모두 쓸어낸다. line은 쓴 저지선의 열(rules.breachLines)
+  private sweepLine(col: number, line: number) {
+    for (const o of this.enemies) {
+      if (o.col !== col || o.gone || o.hp <= 0) continue
+      o.gone = true
+      removeEnemy(o)
     }
-    if (!debug.god) this.baseHp -= ENEMIES[e.type].baseDmg
-    e.gone = true
-    removeEnemy(e)
-    shake(this, 'light')
+    const top = this.board.toScreen(col, 0)
+    const lineY = this.board.worldY(LAYOUT.lineY)
+    playAt(BATTLE_AUDIO.lastLine, col)
+    laneFlash(this, top.x, top.y, lineY)
+    shake(this, 'heavy')
+    if (debug.god) return
+    this.lineUsed[line] = true
+    // 방어선 띠 위, 쓴 저지선의 열 칸에 소진 표시
+    const x = this.board.toScreen(line, 0).x
+    const cy = lineY + LAYOUT.lineH / 2
+    this.lineMarks[line] = [
+      this.add.rectangle(x, cy, LAYOUT.cell - UI.fx.lineUsedInset * 2, LAYOUT.lineH, UI.colors.lineUsed),
+      this.add.text(x, cy, UI.text.lineUsed, { fontFamily: UI.text.fontFamily, fontSize: `${UI.fx.lineUsedPx}px`, color: UI.text.color }).setOrigin(0.5),
+    ]
   }
 
-  // 위병소 HP 0: 판당 한 번 부활을 묻는다. 묻는 동안 전투와 트윈이 멈춘다
+  // 저지선을 모두 씀: 판당 한 번 부활을 묻는다. 묻는 동안 전투와 트윈이 멈춘다
   private onBaseDown() {
     if (this.reviveUsed) return this.finish(false)
     this.reviveUsed = true
@@ -951,10 +970,11 @@ export class BattleScene extends Scene {
   }
 
   private revive() {
-    this.baseHp = REWARD.reviveHp
-    this.lineUsed = this.lineUsed.map(() => false)
-    for (const o of this.lineMarks) o.destroy()
-    this.lineMarks = []
+    for (const col of REWARD.reviveLines) {
+      this.lineUsed[col] = false
+      for (const o of this.lineMarks[col] ?? []) o.destroy()
+      this.lineMarks[col] = []
+    }
     this.modal = false
     this.tweens.resumeAll()
     this.syncLock()
@@ -1009,6 +1029,27 @@ export class BattleScene extends Scene {
     if (this.coaching === 'counter') this.coachSlow -= real
   }
 
+  // 처음 만나는 적 안내(V2-DESIGN §6.6). 작전 카드 창이 떠 있으면 update가 멈춰 있어 고른 뒤에 뜬다
+  private tickGuide(real: number) {
+    if (this.inputBlocked()) return
+    if (this.phase === 'prep' && this.guideWave !== this.wave) {
+      this.guideWave = this.wave
+      const forced = new URLSearchParams(location.search).get('guide') === '1' // ?guide=1: 이미 본 적도 다시 안내한다
+      const fresh = newEnemies(this.wave, forced ? [] : this.sv.seen)
+      if (fresh.length === 0) return
+      this.guideLeft = ENEMY_GUIDE.sec
+      ui.enemyGuide(fresh.map((k) => ({
+        id: k, name: ENEMIES[k].name, ...ENEMY_GUIDE.text[k],
+        img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
+      })), () => { this.guideLeft = 0 })
+      this.sv.seen = [...new Set([...(this.sv.seen ?? []), ...fresh])]
+      void save(this.sv).catch(() => {})
+    }
+    if (this.guideLeft <= 0) return
+    this.guideLeft = this.phase === 'prep' ? this.guideLeft - real : 0
+    if (this.guideLeft <= 0) ui.enemyGuide(null)
+  }
+
   private showCoach(id: CoachId | null) {
     if (this.coaching === id) return
     this.coaching = id
@@ -1028,7 +1069,7 @@ export class BattleScene extends Scene {
       waves: WAVES.length,
       defcon: defconOf(this.wave),
       supply: this.supply,
-      baseHp: Math.max(0, this.baseHp),
+      lines: this.lineUsed.map((u) => !u),
       phase: this.phase,
       prepLeft: this.phase === 'prep' ? Math.ceil(Math.max(0, this.prepLeft)) : 0,
       speed: this.speed,

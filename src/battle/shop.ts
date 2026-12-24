@@ -1,6 +1,6 @@
 import { CARDS, ECONOMY, REWARD, type CardKey } from '../data'
 import { createRng } from '../debug'
-import { buyOutcome, rollShop, type BuyOutcome } from '../rules'
+import { buyOutcome, buyPromotes, rollShop, type BuyOutcome, type Placed } from '../rules'
 import type { Offer } from '../ui/screens'
 import type { Board } from './board'
 
@@ -21,14 +21,15 @@ export function refill(shop: Shop, unlocked: CardKey[]): void {
   shop.offers = rollShop(unlocked, shop.rand)
 }
 
-export function toOffers(shop: Shop): Offer[] {
-  return shop.offers.map((card) => (card ? { card, cost: CARDS[card].cost } : null))
+// up: 한 장 사서 겹치면 오르는 계급
+export function toOffers(shop: Shop, units: Placed[] = []): Offer[] {
+  return shop.offers.map((card) => (card ? { card, cost: CARDS[card].cost, up: buyPromotes(card, units) ?? undefined } : null))
 }
 
 export type BuyResult = { kind: BuyOutcome['kind'] | 'none'; cost: number; card: CardKey | null }
 
 // 성공(bench·merge)일 때만 board를 바꾸고 칸을 비운다. 보급 차감은 호출한 쪽이 cost로 한다
-export function buyCard(shop: Shop, board: Pick<Board, 'benchFree' | 'units' | 'place' | 'promote'>, i: number, supply: number, done?: () => void): BuyResult {
+export function buyCard(shop: Shop, board: Pick<Board, 'benchFree' | 'units' | 'place' | 'stack'>, i: number, supply: number, done?: () => void): BuyResult {
   const card = shop.offers[i] ?? null
   if (!card) return { kind: 'none', cost: 0, card: null }
   const free = board.benchFree()
@@ -39,21 +40,7 @@ export function buyCard(shop: Shop, board: Pick<Board, 'benchFree' | 'units' | '
     board.place('bench', free as number, { card, rank: 1 })
     done?.()
   } else {
-    let index = 0
-    const next = () => {
-      const step = out.steps[index++]
-      if (!step) return done?.()
-      let advanced = false
-      const advance = () => {
-        if (advanced) return
-        advanced = true
-        next()
-      }
-      const waiting = board.promote(step.promote.zone, step.promote.i, step.remove, advance)
-      // ponytail: 기존 동기 보드는 반환값·콜백이 없다. true만 선택 대기로 취급한다.
-      if (waiting !== true) advance()
-    }
-    next()
+    board.stack(out.at.zone, out.at.i, undefined, done)
   }
   return { kind: out.kind, cost: CARDS[card].cost, card }
 }

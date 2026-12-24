@@ -7,14 +7,15 @@ describe('특기 선택과 누적 계급', () => {
   it('이등병 진급은 선택하며 A+A/B+B는 상병·병장까지 유지한다', () => {
     expect(mergeSpecialty(unit(1), unit(1))).toBeUndefined()
     for (const rank of [2, 3]) for (const spec of ['A', 'B'] as const) {
-      expect(merge(unit(rank, spec), unit(rank, spec))).toBe(rank + 1)
+      expect(merge(unit(rank, spec), unit(rank, spec))?.rank).toBe(rank + 1)
       expect(mergeSpecialty(unit(rank, spec), unit(rank, spec))).toBe(spec)
     }
   })
-  it('서로 다른 특기와 미선택 재료는 재선택하며 입력을 보존한다', () => {
+  it('서로 다른 특기는 재선택하고, 한쪽만 골랐으면 그것을 이으며 입력을 보존한다', () => {
     const a = unit(3, 'A'), b = unit(3, 'B')
     expect(mergeSpecialty(a, b)).toBeUndefined()
-    expect(mergeSpecialty(unit(2), unit(2, 'A'))).toBeUndefined()
+    expect(mergeSpecialty(unit(1), unit(2, 'A'))).toBe('A')
+    expect(mergeSpecialty(unit(2, 'B'), unit(1))).toBe('B')
     expect(a).toEqual(unit(3, 'A')); expect(b).toEqual(unit(3, 'B'))
     expect(merge(unit(4), unit(4))).toBeNull()
   })
@@ -93,7 +94,7 @@ describe('제설병', () => {
 
 describe('취사병', () => {
   it('회복량·인원·병장 범위·시너지를 분리한다', () => {
-    expect(cookHeal('A')).toBe(18); expect(cookHeal('B')).toBe(12)
+    expect(cookHeal('A')).toBe(36); expect(cookHeal('B')).toBe(24)
     expect([1, 2, 3, 4].map((r) => cookTargets(r, 1))).toEqual([1, 1, 2, 2])
     expect(cookTargets(1, 2)).toBe(Infinity)
     expect(cookReach(4, 1)).toBe(2)
@@ -106,8 +107,8 @@ describe('취사병', () => {
   })
   it('사망·완전 회복자는 제외하고 과회복하지 않으며 소생시키지 않는다', () => {
     const patients = [{ hp: 0, maxHp: 100, alive: false }, { hp: 95, maxHp: 100, alive: true }, { hp: 100, maxHp: 100, alive: true }, { hp: 30, maxHp: 100, alive: true }]
-    expect(cookHealing(patients, 2, 1, 'A')).toEqual([{ target: patients[3], amount: 18 }])
-    expect(cookHealing(patients, 3, 1, 'A')).toEqual([{ target: patients[3], amount: 18 }, { target: patients[1], amount: 5 }])
+    expect(cookHealing(patients, 2, 1, 'A')).toEqual([{ target: patients[3], amount: 36 }])
+    expect(cookHealing(patients, 3, 1, 'A')).toEqual([{ target: patients[3], amount: 36 }, { target: patients[1], amount: 5 }])
     expect(patients[0]!.alive).toBe(false)
     expect(patients[3]!.hp).toBe(30)
   })

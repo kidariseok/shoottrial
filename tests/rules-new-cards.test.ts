@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { CARDS, CARD_KEYS, CHARACTERS, NEW_CARDS, SPECIALTIES, SUPPORT, SYNERGY, UNLOCK, type CardKey } from '../src/data'
-import { allyDamageTaken, antitankDamage, antitankStun, interval, medicDamageMult, medicProtection, medicReviveHp, medicTreatment, medicUses, mergeUnlocked, mortarDelay, mortarHits, mortarRadius, mortarShotOffsets, mortarTarget, nextUnlock, onRay, parseUnlocked, rollShop, signalIntervalMult, signalReach, stats, supportDamage, supportGrant, supportSources, synergyTier, unitInfoRows, type AuraUnit, type SupportSource } from '../src/rules'
+import { CARDS, CARD_KEYS, CHARACTERS, NEW_CARDS, SPECIALTIES, SUPPORT, SYNERGY, UNLOCK, type CardKey, type EnemyType } from '../src/data'
+import { allyDamageTaken, antitankDamage, antitankStun, hunterTarget, interval, medicDamageMult, medicProtection, medicReviveHp, medicTreatment, medicUses, mergeUnlocked, mortarDelay, mortarHits, mortarRadius, mortarShotOffsets, mortarTarget, nextUnlock, onRay, parseUnlocked, rollShop, signalIntervalMult, signalReach, stats, supportDamage, supportGrant, supportSources, synergyTier, unitInfoRows, waveHp, type AuraUnit, type SupportSource } from '../src/rules'
 
 const newCards = ['medic', 'mortar', 'antitank', 'signal'] as const
 const aura = (col = 0, row = 0, rank = 1, spec?: 'A' | 'B'): AuraUnit => ({ col, row, rank, spec })
@@ -12,7 +12,7 @@ describe('GDD 새4종 데이터와 기존6종 회귀', () => {
     const numeric = (card: CardKey) => { const c = CARDS[card]; return [c.cost, c.hp, c.atk, c.interval, c.range] }
     expect(CARD_KEYS.map(numeric)).toEqual([
       [1, 100, 10, 0.8, 3.5], [3, 70, 60, 2.5, 12], [2, 180, 4, 1.5, 2],
-      [2, 90, 0, 2, 1], [2, 80, 6, 1, 3], [2, 90, 6, 1, 3],
+      [2, 90, 0, 2, 1], [2, 80, 24, 1, 3], [2, 90, 24, 1, 3],
       [2, 90, 0, 1, 1], [3, 70, 45, 3, 8], [3, 80, 100, 4, 5], [2, 80, 0, 0, 1],
       [2, 150, 7, 0.35, 5], [2, 110, 0, 2, 1],
     ])
@@ -44,10 +44,10 @@ describe('의무병 처치·HP·횟수·보호', () => {
     expect([1, 2, 4].map((n) => medicTreatment(n))).toEqual([4, 3, 3])
     expect([1, 2, 4].map((n) => medicTreatment(n, 'A'))).toEqual([2, 1, 1])
     expect(medicTreatment(2, 'B')).toBe(3)
-    expect(medicReviveHp(200)).toBe(60)
-    expect(medicReviveHp(200, 'A')).toBe(100)
-    expect(medicReviveHp(337.5, 'B')).toBe(101.25)
-    expect([1, 2, 3, 4].map(medicUses)).toEqual([1, 1, 1, 2])
+    expect(medicReviveHp(200)).toBe(120)
+    expect(medicReviveHp(200, 'A')).toBe(200)
+    expect(medicReviveHp(337.5, 'B')).toBe(202.5)
+    expect([1, 2, 3, 4].map(medicUses)).toEqual([2, 2, 2, 4])
     expect(medicProtection(2)).toEqual({ sec: 0, mult: 1 })
     expect(medicProtection(3)).toEqual({ sec: 3, mult: 0.5 })
     expect(medicProtection(4)).toEqual({ sec: 3, mult: 0.5 })
@@ -101,24 +101,44 @@ describe('박격포 고정 탄착점·사거리·연속탄', () => {
   })
 })
 
-describe('대전차 장갑·특기·기절·후속 관통', () => {
-  it('보스/강화군견만2배/A3배, 시너지+0.5는 각 대상에 따로 계산한다', () => {
+describe('대전차 장갑·특기·기절·현궁', () => {
+  it('장갑에만 4배/A5배, 병장9배/A10배, 시너지+0.5는 각 대상에 따로 계산한다', () => {
     for (const type of ['boss', 'dogPlus'] as const) {
-      expect(antitankDamage(100, type)).toBe(200)
-      expect(antitankDamage(100, type, 2)).toBe(250)
-      expect(antitankDamage(100, type, 2, 'A')).toBe(350)
-      expect(antitankDamage(100, type, 4, 'A', true)).toBe(175)
+      expect(antitankDamage(100, type)).toBe(400)
+      expect(antitankDamage(100, type, 2)).toBe(450)
+      expect(antitankDamage(100, type, 2, 'A')).toBe(550)
+      expect(antitankDamage(100, type, 1, undefined, 3)).toBe(400) // 상병까지는 그대로
+      expect(antitankDamage(100, type, 1, undefined, 4)).toBe(900) // 병장은 현궁
+      expect(antitankDamage(100, type, 1, 'A', 4)).toBe(1000)
     }
     for (const type of ['infantry', 'dog', 'rpg'] as const) {
       expect(antitankDamage(100, type, 4, 'A')).toBe(100)
-      expect(antitankDamage(100, type, 4, 'A', true)).toBe(50)
+      expect(antitankDamage(100, type, 1, 'A', 4)).toBe(100) // 장갑이 아니면 병장도 배율이 없다
     }
-    expect(antitankDamage(stats('antitank', 4).atk, 'boss', 2, 'A')).toBe(1181.25)
+    expect(antitankDamage(stats('antitank', 4).atk, 'boss', 2, 'A', 4)).toBe(3543.75)
   })
   it('B간격0.7·데프콘·가스·통신이 곱해지며 상병부터1초 기절이다', () => {
     expect(interval('antitank', 2, 2, false, false, 'B')).toBeCloseTo(2.8)
     expect(interval('antitank', 4, 2, true, true, 'B', 0.75)).toBeCloseTo(3.36)
     expect([1, 2, 3, 4].map(antitankStun)).toEqual([0, 0, 1, 1])
+  })
+  it('대전차병은 사거리 안의 장갑을 먼저 노리고, 병장은 장갑차를 판 어디서든 노린다', () => {
+    const from = { col: 0, y: 6 }
+    const at = (type: EnemyType, y: number) => ({ type, col: 0, y, hp: 10, gone: false })
+    const near = at('infantry', 5), shield = at('shield', 3), boss = at('boss', -1)
+    const all = [near, shield, boss]
+    expect(hunterTarget('antitank', 1, from, all, null)).toBe(shield)
+    expect(hunterTarget('antitank', 4, from, all, null)).toBe(boss)
+    expect(hunterTarget('antitank', 1, from, [near, boss], null)).toBe(near) // 병장 전에는 사거리 밖을 노리지 않는다
+    expect(hunterTarget('antitank', 4, from, all, near)).toBe(near) // 집중 사격이 늘 먼저
+    expect(hunterTarget('antitank', 4, from, [{ ...boss, hp: 0 }], null)).toBeNull()
+  })
+  it('저격수는 지휘관을 먼저 노리고 집중 사격 표적은 그보다 먼저다', () => {
+    const from = { col: 0, y: 6 }
+    const near = { type: 'infantry' as const, col: 0, y: 5, hp: 10, gone: false }, boss = { ...near, type: 'commander' as const, y: 0 }
+    expect(hunterTarget('sniper', 1, from, [near, boss], null)).toBe(boss)
+    expect(hunterTarget('sniper', 1, from, [near, boss], near)).toBe(near)
+    expect(hunterTarget('sniper', 1, from, [near, { ...boss, gone: true }], null)).toBe(near)
   })
   it('기존 사선 폭으로 첫 대상 뒤쪽만 관통시킨다', () => {
     const from = { col: 0, y: 0 }, first = { col: 0, y: 2 }
@@ -138,7 +158,7 @@ describe('통신 오라와 판당 지원 출처', () => {
     expect(signalIntervalMult([aura(0, 0, 3)], 2.00001, 2)).toBe(1)
     expect(signalIntervalMult([{ ...aura(0, 0, 4, 'A'), alive: false }], 1, 1)).toBe(1)
   })
-  it('배치/2명/B특기 출처를 각각 최초1회, 합계+3과 기본2=5 상한이다', () => {
+  it('배치/2명/B특기 출처를 각각 최초1회, 합계는 +3이 상한이다', () => {
     let previous: SupportSource[] = []
     const first = supportGrant(previous, [aura()]); previous = first.sources
     expect(first).toEqual({ sources: ['deployed'], bonus: 1 })
@@ -151,18 +171,18 @@ describe('통신 오라와 판당 지원 출처', () => {
     for (const signals of [[], [aura()], [aura(0, 0, 4, 'B'), aura(1, 0, 4, 'B')]]) {
       expect(supportGrant(previous, signals)).toEqual({ sources: previous, bonus: 0 })
     }
-    expect(SUPPORT.charges + previous.length).toBe(5)
     expect(NEW_CARDS.signal.maxBonus).toBe(3)
     expect(supportSources([{ ...aura(0, 0, 4, 'B'), alive: false }])).toEqual([])
     expect(supportGrant(['deployed', 'deployed'], [aura()]).bonus).toBe(0)
   })
-  it('지원 피해는 살아 있는 배치 병장이 있을 때만300이며 예약 숫자는 나중에 바뀌지 않는다', () => {
+  it('지원 피해는 살아 있는 배치 병장이 있을 때만 1.5배이며 예약 숫자는 나중에 바뀌지 않는다', () => {
     const signals = [aura(0, 0, 4)], damage = supportDamage(signals)
     signals[0]!.alive = false
     expect(damage).toBe(300)
     expect(supportDamage(signals)).toBe(200)
     expect(supportDamage([aura(0, 0, 3, 'B')])).toBe(200)
     expect(supportDamage([])).toBe(200)
+    expect(supportDamage([], 3)).toBe(waveHp(200, 3)) // 적 HP와 같은 비율로 오른다
   })
 })
 
@@ -184,12 +204,12 @@ describe('해금 저장·균등 상점·정보창', () => {
   })
   it('정보 행은 특기·계급·시너지 계산을 반영하며 통신병은 직접 사격 없음으로 표시한다', () => {
     const rows = (card: CardKey, rank = 1, spec?: 'A' | 'B', count = 1) => Object.fromEntries(unitInfoRows({ card, rank, spec }, count))
-    expect(rows('medic', 4, 'A', 2)).toMatchObject({ '소생 처치': '1초', '소생 HP': '50%', '소생 횟수': '웨이브 2회', '상병 능력': '소생 후 3초 받는 피해 −50%' })
+    expect(rows('medic', 4, 'A', 2)).toMatchObject({ '소생 처치': '1초', '소생 HP': '100%', '소생 횟수': '웨이브 4회', '상병 능력': '소생 후 3초 받는 피해 −50%' })
     expect(rows('mortar', 4, 'A')).toMatchObject({ '사거리': '2~8칸', '폭발 반지름': '2.1칸', '낙하 지연': '0.5초' })
-    expect(rows('antitank', 4, 'A', 2)['장갑 배율']).toBe('×3.5')
+    expect(rows('antitank', 4, 'A', 2)['장갑 배율']).toBe('×10.5')
     expect(rows('signal', 3, 'A')).toMatchObject({ '공격 간격': '직접 공격 없음', '지휘 범위': '2칸', '아군 공격 간격': '×0.75' })
-    expect(rows('signal', 4, 'B')['병장 능력']).toBe('화력 지원 피해 300')
-    expect(rows('signal', 4, 'B', 2)['2명 시너지']).toBe('화력 지원 +1회 · 판당 출처별 1회')
+    expect(rows('signal', 4, 'B')['병장 능력']).toBe('K9 포격 피해 ×1.5')
+    expect(rows('signal', 4, 'B', 2)['2명 시너지']).toBe('K9 포격 +1회 · 판당 출처별 1회')
     expect(Object.fromEntries(unitInfoRows({ card: 'rifle', rank: 4, spec: 'B' }, 4, true, 0.75))['공격 간격']).toBe('0.173초')
   })
 })

@@ -366,7 +366,7 @@ describe('T-126 전투 하단 2단 카드바 · 역할 배지 · i 상세 정보
       '전열 관통',
       '넉백·도발',
       '아군 치료',
-      '장갑 ×3',
+      '장갑 우선',
     ])
     expect(cards.map((c) => c.querySelector('.shop-card-cost')!.textContent)).toEqual([
       '보급 1',

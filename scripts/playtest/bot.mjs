@@ -1,7 +1,7 @@
 // 자동 플레이 봇: 헤드리스 Chrome으로 여러 판을 빠르게 돌려 승률·패배 양상을 잰다(docs/V2-DESIGN.md §8)
 // 사용: node scripts/playtest/bot.mjs <저장소 경로> <vite 포트> <chrome 포트> <chrome 프로필 폴더> <결과.json> <시드 수> <조건.json> <동시 판 수>
 // 조건: [{ "name": "숙련", "mode": "smart"|"first", "support": true, "unlocked": ["rifle", ...], "patch": "D.ECONOMY.baseIncome=7;" }]  (D = src/data.ts)
-// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 합성 짝은 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
+// 선택 필드: "noCommands": true(전술 명령 안 씀), "noCover": true(엄폐물을 세우지 않음), "randomOrders": true(작전 카드 무작위), "cap": {"mg": 2}(카드별 최대 인원, 한 장으로 진급하는 때는 예외), "base": {"mg": 4.4}(카드별 구매 우선순위), "orders": ["ap"](처음부터 가짐), "seedFrom": 97(첫 시드, 기본 1)
 // "squad": ["rifle", "mg", ...]: unlocked가 8종을 넘으면 데려갈 8종을 꼭 적는다. 적은 목록과 실제 편성이 다르면 그 판은 오류(무효)로 센다
 // patch는 아래 KEEP 목록의 값만 판마다 되돌린다. 다른 값을 바꾸면 다음 조건으로 샌다. S = src/stages.ts(WAVES는 되돌린다)
 import { start, stop, page } from './cdp.mjs'
@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs'
 const [dir, port, chromePort, profile, out, seedsN, casesFile, workers] = process.argv.slice(2)
 import { readFileSync } from 'node:fs'
 async function run(o) {
-  const D = await import('/src/data.ts'); const { refill } = await import('/src/battle/shop.ts'); const { collectAllies } = await import('/src/battle/units.ts')
+  const D = await import('/src/data.ts'); const { refill } = await import('/src/battle/shop.ts'); const { collectAllies } = await import('/src/battle/units.ts'); const { buyPromotes } = await import('/src/rules.ts')
   const { CARDS, LAYOUT, RANKS, SPECIALTIES } = D
   const s = window.__S, C = LAYOUT.cols, R = LAYOUT.deployRows
   delete s.unlockNext
@@ -33,12 +33,13 @@ async function run(o) {
     }
   }
   const units = () => s.board.units()
+  const left = () => s.lineUsed.filter((u) => !u).length // 남은 저지선(T-136: 위병소 HP 대신)
   const merges = () => { for (;;) { const us = units(); let did = false
     for (let a = 0; a < us.length && !did; a++) for (let b = a + 1; b < us.length && !did; b++) {
       const x = us[a], y = us[b]
-      if (x.unit.card !== y.unit.card || x.unit.rank !== y.unit.rank || x.unit.rank >= RANKS.max) continue
+      if (x.unit.card !== y.unit.card || x.unit.rank >= RANKS.max || y.unit.rank >= RANKS.max) continue // 계급이 달라도 겹친다(T-136)
       const [k, g] = x.zone === 'deploy' || y.zone !== 'deploy' ? [x, y] : [y, x]
-      s.board.promote(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
+      s.board.stack(k.zone, k.i, { zone: g.zone, i: g.i }); pick(); did = true }
     if (!did) return } }
   const colOrder = [2, 1, 3, 0, 4]
   const rowsFor = (c) => o.mode !== 'smart' ? [2, 1, 0] : c === 'blower' ? [0, 1, 2] : ['rifle', 'antitank', 'miner', 'chem', 'mg', 'engineer'].includes(c) ? [1, 0, 2] : [2, 1, 0]
@@ -49,11 +50,11 @@ async function run(o) {
   const count = (c) => units().filter((u) => u.unit.card === c).length
   const score = (c) => { // 똑똑한 봇: 역할을 섞고 합성 가능한 카드를 우선
     if (o.mode !== 'smart') return -CARDS[c].cost
-    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 4.5, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
+    const base = { rifle: 5, sniper: 6, blower: 5, cook: 4.5, mortar: 6, antitank: 5.8, medic: 2.5, signal: 3, miner: 2, chem: 2, mg: 4.9, engineer: 4.5, ...o.base }[c]
     const cap = { cook: 2, medic: 1, signal: 1, chem: 1, miner: 1, engineer: 1, ...o.cap }[c]
-    const twin = units().some((u) => u.unit.card === c && u.unit.rank === 1)
-    if (cap && count(c) >= cap && !twin) return -99
-    return base + (twin ? 2 : 0) - count(c) * 0.3 }
+    const up = buyPromotes(c, units()) !== null, stack = units().some((u) => u.unit.card === c && u.unit.rank < RANKS.max) // 한 장이면 진급하는가, 겹칠 곳이 있는가
+    if (cap && count(c) >= cap && !up) return -99 // 정원이 찬 보직은 바로 진급할 때만 더 산다(상병까지)
+    return base + (up ? 2 : stack ? 1 : 0) - count(c) * 0.3 }
   const buyAll = () => { let any = false; for (let g = 0; g < 40; g++) { let best = -1
     s.store.offers.forEach((c, i) => { if (c && CARDS[c].cost <= s.supply && score(c) > -50 && (best < 0 || score(c) > score(s.store.offers[best]))) best = i })
     if (best < 0) return any
@@ -114,12 +115,12 @@ async function run(o) {
     if (s.modal) { const btn = [...document.querySelectorAll('.ui-modal-backdrop:not(.hidden) .modal-actions button')]
       if (o.ads && !revived) { revived = 1; s.revive(); document.querySelectorAll('.ui-modal-backdrop:not(.hidden)').forEach((e) => e.classList.add('hidden')); continue }
       btn[1].click(); continue }
-    if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, hp0: s.baseHp, units: s.board.deployed().length, sec: 0 }; continue }
-    if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 열 하나에 적이 많이 쌓이면 화력 지원
+    if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, left0: left(), units: s.board.deployed().length, sec: 0 }; continue }
+    if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 웨이브마다 K9 포격(T-136): 열 하나에 적이 쌓이면 쏘고, 더 모을 수 없거나 마지막 웨이브면 덜 쌓여도 쏜다. 장갑차가 나올 웨이브면 나올 때까지 아껴 장갑차 열에 쏜다
       const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' ? 4 : 1
-      const c = by.indexOf(Math.max(...by)); if (by[c] >= 5 && s.wave >= 5) { s.fireSupport(); s.pickColumn(c) } }
-    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1 }
-    if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.hp1 = Math.max(0, s.baseHp); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
+      const boss = s.enemies.find((e) => e.type === 'boss' && e.hp > 0 && !e.gone), hold = !boss && s.plan.slice(s.nextIdx).some((ev) => ev.type === 'boss'), c = boss ? boss.col : by.indexOf(Math.max(...by)); if (!hold && by[c] >= (s.supportBase >= D.SUPPORT.max || s.wave === 10 ? 3 : 4)) { s.fireSupport(); s.pickColumn(c) } }
+    const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1; if (e.type === 'boss') (cur.boss ??= []).push([+e.y.toFixed(1), +(e.hp / e.maxHp).toFixed(2), +s.clock.toFixed(1)]) /* 장갑차가 나간 자리·남은 HP 비율·시각 */; if (e.y >= D.GRID.lineY) { cur.reach ??= {}; cur.reach[e.type] = (cur.reach[e.type] ?? 0) + 1 } }
+    if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.left = left(); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
     if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) { seen.supp++; if (e.type === 'shield') seen.shield++ } e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
         if (e.planted && !e.__boom) { e.__boom = true; seen.boom++ } if (e.lane != null && e.__lane == null) seen.lane++; e.__lane = e.lane
         seen.foe++; if (e.view.getData('hasteMark')?.visible) seen.fast++ }
@@ -133,7 +134,7 @@ async function run(o) {
   if (cur) waves.push(cur)
   const buys = {}, cmds = {}; for (const e of s.runEvents) { if (e.e === 'card_buy') buys[e.card] = (buys[e.card] ?? 0) + 1; if (e.e === 'command') cmds[e.kind] = (cmds[e.kind] ?? 0) + 1 }
   const team = s.board.units().map((u) => `${u.unit.card}${u.unit.rank}`).sort()
-  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, hp: Math.max(0, s.baseHp), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
+  return { result: s.result, wave: s.wave, sec: Math.round(s.wallSec), kills: s.kills, left: left(), revived, seen, aims, buys, cmds, orders: s.orders, team, waves, seed: o.seed }
 }
 
 const CASES = JSON.parse(readFileSync(casesFile, 'utf8'))
@@ -142,7 +143,7 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))
@@ -165,4 +166,7 @@ CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.seen); if (!rs.lengt
   const sum = (k) => { const m = {}; for (const r of rs) for (const x in r[k]) m[x] = (m[x] ?? 0) + r[k][x]; return JSON.stringify(m) }
   console.log(`   [${c.name}] 판당: 폭약 설치 ${avg((r) => r.seen.plant)}·폭발 ${avg((r) => r.seen.boom)}, 거치 시작 ${avg((r) => r.seen.setup)}·완료 ${avg((r) => r.seen.lane)}, 묶인 초 ${avg((r) => r.seen.pin / 10)}, 부서진 모래주머니 ${avg((r) => r.seen.broke)}, 처치 기관총조 ${avg((r) => r.seen.killed.mgteam)}·폭파조 ${avg((r) => r.seen.killed.sapper)}·지휘관 ${avg((r) => r.seen.killed.commander)}, 빨라진 적 ${avg((r) => (100 * r.seen.fast) / Math.max(1, r.seen.foe))}%, 제압 ${avg((r) => r.seen.supp)} (방패병 ${avg((r) => r.seen.shield)}), 수리 ${avg((r) => r.seen.fix)}·재건 ${avg((r) => r.seen.rebuilt)}, 평균 웨이브 ${avg((r) => r.wave)}, 구매 합 ${sum('buys')}`) })
 CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.aims); if (rs.length) console.log(`   [${c.name}] 조준/판(로켓병·지정사수): ${Object.keys(rs[0].aims).filter((k) => k !== 'burst').map((k) => `${k} ${(rs.reduce((m, r) => m + r.aims[k], 0) / rs.length).toFixed(1)}`).join(', ')}, 한 명 30초 최대 ${Math.max(...rs.map((r) => r.aims.burst))}`) })
+// §6.6 목표 지표: 병장이 나온 판, 10웨이브에 간 판 중 장갑차가 방어선에 직접 닿은 판(닿음)과 저지선에 쓸려 나간 것까지 센 판(빠짐)
+CASES.forEach((c, i) => { const rs = res[i].filter((r) => r.waves), last = rs.filter((r) => r.wave === 10), hit = (k) => last.filter((r) => r.waves.some((w) => w.w === 10 && w[k]?.boss)).length
+  if (rs.length) console.log(`   [${c.name}] 병장이 나온 판 ${rs.filter((r) => r.team?.some((t) => t.endsWith('4'))).length}/${rs.length}, 10웨이브 장갑차 닿음 ${hit('reach')}/${last.length}·빠짐 ${hit('leak')}/${last.length}, 이긴 판이 쓴 저지선 ${JSON.stringify(rs.filter((r) => r.result === 'win').reduce((m, r) => { const n = Math.max(0, ...r.waves.map((w) => w.lines ?? 0)); m[n] = (m[n] ?? 0) + 1; return m }, {}))}`) })
 writeFileSync(out, JSON.stringify(CASES.map((c, i) => ({ ...c, runs: res[i] })), null, 1)); stop(); setTimeout(() => process.exit(0), 200)

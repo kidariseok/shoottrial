@@ -44,19 +44,33 @@ import { COACH,
   SAPPER,
   SUPPRESS,
   type Mods,
+  ENEMY_KEYS,
 } from './data'
 import { STAGE1, WAVES } from './stages'
 
-export type Unit = { card: CardKey; rank: number; spec?: Specialty }
+export type Unit = { card: CardKey; rank: number; spec?: Specialty; copies?: number } // copies: 겹친 장수. 없으면 그 계급이 되는 데 드는 장수로 본다
 export type Cell = { x: number; y: number; free: boolean }
 export type Outcome = 'move' | 'merge' | 'swap'
 
 // 계급을 1..max로 고정한다
 const clampRank = (rank: number) => Math.min(RANKS.max, Math.max(1, rank))
 
-// 같은 카드·같은 계급·병장 미만이면 새 계급, 아니면 null
-export function merge(a: Unit, b: Unit): number | null {
-  return a.card === b.card && a.rank === b.rank && a.rank < RANKS.max ? a.rank + 1 : null
+// 겹친 장수(V2-DESIGN §6.6). 계급은 장수로만 정해진다
+export const copiesOf = (u: Unit): number => u.copies ?? RANKS.copies[clampRank(u.rank) - 1] ?? 1
+export const rankOf = (copies: number): number => clampRank(RANKS.copies.filter((n) => copies >= n).length)
+// 다음 계급까지 남은 장수. 병장이면 0
+export const copiesLeft = (u: Unit): number => (u.rank >= RANKS.max ? 0 : Math.max(0, (RANKS.copies[u.rank] ?? 0) - copiesOf(u)))
+// 겹친 뒤 다음 계급까지를 알리는 말. 끌어다 놓을 때, 겹친 순간, 카드 정보가 함께 쓴다
+export function stackText(copies: number): string {
+  const rank = rankOf(copies)
+  return rank >= RANKS.max ? UI.text.stackDone : `${RANKS.names[rank]}까지 ${(RANKS.copies[rank] ?? 0) - copies}장`
+}
+
+// 같은 보직이면 계급이 달라도 겹치고 장수를 더한다. 병장은 겹치지 않는다(null)
+export function merge(a: Unit, b: Unit): { copies: number; rank: number } | null {
+  if (a.card !== b.card || a.rank >= RANKS.max || b.rank >= RANKS.max) return null
+  const copies = copiesOf(a) + copiesOf(b)
+  return { copies, rank: rankOf(copies) }
 }
 
 // 이등병 수치 x 1.5^(계급-1). 반올림하지 않는다
@@ -93,8 +107,8 @@ export function rollShop(unlocked: CardKey[], rand: () => number): CardKey[] {
   return Array.from({ length: ECONOMY.shopSize }, () => unlocked[Math.floor(rand() * unlocked.length)] as CardKey)
 }
 
-export function sellValue(card: CardKey, rank: number): number {
-  return CARDS[card].cost * (RANKS.copies[clampRank(rank) - 1] ?? 1)
+export function sellValue(u: Unit): number {
+  return CARDS[u.card].cost * copiesOf(u)
 }
 
 // 놓은 점에서 가장 가까운 빈 칸의 인덱스. 거리가 같으면 앞 인덱스
@@ -395,9 +409,9 @@ export function inBlast(enemyY: number, mineRow: number): boolean {
   return enemyY >= top - MINES.blast && enemyY < top + 1 + MINES.blast
 }
 
-// GDD §5.5. 폭발 피해. 대전차는 보스에게 bossMult배
-export function mineDamage(enemy: EnemyType, anti: boolean): number {
-  return MINES.damage * (anti && armoredEnemy(enemy) ? MINES.bossMult : 1)
+// GDD §5.5. 폭발 피해. 대전차는 장갑에 bossMult배. 터지는 웨이브의 적 HP와 같은 비율로 오른다
+export function mineDamage(enemy: EnemyType, anti: boolean, wave = 1): number {
+  return waveHp(MINES.damage, wave) * (anti && armoredEnemy(enemy) ? MINES.bossMult : 1)
 }
 
 // ---- 4단계: 화학전 ----
@@ -483,36 +497,26 @@ export function chemDamageMult(chems: Chem[], col: number, row: number): number 
 
 export type Spot = { zone: 'bench' | 'deploy'; i: number }
 export type Placed = Spot & { unit: Unit }
-// remove가 있으면 promote 칸이 살아남아 계급이 오르고 remove 칸은 치워진다
-export type BuyStep = { promote: Spot; remove?: Spot }
-export type BuyOutcome = { kind: 'poor' } | { kind: 'bench' } | { kind: 'merge'; steps: BuyStep[] } | { kind: 'full' }
+export type BuyOutcome = { kind: 'poor' } | { kind: 'bench' } | { kind: 'merge'; at: Spot } | { kind: 'full' }
 
-const spotOf = ({ zone, i }: Placed): Spot => ({ zone, i })
+// 이 카드를 한 장 사서 겹칠 칸. 바로 진급하는 칸, 많이 겹친 칸, 배치된 칸 순이고 같으면 앞 번호다
+export function stackSpot(card: CardKey, units: Placed[]): Placed | null {
+  const up = (p: Placed) => Number(copiesLeft(p.unit) === 1)
+  return units.filter((p) => p.unit.card === card && p.unit.rank < RANKS.max)
+    .sort((p, q) => up(q) - up(p) || copiesOf(q.unit) - copiesOf(p.unit) || Number(q.zone === 'deploy') - Number(p.zone === 'deploy') || p.i - q.i)[0] ?? null
+}
+// 한 장 사면 오르는 계급. 진급하지 않으면 null(상점 카드의 표시)
+export function buyPromotes(card: CardKey, units: Placed[]): number | null {
+  const spot = stackSpot(card, units)
+  return spot && copiesLeft(spot.unit) === 1 ? spot.unit.rank + 1 : null
+}
 
-// 구매 판정. units는 대기석 먼저 번호 순, 그다음 배치 구역 번호 순. 입력은 바꾸지 않는다
+// 구매 판정. 대기석이 비었으면 거기 놓고, 가득 찼으면 같은 보직에 겹친다. 입력은 바꾸지 않는다
 export function buyOutcome(card: CardKey, supply: number, benchOpen: boolean, units: Placed[]): BuyOutcome {
   if (supply < CARDS[card].cost) return { kind: 'poor' }
   if (benchOpen) return { kind: 'bench' }
-  // 시뮬레이션용 복사본. 새로 산 카드는 합성 재료로만 쓰이고 칸을 차지하지 않는다
-  const work = units.map((p) => ({ ...p, unit: { ...p.unit } }))
-  let cur = work.find((p) => p.unit.card === card && p.unit.rank === 1)
-  if (!cur) return { kind: 'full' }
-  cur.unit.rank = 2
-  const steps: BuyStep[] = [{ promote: spotOf(cur) }]
-  // 연쇄: 새 계급과 같은 계급의 같은 카드가 또 있으면 합쳐 한 계급 더 오른다(병장에서 멈춤)
-  while (cur.unit.rank < RANKS.max) {
-    const c: Placed = cur
-    const other = work.find((p) => p !== c && p.unit.card === card && p.unit.rank === c.unit.rank)
-    if (!other) break
-    // 살아남는 칸 = 배치 구역 우선, 같은 구역이면 번호가 작은 쪽
-    const keep = c.zone !== other.zone ? (c.zone === 'deploy' ? c : other) : c.i < other.i ? c : other
-    const drop = keep === c ? other : c
-    work.splice(work.indexOf(drop), 1)
-    keep.unit.rank += 1
-    steps.push({ promote: spotOf(keep), remove: spotOf(drop) })
-    cur = keep
-  }
-  return { kind: 'merge', steps }
+  const spot = stackSpot(card, units)
+  return spot ? { kind: 'merge', at: { zone: spot.zone, i: spot.i } } : { kind: 'full' }
 }
 
 // 해금 순서의 다음 잠긴 카드
@@ -543,7 +547,7 @@ export function afterRun(prev: { bestWave: number; runs: number }, wave: number)
   return { bestWave: Math.max(prev.bestWave, wave), runs: prev.runs + 1 }
 }
 
-// ---- 5단계: 화력 지원 ----
+// ---- 5단계: K9 포격 ----
 
 // x(월드·논리 좌표) -> 열 0~4. 판 밖(왼쪽 여백·오른쪽 끝 너머)은 -1. 열 경계 x는 오른쪽 열
 export function colAt(x: number): number {
@@ -551,12 +555,31 @@ export function colAt(x: number): number {
   return c >= 0 && c < LAYOUT.cols ? c : -1
 }
 
+// ---- 저지선(docs/V2-DESIGN.md §6.6) ----
+
+// 적이 col 열의 방어선에 닿았을 때 쓰는 저지선의 열. 자기 열이 이미 쓰였으면 가장 가까운 열(거리가 같으면 왼쪽)이 대신한다. 남은 것이 없으면 null
+export function spendLine(used: readonly boolean[], col: number): number | null {
+  return used.map((_, c) => c).filter((c) => !used[c]).sort((a, b) => Math.abs(a - col) - Math.abs(b - col) || a - b)[0] ?? null
+}
+// 한 틱에 방어선에 닿은 적들의 열 -> 터지는 저지선. 한 열에 여럿이 닿아도 하나만 쓴다. col은 쓸어내는 열, line은 쓴 저지선의 열
+export function breachLines(used: readonly boolean[], cols: readonly number[]): { col: number; line: number }[] {
+  const now = [...used]
+  return [...new Set(cols)].flatMap((col) => {
+    const line = spendLine(now, col)
+    if (line === null) return []
+    now[line] = true
+    return [{ col, line }]
+  })
+}
+// 저지선을 모두 썼으면 그 순간 함락이다
+export const baseFallen = (used: readonly boolean[]): boolean => used.every(Boolean)
+
 // ---- 3단계: 판 기록 ----
 
 export type RunResult = 'win' | 'lose' | 'quit'
 export type LogEvent =
   | { e: 'run_start'; run: number }
-  | { e: 'wave_clear'; wave: number; base_hp: number; supply: number }
+  | { e: 'wave_clear'; wave: number; lines?: number; base_hp?: number; supply: number } // lines: 남은 저지선. base_hp는 저지선 규칙 전의 기록에만 있다
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }
@@ -574,7 +597,7 @@ export type LogSummary = {
   winRate: number
   avgSec: number
   avgWave: number
-  supportAvg: number // 판당 평균 화력 지원 횟수
+  supportAvg: number // 판당 평균 K9 포격 횟수
   buys: number
   cards: { card: CardKey; buys: number; rate: number; low: boolean }[] // CARD_KEYS 순서, 구매 0인 카드도 포함
   recent: PlayRun[] // 최신이 앞, 최대 LOG.recent판
@@ -643,6 +666,11 @@ export function artKey(kind: 'ally' | 'enemy' | 'boss', who: string, state: stri
   return `${kind}_${who}_${state}`
 }
 
+// 이 웨이브에 처음 나오는 적. 이미 안내한 적(seen)은 뺀다
+export function newEnemies(wave: number, seen: readonly string[] = []): EnemyType[] {
+  return ENEMY_KEYS.filter((k) => WAVES.findIndex((w) => w[k] > 0) === wave - 1 && !seen.includes(k))
+}
+
 // 첫 판 안내에서 지금 띄울 말풍선. 할 일이 없으면 null
 export type CoachId = keyof typeof UI.text.coach
 export function coachId(s: { phase: FlowPhase; wave: number; bench: number; deployed: number; aims: number; countered: boolean }): CoachId | null {
@@ -681,9 +709,9 @@ export function motionPhase(seed: number, index: number): number {
   return phase - Math.floor(phase)
 }
 
-// 합성 뒤 undefined면 즉시 선택을 받아야 한다. 입력을 바꾸지 않는다.
+// 겹친 뒤의 특기. 한쪽에만 있으면 그것을 잇는다. 둘이 다르면 undefined이고, 진급하는 순간 다시 고른다
 export function mergeSpecialty(a: Unit, b: Unit): Specialty | undefined {
-  return merge(a, b) !== null && a.rank > 1 && a.spec === b.spec ? a.spec : undefined
+  return a.spec && b.spec && a.spec !== b.spec ? undefined : (a.spec ?? b.spec)
 }
 export function attackRange(card: CardKey, spec?: Specialty): number {
   return CARDS[card].range + (card === 'rifle' && spec ? SPECIALTIES.rifle[spec].range : card === 'mg' && spec === 'B' ? SPECIALTIES.mg.B.range : 0)
@@ -716,6 +744,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   const branch = branchOf(card)
   const mates = BRANCHES[branch].cards.filter((c) => c !== card).map((c) => CARDS[c].name)
   rows.push([`병과 · ${BRANCHES[branch].name}`, `${branches ? (branches.includes(branch) ? '켜짐 · ' : '꺼짐 · ') : ''}짝 ${mates.join(', ')} · ${BRANCHES[branch].effect}`])
+  if (unit.copies !== undefined) rows.unshift(['겹친 장수', `${unit.copies}장 · ${stackText(unit.copies)}`])
   if (spec) rows.push(['특기', `${SPECIALTIES[card][spec].name} · ${SPECIALTIES[card][spec].description}`])
   if (card === 'cook') {
     const reach = cookReach(rank, synergyCount)
@@ -725,11 +754,11 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
     if (spec === 'B') rows.push(['위생 보호', '인접 아군 받는 피해 −10%'])
   } else if (card === 'signal') {
     rows.push(['지휘 범위', `${signalReach(rank)}칸`], ['아군 공격 간격', `×${num(spec === 'A' ? SPECIALTIES.signal.A.intervalMult : NEW_CARDS.signal.intervalMult)}`], ['지원 보너스', spec === 'B' ? '+2회 · 판당 출처별 1회' : '+1회 · 판당 출처별 1회'])
-    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', '화력 지원 +1회 · 판당 출처별 1회'])
+    if (synergyTier('signal', synergyCount) > 0) rows.push(['2명 시너지', 'K9 포격 +1회 · 판당 출처별 1회'])
   } else if (card === 'mortar') {
     rows.push(['사거리', `${NEW_CARDS.mortar.minRange}~${CARDS.mortar.range}칸`], ['폭발 반지름', `${num(mortarRadius(rank, spec))}칸`], ['낙하 지연', `${mortarDelay(rank)}초`])
   } else if (card === 'antitank') {
-    rows.push(['사거리', `${attackRange(card, spec)}칸`], ['장갑 배율', `×${num(antitankDamage(1, 'boss', synergyCount, spec))}`])
+    rows.push(['사거리', `${attackRange(card, spec)}칸`], ['장갑 배율', `×${num(antitankDamage(1, 'boss', synergyCount, spec, rank))}`])
   } else if (card === 'blower') rows.push(['사거리', `${blowerRange(synergyCount)}칸`], ['도발', `${blowerTaunt(spec)}칸`], ['취약', `${blowerVuln(spec)}초`])
   else if (card === 'engineer') rows.push(['수리', `${num(engineerRepair(rank, spec))} · 가장 상한 모래주머니`], ['다시 세우기', `${num(engineerRebuildSec(spec))}초 · HP ${num(ENGINEER.rebuildHp * UI.log.pct)}%`], ['작업 범위', `${engineerReach(rank)}칸`])
   else rows.push(['사거리', `${attackRange(card, spec)}칸`])
@@ -737,7 +766,7 @@ export function unitInfoRows(unit: Unit, synergyCount = 1, defcon1 = false, sign
   if (card === 'chem') rows.push(['제독·보호', `${chemReach(rank, spec)}칸`], ['제독 주기', `${chemInterval(spec)}초`])
   if (card === 'miner') rows.push(['개인 지뢰 토큰', `${mineTokenPlan([{ rank, spec }]).length}개`], ['지뢰', rank >= ABILITY.corporal ? '대전차' : '일반'])
   if (rank >= ABILITY.corporal) rows.push(['상병 능력', { rifle: '2점사', sniper: '관통 감쇠 없음', blower: '밀어낸 적 3초 화상 · 초당 8', cook: '2명 동시 회복', miner: '장갑 지뢰 피해 ×3', chem: '제독 기본 범위 2칸', medic: '소생 후 3초 받는 피해 −50%', mortar: '0.5초 뒤 같은 위치에 두 번째 발사', antitank: '명중 대상 1초 기절', signal: '버프 범위 2칸', mg: '맞은 적 1칸 안의 적도 제압의 절반', engineer: '수리량 ×1.5' }[card]])
-  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: '웨이브당 소생 2회', mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '사선 뒤 적에게 50% 관통 피해', signal: '화력 지원 피해 300', mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
+  if (rank >= ABILITY.sergeant) rows.push(['병장 능력', { rifle: '공격 간격 −20%', sniper: '첫 대상 1초 기절', blower: '기본 밀기 2칸', cook: '회복 범위 2칸', miner: '지뢰 토큰 +2', chem: '인접 아군 직접 공격 +15%', medic: `웨이브당 소생 ${NEW_CARDS.medic.sergeantUses}회`, mortar: '폭발 반지름 +0.5칸 · 낙하 지연 0.5초', antitank: '현궁 · 장갑차를 어디서든 노리고 위에서 내리꽂는다', signal: `K9 포격 피해 ×${NEW_CARDS.signal.sergeantSupport}`, mg: '제압된 적에게 피해 +30%', engineer: '작업 범위 +1칸' }[card]])
   return rows
 }
 
@@ -776,10 +805,20 @@ export function mortarTarget<T extends Foe>(from: Pos, enemies: T[]): T | null {
 export function mortarHits<T extends Foe>(point: Pos, enemies: T[], radius: number): T[] {
   return enemies.filter((e) => e.hp > 0 && !e.gone && dist(point, e) <= radius + COMBAT.tieEps)
 }
-export function antitankDamage(atk: number, type: EnemyType, count = 1, spec?: Specialty, secondary = false): number {
-  const armored = armoredEnemy(type)
-  const armor = (spec === 'A' ? SPECIALTIES.antitank.A.armorMult : NEW_CARDS.antitank.armorMult) + (SYN_FX.antitankArmor[synergyTier('antitank', count)] ?? 0)
-  return atk * (armored ? armor : 1) * (secondary ? NEW_CARDS.antitank.pierceMult : 1)
+export function antitankDamage(atk: number, type: EnemyType, count = 1, spec?: Specialty, rank = 1): number {
+  const armor = (rank >= NEW_CARDS.antitank.missileRank ? NEW_CARDS.antitank.missileArmorMult : NEW_CARDS.antitank.armorMult) + (spec === 'A' ? SPECIALTIES.antitank.A.armorBonus : 0) + (SYN_FX.antitankArmor[synergyTier('antitank', count)] ?? 0)
+  return atk * (armoredEnemy(type) ? armor : 1)
+}
+
+// 먼저 노리는 적(V2-DESIGN §6.6). 사거리 안의 집중 사격 표적이 늘 우선이고, 그다음 저격수는 지휘관, 대전차병은 장갑, 나머지는 가장 가까운 적
+// 대전차병 병장(현궁)은 장갑차라면 사거리와 무관하게 노리고, 다른 장갑보다 먼저다
+export function hunterTarget<T extends Foe & { type: EnemyType }>(card: 'sniper' | 'antitank', rank: number, from: Pos, enemies: T[], focus: T | null): T | null {
+  const missile = card === 'antitank' && rank >= NEW_CARDS.antitank.missileRank
+  const reach = enemies.filter((e) => e.hp > 0 && !e.gone && (dist(from, e) <= CARDS[card].range || (missile && e.type === 'boss')))
+  if (focus && reach.includes(focus)) return focus
+  const first = (want: (e: T) => boolean) => pickTarget(from, reach.filter(want), Infinity)
+  if (card === 'sniper') return first((e) => e.type === 'commander') ?? first(() => true)
+  return (missile ? first((e) => e.type === 'boss') : null) ?? first((e) => armoredEnemy(e.type)) ?? first(() => true)
 }
 export function antitankStun(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.antitank.stunSec : 0 }
 export function signalReach(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.signal.corporalReach : NEW_CARDS.signal.reach }
@@ -801,9 +840,17 @@ export function supportGrant(previousSources: readonly SupportSource[], signals:
   const sources = [...new Set([...previousSources, ...supportSources(signals)])].slice(0, NEW_CARDS.signal.maxBonus)
   return { sources, bonus: Math.max(0, sources.length - new Set(previousSources).size) }
 }
-export function supportDamage(signals: AuraUnit[]): number {
-  return signals.some((u) => u.alive !== false && u.rank >= ABILITY.sergeant) ? NEW_CARDS.signal.sergeantDamage : SUPPORT.damage
+// K9 포탄 한 발의 피해. 적 HP와 같은 비율로 웨이브마다 오른다
+export function supportDamage(signals: AuraUnit[], wave = 1): number {
+  return waveHp(SUPPORT.damage, wave) * (signals.some((u) => u.alive !== false && u.rank >= ABILITY.sergeant) ? NEW_CARDS.signal.sergeantSupport : 1)
 }
+export const supportHit = (damage: number, type: EnemyType): number => damage * (armoredEnemy(type) ? SUPPORT.armorMult : 1)
+// 포탄이 떨어진 칸 단위 y에서 맞는 적. 그 열만 맞는다
+export function supportHits<T extends Foe>(col: number, y: number, enemies: T[]): T[] {
+  return enemies.filter((e) => e.col === col && e.hp > 0 && !e.gone && Math.abs(e.y - y) <= SUPPORT.radius + COMBAT.tieEps)
+}
+// 웨이브가 시작될 때의 기본 횟수. 남은 것에 더하되 max회를 넘지 않는다
+export const supportRefill = (left: number): number => Math.min(SUPPORT.max, left + SUPPORT.perWave)
 
 // ==== v2 전투(docs/V2-DESIGN.md §2~§5) ====
 

@@ -31,7 +31,7 @@ describe('GDD 수치 고정 (4단계)', () => {
       initial: '화',
       cost: 2,
       hp: 90,
-      atk: 6,
+      atk: 24,
       interval: 1.0,
       range: 3,
     })
@@ -45,13 +45,12 @@ describe('GDD 수치 고정 (4단계)', () => {
   })
   it('§5.6 강화 군견', () => {
     const e = ENEMIES.dogPlus
-    expect({ name: e.name, hp: e.hp, speed: e.speed, dmg: e.dmg, interval: e.interval, baseDmg: e.baseDmg, knock: e.knock, range: e.range, size: e.size }).toEqual({
+    expect({ name: e.name, hp: e.hp, speed: e.speed, dmg: e.dmg, interval: e.interval, knock: e.knock, range: e.range, size: e.size }).toEqual({
       name: '강화 군견',
       hp: 160,
       speed: 0.9,
       dmg: 6,
       interval: 0.5,
-      baseDmg: 1,
       knock: 1.0,
       range: 1.5,
       size: 0.45,

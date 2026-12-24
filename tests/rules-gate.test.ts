@@ -81,9 +81,8 @@ describe('위병소 새 적', () => {
     expect(WAVES.map((d) => d.marksman)).toEqual([0, 0, 0, 0, 0, 0, 2, 3, 4, 5])
   })
 
-  it('새 적은 위병소에 닿으면 2를 깎고 겨눌 수 있는 크기다', () => {
+  it('새 적은 장갑이 없다', () => {
     for (const k of ['mgteam', 'sapper', 'commander'] as const) {
-      expect(ENEMIES[k].baseDmg).toBe(2)
       expect(ENEMIES[k].armor).toBe(1)
     }
   })
@@ -170,9 +169,9 @@ describe('병과 연계(§6.3)', () => {
     expect(suppressAmount('rifle', { branches: ['infantry'] })).toBeCloseTo(SUPPRESS.perHit.rifle! * BRANCH_FX.suppress)
     expect(suppressAmount('sniper', { branches: ['infantry'] })).toBe(SUPPRESS.perHit.sniper)
     expect(suppressAmount('rifle', { branches: ['recon'] })).toBe(SUPPRESS.perHit.rifle)
-    expect([branchInterval('mortar', ['artillery']), branchInterval('antitank', ['artillery']), branchInterval('rifle', ['artillery']), branchInterval('mortar', [])]).toEqual([0.9, 0.9, 1, 1])
+    expect([branchInterval('mortar', ['artillery']), branchInterval('antitank', ['artillery']), branchInterval('rifle', ['artillery']), branchInterval('mortar', [])]).toEqual([0.7, 0.7, 1, 1])
     const none = orderMods([])
-    expect(downSec(1, false, none, ['support'])).toBeCloseTo(downSec(1, false, none) * 0.8)
+    expect(downSec(1, false, none, ['support'])).toBeCloseTo(downSec(1, false, none) * 0.3)
     expect(gainCommand(0, 10, 0, none, ['recon'])).toBeCloseTo(gainCommand(0, 10, 0, none) * 1.2)
     expect(gainCommand(0, 0, 5, none, ['recon'])).toBe(gainCommand(0, 0, 5, none)) // 처치 보상은 그대로
   })
@@ -183,6 +182,6 @@ describe('병과 연계(§6.3)', () => {
     expect(new Map(unitInfoRows({ card: 'rifle', rank: 1 }, 1, false, 1, [])).get('병과 · 보병')).toContain('꺼짐')
     const mortar = new Map(unitInfoRows({ card: 'mortar', rank: 1 }, 1, false, 1, ['artillery']))
     expect(mortar.get('병과 · 포병')).toContain('켜짐')
-    expect(mortar.get('공격 간격')).toBe('2.7초')
+    expect(mortar.get('공격 간격')).toBe('2.1초')
   })
 })

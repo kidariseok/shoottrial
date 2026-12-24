@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { BATTLE, CARDS, ECONOMY, SPECIALTIES, type CardKey } from '../data'
+import { CARDS, ECONOMY, REWARD, SPECIALTIES, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -31,8 +31,6 @@ import './battle-v2.css'
 // ponytail: 첫 상점이 열리기 전에 목록이 안 왔으면 그 판 첫 상점만 그림 없이 열린다, 그 뒤 렌더부터 적용
 let artKeys = new Set<string>()
 if (typeof window !== 'undefined') void fetchAvailableAssets().then((list) => (artKeys = new Set(list)))
-// 위병소 HP 막대의 최대치(시작 HP). 시작값이 data.ts에 있다
-let hpMax: number = BATTLE.baseHp
 
 export type Phase = 'prep' | 'fight' | 'settle'
 export type Hud = {
@@ -40,7 +38,7 @@ export type Hud = {
   waves: number
   defcon: 2 | 1
   supply: number
-  baseHp: number
+  lines: boolean[] // 열마다 저지선이 남았는가(왼쪽부터). 모두 쓰면 함락
   phase: Phase
   prepLeft: number
   speed: 1 | 2
@@ -57,7 +55,7 @@ export type Hud = {
   orders?: { id: string; name: string; tier: 1 | 2 | 3 }[] // 이번 판에 고른 작전 카드
   boss?: { name: string; ratio: number } | null // 살아 있는 보스 체력 0~1
 }
-export type Offer = { card: string; cost: number } | null
+export type Offer = { card: string; cost: number; up?: number } | null // up: 사서 겹치면 오르는 계급
 
 let currentCtl: BattleCtl | null = null
 let lastHud: Hud | null = null
@@ -130,7 +128,7 @@ interface UiRefs {
   waveBox: HTMLElement
   defconBadge: HTMLElement
   supplyVal: HTMLElement
-  hpVal: HTMLElement
+  linesPill: HTMLElement
   prepPill: HTMLElement
   supplyAdBtn: HTMLButtonElement
   speedBtn: HTMLButtonElement
@@ -159,6 +157,7 @@ interface UiRefs {
   orderBackdrop: HTMLElement
   cardInfoBackdrop: HTMLElement
   coachEl: HTMLElement
+  guideEl: HTMLElement
   bannerEl: HTMLElement
   defconFlashEl: HTMLElement
   pauseBackdrop: HTMLElement
@@ -200,14 +199,13 @@ function ensureRefs(): UiRefs | null {
   const waveLine = el('div', 'hud-line')
   waveLine.append(waveBox, defconBadge, prepPill)
 
-  const hpPill = el('div', 'hud-stat-pill hp-pill')
-  const hpVal = el('span', 'val', '20')
-  hpPill.append(el('span', '', '위병소 HP'), hpVal)
+  const linesPill = el('div', 'hud-stat-pill lines-pill')
+  linesPill.setAttribute('role', 'img')
   const supplyPill = el('div', 'hud-stat-pill')
   const supplyVal = el('span', 'val', '0')
   supplyPill.append(el('span', '', '보급'), supplyVal)
   const statLine = el('div', 'hud-line')
-  statLine.append(hpPill, supplyPill)
+  statLine.append(linesPill, supplyPill)
 
   const centerGroup = el('div', 'hud-center')
   centerGroup.append(waveLine, statLine)
@@ -350,6 +348,10 @@ function ensureRefs(): UiRefs | null {
   const coachEl = el('div', 'ui-coach hidden')
   coachEl.setAttribute('aria-live', 'polite')
 
+  // 처음 만나는 적 안내
+  const guideEl = el('div', 'ui-enemy-guide hidden')
+  guideEl.setAttribute('role', 'status')
+
   // 중앙 배너
   const bannerEl = document.createElement('div')
   bannerEl.className = 'ui-banner hidden'
@@ -378,6 +380,7 @@ function ensureRefs(): UiRefs | null {
     hudEl,
     shopEl,
     coachEl,
+    guideEl,
     cardInfoBackdrop,
     specialtyBackdrop,
     orderBackdrop,
@@ -396,7 +399,7 @@ function ensureRefs(): UiRefs | null {
     waveBox,
     defconBadge,
     supplyVal,
-    hpVal,
+    linesPill,
     prepPill,
     supplyAdBtn,
     speedBtn,
@@ -425,6 +428,7 @@ function ensureRefs(): UiRefs | null {
     specialtyBackdrop,
     orderBackdrop,
     coachEl,
+    guideEl,
     bannerEl,
     defconFlashEl,
     pauseBackdrop,
@@ -485,6 +489,7 @@ function dropChoices(): void {
   chooseSpecialty(null)
   chooseOrder(null)
   coach(null)
+  enemyGuide(null)
 }
 
 function openPauseModal(): void {
@@ -557,13 +562,12 @@ export function hud(h: Hud): void {
   r.defconBadge.className = `hud-defcon-badge defcon-${h.defcon}`
 
   r.supplyVal.textContent = String(h.supply)
-  r.hpVal.textContent = String(h.baseHp)
-  // 위병소 HP 막대: 시작 HP 대비 비율, 30% 이하면 붉게
-  hpMax = Math.max(hpMax, h.baseHp)
-  const hpPillEl = r.hpVal.parentElement
-  const isDanger = h.baseHp / hpMax <= 0.3
-  hpPillEl?.style.setProperty('--hp', `${Math.max(0, Math.min(100, (h.baseHp / hpMax) * 100))}%`)
-  hpPillEl?.classList.toggle('danger', isDanger)
+  // 저지선 5칸 + 남은 수. 하나 남으면 눈에 띄게 바꾼다
+  const left = h.lines.filter(Boolean).length
+  const isDanger = left <= 1
+  r.linesPill.replaceChildren(el('span', 'lines-label', isDanger && left > 0 ? '마지막 저지선' : '저지선'), ...h.lines.map((on) => el('i', `line-cell${on ? ' on' : ''}`)), el('span', 'val', String(left)))
+  r.linesPill.setAttribute('aria-label', `저지선 ${left}개 남음`)
+  r.linesPill.classList.toggle('danger', isDanger)
   if (isDanger && !baseDangerTriggered) {
     baseDangerTriggered = true
     triggerHaptic(() => hapticNotification('warning'))
@@ -731,6 +735,10 @@ export function shop(
       roleEl.className = `shop-card-role role-${roleMeta.tone}`
       roleEl.textContent = roleMeta.role
       artWrap.appendChild(roleEl)
+      if (offer.up) {
+        artWrap.appendChild(el('span', 'shop-card-up', `▲ ${getRankName(offer.up)}`))
+        cardEl.setAttribute('aria-label', `${cardEl.getAttribute('aria-label')} · 사면 ${getRankName(offer.up)} 진급`)
+      }
 
       // 하단 이름 + 핵심 기능 1줄 요약
       const footer = document.createElement('div')
@@ -914,7 +922,7 @@ export function result(
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
-  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? '작전 성공 — 위병소 사수' : '작전 실패 — 위병소 돌파됨'
+  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? '작전 성공 — 위병소 사수' : '작전 실패 — 저지선 붕괴, 위병소 함락'
 
   const body = document.createElement('div')
   body.className = 'modal-body'
@@ -990,14 +998,14 @@ export function askRevive(onYes: () => void, onNo: () => void): void {
 
   const header = document.createElement('div')
   header.className = 'modal-header lose'
-  header.textContent = '위병소 방어선 붕괴 — 긴급 부활'
+  header.textContent = '저지선 모두 소진 — 긴급 부활'
 
   const body = document.createElement('div')
   body.className = 'modal-body'
 
   const desc = document.createElement('div')
   desc.className = 'modal-stat-row'
-  desc.innerHTML = '<span class="modal-stat-label">부활 효과</span><span class="modal-stat-val">HP 10 + 저지선 복구</span>'
+  desc.innerHTML = `<span class="modal-stat-label">부활 효과</span><span class="modal-stat-val">가운데 저지선 ${REWARD.reviveLines.length}개 복구</span>`
 
   const note = document.createElement('div')
   note.className = 'modal-note'
@@ -1051,7 +1059,7 @@ export type BattleCtl = {
   quit(): void          // 포기 → A가 결과 화면(result)으로 간다
   adReroll(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 무료 리롤 1회를 적용한다
   adSupply(): void      // 광고를 끝까지 본 뒤 B가 부른다. A가 보급 +5를 적용한다
-  fireSupport?(): void  // M3(선택): HUD "화력 지원" 버튼
+  fireSupport?(): void  // M3(선택): HUD "K9 포격" 버튼
   // v2(선택). 없으면 버튼을 그리지 않는다
   grenade?(): void      // 전투: 던질 지점 고르기 시작. 다시 누르면 취소
   takeCover?(): void    // 전투: 전원 엄폐 즉시 발동
@@ -1113,6 +1121,31 @@ export function coach(step: CoachStep | null): void {
   placeCoach()
 }
 
+// 처음 만나는 적 안내. 적 진입 구역 위에 뜨고, 누르면 닫힌다. null이면 닫는다. 그림은 가로로 이어진 프레임의 첫 장만 보인다
+export type EnemyGuideItem = { id: string; name: string; act: string; tip: string; img: string }
+export function enemyGuide(items: EnemyGuideItem[] | null, onClose?: () => void): void {
+  const r = ensureRefs()
+  if (!r) return
+  r.guideEl.replaceChildren()
+  r.guideEl.classList.toggle('hidden', !items?.length)
+  r.guideEl.onclick = null
+  if (!items?.length) return
+  r.guideEl.append(el('div', 'enemy-guide-title', '처음 만나는 적'))
+  for (const it of items) {
+    const row = el('div', 'enemy-guide-row')
+    const img = el('span', 'enemy-guide-img')
+    img.style.backgroundImage = `url(/assets/${it.img}.png)`
+    const text = el('div', 'enemy-guide-text')
+    text.append(el('b', '', it.name), el('span', '', it.act), el('span', 'enemy-guide-tip', it.tip))
+    row.append(img, text)
+    r.guideEl.append(row)
+  }
+  r.guideEl.onclick = () => {
+    enemyGuide(null)
+    onClose?.()
+  }
+}
+
 export function bindBattle(ctl: BattleCtl | null): void {
   if (ctl !== currentCtl || ctl === null) dropChoices()
   if (ctl === null) {
@@ -1130,7 +1163,6 @@ export function lobby(): void {
   currentCtl = null
   shopOpen = false
   fighting = false
-  hpMax = BATTLE.baseHp
   baseDangerTriggered = false
   lastHud = null
   if (bannerTimer !== null) {

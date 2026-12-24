@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest'
 import {
   merge,
+  copiesLeft,
+  rankOf,
+  stackText,
   stats,
   synergyTier,
   synergies,
@@ -18,16 +21,24 @@ import { createRng } from '../src/debug'
 const u = (card: Unit['card'], rank: number): Unit => ({ card, rank })
 
 describe('merge', () => {
-  it('같은 카드·같은 계급이면 한 계급 오른다', () => {
-    expect(merge(u('rifle', 1), u('rifle', 1))).toBe(2)
-    expect(merge(u('rifle', 2), u('rifle', 2))).toBe(3)
-    expect(merge(u('rifle', 3), u('rifle', 3))).toBe(4)
+  it('겹친 장수로 계급이 정해진다: 2장 일병, 3장 상병, 5장 병장', () => {
+    expect([1, 2, 3, 4, 5, 6, 9].map(rankOf)).toEqual([1, 2, 3, 3, 4, 4, 4])
+    expect(merge(u('rifle', 1), u('rifle', 1))).toEqual({ copies: 2, rank: 2 })
+    expect(merge(u('rifle', 2), u('rifle', 2))).toEqual({ copies: 4, rank: 3 })
   })
-  it('병장끼리는 합성하지 않는다', () => {
+  it('계급이 달라도 겹치고 장수는 더해진다', () => {
+    expect(merge(u('rifle', 1), u('rifle', 3))).toEqual({ copies: 4, rank: 3 })
+    expect(merge(u('rifle', 1), { ...u('rifle', 3), copies: 4 })).toEqual({ copies: 5, rank: 4 })
+  })
+  it('다음 계급까지 남은 장수를 알려 준다', () => {
+    expect([1, 2, 3, 4].map((r) => copiesLeft(u('rifle', r)))).toEqual([1, 1, 2, 0])
+    expect(copiesLeft({ ...u('rifle', 3), copies: 4 })).toBe(1)
+    expect([1, 3, 4, 5].map(stackText)).toEqual(['일병까지 1장', '병장까지 2장', '병장까지 1장', '최고 계급'])
+  })
+  it('병장은 끌어도 받아도 겹치지 않는다', () => {
     expect(merge(u('rifle', 4), u('rifle', 4))).toBeNull()
-  })
-  it('계급이 다르면 합성하지 않는다', () => {
-    expect(merge(u('rifle', 1), u('rifle', 2))).toBeNull()
+    expect(merge(u('rifle', 1), u('rifle', 4))).toBeNull()
+    expect(merge(u('rifle', 4), u('rifle', 1))).toBeNull()
   })
   it('카드가 다르면 합성하지 않는다', () => {
     expect(merge(u('rifle', 1), u('sniper', 1))).toBeNull()
@@ -93,11 +104,11 @@ describe('income', () => {
 })
 
 describe('waveHp', () => {
-  it('웨이브마다 기본 HP의 50%씩 늘어난다', () => {
+  it('웨이브마다 기본 HP의 70%씩 늘어난다', () => {
     expect(waveHp(60, 1)).toBeCloseTo(60)
-    expect(waveHp(60, 6)).toBeCloseTo(210)
-    expect(waveHp(1200, 5)).toBeCloseTo(3600)
-    expect(waveHp(1200, 10)).toBeCloseTo(6600)
+    expect(waveHp(60, 6)).toBeCloseTo(270)
+    expect(waveHp(1200, 5)).toBeCloseTo(4560)
+    expect(waveHp(1200, 10)).toBeCloseTo(8760)
   })
 })
 
@@ -122,10 +133,11 @@ describe('rollShop', () => {
 })
 
 describe('sellValue', () => {
-  it('비용 x 이등병 환산 장수', () => {
-    expect([1, 2, 3, 4].map((r) => sellValue('rifle', r))).toEqual([1, 2, 4, 8])
-    expect([1, 2, 3, 4].map((r) => sellValue('sniper', r))).toEqual([3, 6, 12, 24])
-    expect([1, 2, 3, 4].map((r) => sellValue('blower', r))).toEqual([2, 4, 8, 16])
+  it('비용 x 겹친 장수. 5장을 넘겨 겹친 것도 그만큼 돌려받는다', () => {
+    expect([1, 2, 3, 4].map((r) => sellValue({ card: 'rifle', rank: r }))).toEqual([1, 2, 3, 5])
+    expect([1, 2, 3, 4].map((r) => sellValue({ card: 'sniper', rank: r }))).toEqual([3, 6, 9, 15])
+    expect([1, 2, 3, 4].map((r) => sellValue({ card: 'blower', rank: r }))).toEqual([2, 4, 6, 10])
+    expect(sellValue({ card: 'sniper', rank: 4, copies: 6 })).toBe(18)
   })
 })
 
@@ -151,12 +163,12 @@ describe('dropOutcome', () => {
   it('빈 칸이면 이동', () => {
     expect(dropOutcome(u('rifle', 1), null)).toBe('move')
   })
-  it('같은 카드·같은 계급이면 합성', () => {
+  it('같은 보직이면 계급이 달라도 합성', () => {
     expect(dropOutcome(u('rifle', 1), u('rifle', 1))).toBe('merge')
-    expect(dropOutcome(u('rifle', 2), u('rifle', 2))).toBe('merge')
+    expect(dropOutcome(u('rifle', 1), u('rifle', 3))).toBe('merge')
   })
-  it('그 밖에는 자리 바꿈(병장끼리 포함)', () => {
-    expect(dropOutcome(u('rifle', 1), u('rifle', 2))).toBe('swap')
+  it('그 밖에는 자리 바꿈(병장 포함)', () => {
+    expect(dropOutcome(u('rifle', 1), u('rifle', 4))).toBe('swap')
     expect(dropOutcome(u('rifle', 4), u('rifle', 4))).toBe('swap')
     expect(dropOutcome(u('rifle', 1), u('sniper', 1))).toBe('swap')
   })
@@ -169,8 +181,8 @@ describe('GDD 수치 고정', () => {
       sniper: { name: '저격수', cost: 3, hp: 70, atk: 60, interval: 2.5, range: 12 },
       blower: { name: '제설병', cost: 2, hp: 180, atk: 4, interval: 1.5, range: 2 },
       cook: { name: '취사병', cost: 2, hp: 90, atk: 0, interval: 2.0, range: 1 },
-      miner: { name: '지뢰설치병', cost: 2, hp: 80, atk: 6, interval: 1.0, range: 3 },
-      chem: { name: '화학병', cost: 2, hp: 90, atk: 6, interval: 1.0, range: 3 },
+      miner: { name: '지뢰설치병', cost: 2, hp: 80, atk: 24, interval: 1.0, range: 3 },
+      chem: { name: '화학병', cost: 2, hp: 90, atk: 24, interval: 1.0, range: 3 },
     }
     for (const [k, v] of Object.entries(gdd)) {
       const c = CARDS[k as keyof typeof CARDS]
@@ -178,7 +190,7 @@ describe('GDD 수치 고정', () => {
     }
   })
   it('§5.3 계급', () => {
-    expect(RANKS.copies).toEqual([1, 2, 4, 8])
+    expect(RANKS.copies).toEqual([1, 2, 3, 5])
     expect(RANKS.mult).toBe(1.5)
     expect(RANKS.max).toBe(4)
     expect(RANKS.names).toEqual(['이등병', '일병', '상병', '병장'])
@@ -196,7 +208,7 @@ describe('GDD 수치 고정', () => {
       earlyBonus: 1,
       rerollCost: 1,
       shopSize: 5,
-      waveHpGrowth: 0.5,
+      waveHpGrowth: 0.7,
     })
   })
   it('신병 위치', () => {

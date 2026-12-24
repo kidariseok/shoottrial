@@ -8,7 +8,7 @@ const FIGHT: Hud = {
   waves: 10,
   defcon: 2,
   supply: 3,
-  baseHp: 20,
+  lines: [true, true, true, true, true],
   phase: 'fight',
   prepLeft: 0,
   speed: 1,
@@ -84,15 +84,15 @@ describe('병과 연계와 시너지 칩', () => {
 
 describe('결과 화면 한 줄', () => {
   it('마지막 HUD에서 확실한 것만 말한다', () => {
-    expect(resultHighlight(true, FIGHT)).toContain('피해 없이')
-    expect(resultHighlight(true, { ...FIGHT, baseHp: 7 })).toContain('HP 7')
+    expect(resultHighlight(true, FIGHT)).toContain('하나도 잃지 않고')
+    expect(resultHighlight(true, { ...FIGHT, lines: [false, false, true, true, false] })).toContain('저지선 2개')
     expect(resultHighlight(false, FIGHT)).toContain('소총수 4명')
     expect(resultHighlight(false, { ...FIGHT, synergies: [] })).toBeNull()
     expect(resultHighlight(false, null)).toBeNull()
   })
 
   it('진 판에서 남긴 수단을 알려 주고, 남긴 것이 없으면 저지를 알려 준다', () => {
-    expect(resultTip(FIGHT)).toContain('화력 지원이 2회')
+    expect(resultTip(FIGHT)).toContain('K9 포격이 2회')
     expect(resultTip({ ...FIGHT, support: 0 })).toContain('전원 엄폐')
     expect(resultTip({ ...FIGHT, support: 0, command: 10 })).toContain('조준하는 적을 누르세요')
     expect(resultTip({ ...FIGHT, support: 0, command: undefined, focusCooldown: undefined })).toBeNull() // 저지가 없는 전투

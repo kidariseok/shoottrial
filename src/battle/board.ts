@@ -4,10 +4,10 @@ import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
 import { addSprite, applyRankArt, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
-import { artKey, canDrag, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, type FlowPhase, type Spot } from '../rules'
+import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, type FlowPhase, type Spot } from '../rules'
 
 // rules.Unit 확장. 인물 이름은 이동·합성 때 그대로 물려받는다
-export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B' }
+export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number }
 export type MineToken = { anti: boolean; stun: boolean }
 export type Zone = 'deploy' | 'bench' | 'sell'
 export type BoardUnit = Spot & { unit: Unit }
@@ -19,8 +19,11 @@ export type Board = {
   units(): BoardUnit[]
   // 첫 빈 대기석 번호. 가득 차면 null
   benchFree(): number | null
-  // 그 칸 카드를 한 계급 올린다(병장이면 무시). 이름은 자기 것 ?? absorb 칸 것, absorb 칸은 치워진다(환급 없음)
-  promote(zone: 'bench' | 'deploy', i: number, absorb?: Spot, done?: () => void): boolean | void
+  // 그 칸 카드에 겹친다: absorb 칸의 카드를, 없으면 산 카드 1장을. 병장이면 무시한다. absorb 칸은 치워진다(환급 없음)
+  // done은 특기 선택까지 끝난 뒤 한 번 부른다
+  stack(zone: 'bench' | 'deploy', i: number, absorb?: Spot, done?: () => void): void
+  // 다음 계급이 되는 장수까지 채운다(특별 진급). 병장이면 무시한다
+  promote(zone: 'bench' | 'deploy', i: number): void
   // 프로그램용 이동(빈 칸으로만)
   move(from: Spot, to: Spot): boolean
   dealDeck(deck: DeckItem[], rank?: number, spec?: 'A' | 'B'): void
@@ -158,6 +161,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   // 칸에 카드를 둔다: 뷰 생성 + 드래그 설정 + 뷰가 자기 칸을 안다
   const put = (s: Slot, unit: Unit) => {
     unit.name ??= opts.name?.(unit.card)
+    unit.copies ??= copiesOf(unit)
     const view = makeView(unit, s)
     view.setData('slot', s)
     view.setInteractive({ draggable: true }) // 크기는 setSize(cell, cell), 히트 영역은 컨테이너 표시 원점(중심) 기준
@@ -194,27 +198,45 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     from.view = null
   }
 
-  // 대상 칸 카드를 새 계급으로 다시 만든다: 진급 연출(계급 작대기 확대 후 복귀 + 진급! 팝업, 도형·텍스트만) + onMerge
-  const promoteTo = (target: Slot, rank: number, name: string | undefined, spec: 'A' | 'B' | undefined, done?: () => void) => {
-    const card = (target.unit as Unit).card
-    scene.tweens.killTweensOf(target.view as GameObjects.Container) // 방금 옮겨져 스냅 중일 수 있다
-    target.view?.destroy()
-    const view = put(target, { card, rank, name, spec })
-    scene.tweens.add({ targets: view.getData('rank'), scale: UI.fx.promoteScale, duration: UI.fx.promoteMs, yoyo: true })
+  // 카드 위로 떠오르며 사라지는 한마디
+  const popupAt = (s: Slot, str: string) => {
     const popup = scene.add
-      .text(target.x, target.y, UI.text.promote, { fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color: UI.text.popupColor })
+      .text(s.x, s.y, str, { fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color: UI.text.popupColor })
       .setOrigin(0.5)
       .setDepth(UI.fx.dragDepth)
-    scene.tweens.add({ targets: popup, y: target.y - UI.fx.popupRise, alpha: 0, duration: UI.fx.popupMs, onComplete: () => popup.destroy() })
-    promoteMotion(view, rank)
-    promoteFx(scene, target.x, target.y)
-    playAt(BATTLE_AUDIO.merge, (target.x / LAYOUT.width) * LAYOUT.cols - 0.5) // 대기석은 칸 수가 달라 화면 위치로 잰다
-    opts.onMerge?.(card, rank)
-    if (spec || !opts.onSpecialty) {
-      done?.()
-      return false
-    }
+    scene.tweens.add({ targets: popup, y: s.y - UI.fx.popupRise, alpha: 0, duration: UI.fx.popupMs, onComplete: () => popup.destroy() })
+  }
+  const mergeSound = (s: Slot) => playAt(BATTLE_AUDIO.merge, (s.x / LAYOUT.width) * LAYOUT.cols - 0.5) // 대기석은 칸 수가 달라 화면 위치로 잰다
+
+  // 대상 칸 카드에 add를 겹친다. 장수만 늘면 카드를 그대로 두고(전투 상태 유지), 계급이 오를 때만 진급시킨다
+  const stackOn = (target: Slot, add: Unit, done?: () => void) => {
     const unit = target.unit as Unit
+    const next = merge(add, unit)
+    if (!next) return done?.()
+    const spec = mergeSpecialty(add, unit)
+    const name = unit.name ?? add.name
+    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec }, done)
+    unit.copies = next.copies
+    unit.spec ??= spec
+    popupAt(target, stackText(next.copies))
+    mergeSound(target)
+    opts.onMerge?.(unit.card, unit.rank)
+    done?.()
+  }
+
+  // 대상 칸 카드를 새 계급으로 다시 만든다: 진급 연출(계급 작대기 확대 후 복귀 + 진급! 팝업, 도형·텍스트만) + onMerge
+  const promoteTo = (target: Slot, unit: Unit, done?: () => void) => {
+    const { card, rank, spec } = unit
+    scene.tweens.killTweensOf(target.view as GameObjects.Container) // 방금 옮겨져 스냅 중일 수 있다
+    target.view?.destroy()
+    const view = put(target, unit)
+    scene.tweens.add({ targets: view.getData('rank'), scale: UI.fx.promoteScale, duration: UI.fx.promoteMs, yoyo: true })
+    popupAt(target, UI.text.promote)
+    promoteMotion(view, rank)
+    promoteFx(scene, target.x, target.y, rank)
+    mergeSound(target)
+    opts.onMerge?.(card, rank)
+    if (spec || !opts.onSpecialty) return done?.()
     let picked = false
     opts.onSpecialty(unit, (choice) => {
       if (picked || target.unit !== unit || !view.active) return
@@ -222,25 +244,21 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       unit.spec = choice
       done?.()
     })
-    return true
   }
 
-  // 합성: 드래그한 카드는 사라지고 대상 칸 카드가 진급한다. 이름은 재료 중 신병 것을 물려받는다
+  // 합성: 드래그한 카드는 사라지고 대상 칸 카드에 장수가 더해진다. 이름은 재료 중 신병 것을 물려받는다
   const mergeInto = (from: Slot, target: Slot) => {
     const a = from.unit as Unit
-    const b = target.unit as Unit
-    const rank = merge(a, b)
-    if (rank === null) return snap(from.view as GameObjects.Container, from.x, from.y)
     from.view?.destroy()
     from.unit = null
     from.view = null
-    promoteTo(target, rank, b.name ?? a.name, mergeSpecialty(a, b))
+    stackOn(target, a)
   }
 
-  // 판매: 환급은 sellValue(이등병 비용 x 재료 장수). 확인 창·되돌리기 없음
+  // 판매: 환급은 sellValue(이등병 비용 x 겹친 장수). 확인 창·되돌리기 없음
   // 판매·이동 허용은 rules.dropAllowed(단계별)
   const sellFrom = (from: Slot) => {
-    const refund = sellValue((from.unit as Unit).card, (from.unit as Unit).rank)
+    const refund = sellValue(from.unit as Unit)
     from.view?.destroy()
     from.unit = null
     from.view = null
@@ -261,9 +279,13 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     }
   }
 
+  // 합성 대상 위에 뜨는 한 줄: 겹치면 몇 장이 되고 다음 계급까지 몇 장 남는가
+  const hint = scene.add.text(0, 0, '', { fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color: UI.text.popupColor, backgroundColor: '#141c26', padding: { x: 8, y: 4 } }).setOrigin(0.5).setDepth(UI.fx.dragDepth + 1).setVisible(false)
+
   // 합성 대상 계급 표시 반짝임
   let flashing: GameObjects.Graphics | null = null
   const stopFlash = () => {
+    hint.setVisible(false)
     if (!flashing) return
     scene.tweens.killTweensOf(flashing)
     flashing.setAlpha(1)
@@ -336,6 +358,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     drawHl(from, hover)
     stopFlash()
     if (hover?.unit && dropOutcome(from.unit as Unit, hover.unit) === 'merge' && dropAllowed(phase, from.zone, hover.zone, 'merge')) {
+      const a = from.unit as Unit
+      const next = merge(a, hover.unit)
+      if (next) hint.setText(next.rank > hover.unit.rank ? `${RANKS.names[next.rank - 1]} 진급!` : stackText(next.copies)).setPosition(hover.x, hover.y - UI.fx.stackHintDy).setVisible(true)
       flashing = hover.view?.getData('rank') as GameObjects.Graphics
       scene.tweens.add({ targets: flashing, alpha: UI.fx.flashAlpha, duration: UI.fx.flashMs, yoyo: true, repeat: -1 })
     }
@@ -373,18 +398,21 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
       .filter((s) => s.unit)
       .map((s) => ({ zone: s.zone as 'bench' | 'deploy', i: s.i, unit: s.unit as Unit }))
   const benchFree = () => slots.find((s) => s.zone === 'bench' && !s.unit)?.i ?? null
-  const promote = (zone: 'bench' | 'deploy', i: number, absorb?: Spot, done?: () => void) => {
+  const stack = (zone: 'bench' | 'deploy', i: number, absorb?: Spot, done?: () => void) => {
     const s = slotOf(zone, i)
-    if (!s?.unit || s.unit.rank >= RANKS.max) return
+    if (!s?.unit || s.unit.rank >= RANKS.max) return done?.()
     const a = absorb ? slotOf(absorb.zone, absorb.i) : undefined
-    const name = s.unit.name ?? a?.unit?.name
-    const spec = mergeSpecialty(s.unit, a?.unit ?? { card: s.unit.card, rank: 1 })
-    if (a?.unit) {
+    const add = a?.unit ?? { card: s.unit.card, rank: 1 }
+    if (a && merge(add, s.unit)) {
       a.view?.destroy()
       a.unit = null
       a.view = null
     }
-    return promoteTo(s, s.unit.rank + 1, name, spec, done)
+    stackOn(s, add, done)
+  }
+  const promote = (zone: 'bench' | 'deploy', i: number) => {
+    const s = slotOf(zone, i)
+    if (s?.unit && s.unit.rank < RANKS.max) stackOn(s, { card: s.unit.card, rank: 1, copies: copiesLeft(s.unit) })
   }
   // ponytail: 프로그램용(튜닝 봇·디버그), 단계 잠금을 보지 않는다
   const move = (from: Spot, to: Spot) => {
@@ -500,6 +528,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     place,
     units,
     benchFree,
+    stack,
     promote,
     move,
     dealDeck,

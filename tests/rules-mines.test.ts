@@ -85,5 +85,6 @@ describe('mineDamage', () => {
     expect(mineDamage('boss', false)).toBe(150)
     expect(mineDamage('boss', true)).toBe(450)
     expect(mineDamage('dog', true)).toBe(150)
+    expect(mineDamage('dog', false, 3)).toBeCloseTo(360) // 적 HP와 같은 비율로 오른다
   })
 })
