@@ -107,3 +107,15 @@ Row 3: standing at attention, raise right hand, salute at helmet, lower right ha
 - [x] 1/18 소총수 성공. 진급만 좌우 반전해 오른손 경례로 맞췄다. docs/shots/A-136-rifle.png에서 배치 배율과 발 기준 확인. 60키 계약과 고정 장수 검사 추가.
 
 rifle — Rifleman. Thick broad plate carrier vest, prominent raised twin night vision tubes sticking ABOVE helmet, new dark rifle with scope and foregrip sticking up at right shoulder, barrel toward top edge. Action: bring rifle up, lean forward holding steady, ease back.
+
+- [x] 2~6회 저격수부터 제설병까지 모두 성공. 누적 6/18, 거절·폐기 시트 없음. 기관총사수와 대전차병 진급만 좌우 반전해 경례를 맞췄고 장비 방향도 바뀐다. 계약 총수 테스트를 214로 수정한 뒤 에셋 테스트 25개 통과.
+
+sniper — Sniper kneeling on one knee. Wide ragged triangle of shaggy leafy camouflage netting over shoulders, tufts sticking out. Extra long heavy sniper rifle with huge scope upright beside shoulder barrel toward top edge. Action: lean into scope, lower torso still kneeling, relax.
+
+mg — Machine gunner kneeling with very broad armored pauldrons, huge olive rectangular ammo box hanging out to left, heavy thick new machine gun with wide deployed bipod at right, barrel toward top edge. Action: reach for grips, lean low over stationary gun, straighten slightly.
+
+mortar — Mortar crewman with large shell satchel across back, kneeling beside a massive very wide tall olive mortar tube on tripod at his right pointing toward top edge, taller than helmet. Action: lift hand to rim, lean in, draw hand back. Keep tube stationary.
+
+antitank — Anti-tank specialist carrying a massive long BOX SHAPED rectangular olive missile launcher with square end cap and bulky optical sight on right shoulder, projecting diagonally UP above helmet toward top right. Action: hoist to shoulder, brace wide stance, relax.
+
+blower — Snow removal specialist in padded winter gear with fur collar and huge circular fan backpack snow blower with giant thick curved corrugated hose and big flared nozzle to right. Action: raise nozzle toward top edge, lean into it, relax.

@@ -1,0 +1,10 @@
+{
+  "tool": "codex-gpt-6.3-astra",
+  "prompt": "docs/tickets/A-136-veteran-art.md",
+  "despill": true,
+  "targetHeight": 105,
+  "nudgeX": [
+    10,
+    10
+  ]
+}
