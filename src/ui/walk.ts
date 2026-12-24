@@ -1,24 +1,29 @@
 // T-109 걸어 다니는 생활관: 조이스틱으로 걷다가 구역 앞에서 "열기"를 누르면 패널(lobby.ts)이 열린다.
 // HUD·말풍선·버튼·조이스틱·비상 연출은 모두 Phaser로 그린다(DOM과 캔버스 겹침·Safe Area 문제를 피한다). 계산은 helpers.ts의 순수 함수.
-import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'phaser'
+import { BlendModes, Math as PMath, Scene, type GameObjects, type Input, type Types } from 'phaser'
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { loadRuns } from '../battle/persist'
-import { hasMedal } from '../career'
-import { MEDALS, MEDAL_RULE, type MedalId } from '../data-career'
+import { awardMedals, careerRank, careerTitle, daysLeft, dDay, frontsDone, hasMedal, servedRatio } from '../career'
+import { medalsOwed } from '../medals'
+import { debug } from '../debug'
+import { FRONTS, MEDALS, MEDAL_RULE, type MedalId } from '../data-career'
 import { TALKERS, type Talk, type Talker } from '../data-talk'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
 import { goalLabel, nextGoal } from '../goals'
+import { openLocker } from './locker'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
 import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
 import {
-  getRankName,
   loadAlarmFx,
   moveStep,
   nearestZone,
   nextLine,
   pulseAlpha,
+  RANK_LOOKS,
+  rankBarRects,
+  starPoints,
   sanitizeRookieName,
   stickVector,
   type Rect,
@@ -37,7 +42,7 @@ type Spot = {
   r: number
   title: string
   desc: string
-  kind: 'panel' | 'deploy' | 'npc'
+  kind: 'panel' | 'deploy' | 'npc' | 'locker'
   panel?: PanelKind
   art?: string
   marker?: Vec
@@ -81,7 +86,7 @@ const L = {
     { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'codex-left-low', x: 0.15, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
+    { id: 'locker', x: 0.15, y: 0.687, r: 74, title: '내 관물대', desc: '훈장과 물건을 걸고 꾸미기', kind: 'locker' }, // 신병 침상 옆
     { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '광고 보고 병과 해금', kind: 'panel', panel: 'px' },
     { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 출전 준비', kind: 'deploy' },
@@ -117,7 +122,7 @@ const BROADCAST = [
 const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
-const HUD_H = 84
+const HUD_H = 92
 const GOAL = { h: 84, up: 56 } // 다음 목표 상자의 높이, 화면 아래에서 가운데까지
 
 export class WalkScene extends Scene {
@@ -127,6 +132,7 @@ export class WalkScene extends Scene {
   private hudBottom = HUD_H
   private pos: Vec = { x: 0, y: 0 }
   private player!: GameObjects.Container
+  private hud?: GameObjects.Container
   private rookie!: Actor
   private npcs = new Map<string, Actor>()
   private stride = 's'
@@ -159,6 +165,7 @@ export class WalkScene extends Scene {
   private bcastText!: GameObjects.Text
   private bcastIdx = 0
   private bcastAt = 0
+  private approach: 'none' | 'going' | 'there' = 'none' // 내 관물대로 다가간 카메라
 
   constructor() {
     super('walk')
@@ -189,6 +196,8 @@ export class WalkScene extends Scene {
     this.pos = { x: px(L.start.x), y: py(L.start.y) }
     this.current = null
     this.said = []
+    this.approach = 'none'
+    this.hud = undefined // 씬을 다시 열면 예전 것은 이미 지워졌다
     this.lines = {}
     this.stickOrigin = null
     this.stickDir = { x: 0, y: 0 }
@@ -224,10 +233,21 @@ export class WalkScene extends Scene {
     this.events.once('shutdown', () => this.game.events.off('blur', release))
     if (this.alarmOn) playSfx('sfx_siren')
     lobbyReady()
+    // 훈장이 생기기 전의 기록을 인정한다
+    const owed = medalsOwed(getLobbySave())
+    if (owed.length > 0) {
+      updateSave((x) => awardMedals(x, owed))
+      this.toastMedals(owed)
+    }
+    if (debug.uiStep === 'locker') {
+      debug.uiStep = undefined
+      this.goLocker(this.zones.find((z) => z.id === 'locker')!)
+    }
   }
 
   update(time: number, delta: number): void {
-    const open = isPanelOpen()
+    if (this.approach === 'there' && !isPanelOpen()) this.leaveLocker()
+    const open = this.blocked()
     const dir = open ? { x: 0, y: 0 } : this.readDir()
     if (this.talking && (open || dir.x !== 0 || dir.y !== 0 || time >= this.talkUntil)) this.talking = null
     const before = this.pos
@@ -411,7 +431,8 @@ export class WalkScene extends Scene {
     this.rookie = this.actor('walk_rook_idle', 'ally_rifle_idle', '신', 4)
     this.player = this.rookie.box
     this.player.setName('rookie')
-    this.player.add(this.add.text(0, -103, sanitizeRookieName(getLobbySave().name), { fontFamily: FONT, fontSize: '21px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5))
+const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { fontFamily: FONT, fontSize: '21px', color: '#ffffff', stroke: '#000000', strokeThickness: 4 }).setOrigin(0.5)
+    this.player.add([name, this.rankMark(12 - name.width / 2 - 27, -103 - 14, 0.5)])
   }
 
   private makeNpc(z: Hot): void {
@@ -421,21 +442,62 @@ export class WalkScene extends Scene {
     this.npcs.set(z.id, a)
   }
 
+  // 계급장(48×56)을 그린다. 관물대의 전투복과 같은 표(RANK_LOOKS)를 쓴다
+  private rankMark(x: number, y: number, k: number): GameObjects.Graphics {
+    const r = RANK_LOOKS[frontsDone(getLobbySave())]!
+    const c = (hex: string): number => parseInt(hex.slice(1), 16)
+    const g = this.add.graphics().setPosition(x, y).setScale(k)
+    const points = (list: Vec[]): PMath.Vector2[] => list.map((p) => new PMath.Vector2(p.x, p.y))
+    const shape = points([{ x: 4, y: 4 }, { x: 44, y: 4 }, { x: 44, y: 40 }, { x: 24, y: 53 }, { x: 4, y: 40 }])
+    g.fillStyle(c(r.plate)).fillPoints(shape, true).lineStyle(3, c(r.edge)).strokePoints(shape, true, true)
+    g.fillStyle(c(r.mark))
+    for (const [bx, by, w, h] of rankBarRects(r)) g.fillRect(bx, by, w, h)
+    if (r.star) g.fillPoints(points(starPoints(24, 14, 7.5)), true)
+    return g
+  }
+
+  // 상단: 끝낸 전선이 늘수록 판·테두리·계급장이 화려해진다
   private makeHud(): void {
+    this.hud?.destroy()
     const save = getLobbySave()
     const top = this.safeTop
-    this.add.rectangle(0, 0, W, top + HUD_H, 0x0b0e12, 0.94).setOrigin(0, 0).setDepth(900)
-    this.add.rectangle(0, top + HUD_H - 3, W, 3, 0xc9a24a).setOrigin(0, 0).setDepth(901)
-    this.add
-      .text(24, top + 12, `${getRankName(1)} ${sanitizeRookieName(save.name)}`, { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ece6d3' })
-      .setDepth(902)
-    this.add
-      .text(24, top + 50, `제77보병사단 · 생활관 · 최고 웨이브 ${save.bestWave}`, { fontFamily: FONT, fontSize: '18px', color: '#9a9484' })
-      .setDepth(902)
-    const gear = this.add.container(W - 52, top + HUD_H / 2 - 2).setDepth(903)
-    gear.add(this.add.circle(0, 0, 28, 0x1b2229).setStrokeStyle(3, 0xc9a24a))
+    const done = frontsDone(save)
+    const look = RANK_LOOKS[done]!
+    const edge = parseInt(look.edge.slice(1), 16)
+    const text = (x: number, y: number, s: string, size: number, color: string, bold = true): GameObjects.Text =>
+      this.add.text(x, y, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: bold ? 'bold' : '', color })
+    const g = this.add.graphics()
+    g.fillStyle(0x0b0e12, 0.96).fillRect(0, 0, W, top + HUD_H)
+    if (done > 0) g.fillGradientStyle(parseInt(look.plate.slice(1), 16), 0x0b0e12, parseInt(look.plate.slice(1), 16), 0x0b0e12, 0.95).fillRect(0, 0, W * 0.72, top + HUD_H)
+    // 복무율 막대가 상단의 밑줄이다
+    g.fillStyle(0x2b333b).fillRect(0, top + HUD_H - 8, W, 8)
+    g.fillStyle(edge).fillRect(0, top + HUD_H - 8, W * servedRatio(save), 8)
+    g.fillStyle(0x0b0e12).fillRect(0, top + HUD_H - 10, W, 2)
+    for (let i = 1; i < FRONTS.length; i++) g.fillRect((W * i) / FRONTS.length - 1, top + HUD_H - 8, 3, 8)
+    if (done >= 2) g.lineStyle(2, edge, 0.75).strokeRect(6, top + 5, W - 12, HUD_H - 20)
+    if (done >= 3) for (const x of [6, W - 6]) for (const y of [top + 5, top + HUD_H - 15]) g.fillStyle(edge).fillRect(x - 5, y - 5, 10, 10)
+    const parts: GameObjects.GameObject[] = [g]
+    if (look.wreath) {
+      // 전역: 계급장을 감싸는 잎
+      for (const side of [-1, 1]) for (let i = 0; i < 5; i++) {
+        const a = (0.15 + i * 0.17) * Math.PI
+        parts.push(this.add.ellipse(50 + side * Math.sin(a) * 33, top + 42 + Math.cos(a) * 33, 16, 8, edge).setRotation(side * (Math.PI / 2 - a) - side * 0.5))
+      }
+    }
+    parts.push(this.rankMark(50 - 24 * 1.16, top + 10, 1.16))
+    const name = `${careerRank(save)} ${sanitizeRookieName(save.name)}`
+    const nameText = text(92, top + 9, name, 30, '#ece6d3')
+    parts.push(nameText, text(92, top + 49, careerTitle(save), 19, look.edge, false))
+    const day = text(W - 96, top + 5, dDay(daysLeft(save)), 44, done >= 3 ? '#ffe9a6' : '#ffffff').setOrigin(1, 0)
+    parts.push(day, text(W - 96, top + 54, `복무율 ${Math.round(servedRatio(save) * 100)}%`, 18, '#cfc8b4', false).setOrigin(1, 0))
+    // 긴 이름·계급은 D-day에 닿지 않게 줄인다
+    const room = W - 96 - day.width - 16 - 92
+    if (nameText.width > room) nameText.setScale(room / nameText.width)
+    const gear = this.add.container(W - 48, top + (HUD_H - 10) / 2)
+    gear.add(this.add.circle(0, 0, 27, 0x1b2229).setStrokeStyle(3, edge))
     gear.add(this.add.text(0, 0, '설정', { fontFamily: FONT, fontSize: '18px', color: '#e8c35a' }).setOrigin(0.5))
-    gear.setSize(60, 60).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && openPanel('admin'))
+    gear.setSize(82, 82).setInteractive({ useHandCursor: true }).on('pointerup', () => !this.blocked() && openPanel('admin'))
+    this.hud = this.add.container(0, 0, [...parts, gear]).setDepth(900)
   }
 
   private makeBubble(): void {
@@ -534,7 +596,7 @@ export class WalkScene extends Scene {
   // ---- 구역 상호작용 ----
 
   private updateNearest(): void {
-    const near = isPanelOpen() ? null : ((nearestZone(this.pos, this.zones) as Hot | null) ?? null)
+    const near = this.blocked() ? null : ((nearestZone(this.pos, this.zones) as Hot | null) ?? null)
     if (near?.id === this.current?.id) return
     this.current = near
     if (!near) {
@@ -562,9 +624,10 @@ export class WalkScene extends Scene {
 
   private activate(): void {
     const z = this.current
-    if (!z || isPanelOpen()) return
+    if (!z || this.blocked()) return
     const s = z.spot
-    if (s.kind === 'panel' && s.panel) openPanel(s.panel)
+    if (s.kind === 'locker') this.goLocker(z)
+    else if (s.kind === 'panel' && s.panel) openPanel(s.panel)
     else if (s.kind === 'deploy') deploy()
     else if (s.kind === 'npc') {
       this.talking = s.id
@@ -575,6 +638,33 @@ export class WalkScene extends Scene {
       this.hear(s.id as Talker)
       this.fillBubble(z)
     }
+  }
+
+  private blocked(): boolean {
+    return isPanelOpen() || this.approach !== 'none'
+  }
+
+  // 카메라가 관물대로 다가가고, 다 가면 정면 화면을 연다
+  private goLocker(z: Hot): void {
+    this.approach = 'going'
+    this.stickOrigin = null
+    this.stickDir = { x: 0, y: 0 }
+    playSfx('sfx_click')
+    const cam = this.cameras.main
+    cam.pan(z.x - 40, z.y, 380, 'Sine.easeInOut')
+    cam.zoomTo(3, 380, 'Sine.easeInOut', false, (_c: unknown, t: number) => {
+      if (t < 1 || this.approach !== 'going') return
+      this.approach = 'there'
+      openLocker()
+    })
+  }
+
+  private leaveLocker(): void {
+    this.approach = 'none'
+    this.makeHud() // 관물대에서 호칭을 바꿨을 수 있다
+    const cam = this.cameras.main
+    cam.pan(W / 2, this.scale.height / 2, 320, 'Sine.easeInOut')
+    cam.zoomTo(1, 320, 'Sine.easeInOut')
   }
 
   // 받은 훈장을 위에서 내려오는 띠로 알린다. 창이 아니라서 다른 안내를 막지 않는다
