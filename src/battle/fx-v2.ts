@@ -1,37 +1,307 @@
-import type { Scene } from 'phaser'
-import { burst, comboText, dmgText, explosion, tracer } from './fx'
+import { BlendModes, type GameObjects, type Scene, type Types } from 'phaser'
+import { UI } from '../data'
+import { arcHeight, FX2, scorchAlpha } from '../data-fx'
+import { amount, burst, dmgNumbersOn, flashOk, floatText, free, pulse, rich, shake, shot, sprite, stageOf } from './fx'
 
-// v2 연출(docs/V2-DESIGN.md §7). 전투 코드는 이 함수들만 부른다. T-132가 속을 채운다.
-// 규칙: 피해 판정은 부르는 쪽이 이미 끝냈거나 게임 dt로 따로 잰다. 여기서 콜백으로 판정하지 않는다.
-// ponytail: 아래는 기존 연출로 이어 둔 임시 구현이다
+// v2 연출(docs/V2-DESIGN.md §7). 전투 코드는 이 함수들만 부른다
+// 규칙: 피해 판정은 부르는 쪽이 이미 끝냈거나 게임 dt로 따로 잰다. 여기서 콜백으로 판정하지 않는다
+// 시간은 모두 트윈이라 2배속·일시정지를 그대로 따른다. 개수 상한은 fx.ts의 sprite·burst가 지킨다
 type Side = 'ally' | 'enemy'
+type Image = GameObjects.Image
+const ms = (sec: number) => sec * UI.fx.msPerSec
 
+// 날아가 맞는 탄. 아군 금색, 적 붉은색. mg는 가늘고 흩어지며, heavy는 굵고 맞은 자리에 고리가 퍼진다
 export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number }): void {
-  tracer(scene, x0, y0, x1, y1, o.delaySec ?? 0)
+  shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec)
 }
-// 로켓이 sec초 동안 날아간다. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
-export function rocket(_scene: Scene, _x0: number, _y0: number, _x1: number, _y1: number, _sec: number): void {}
-// 포물선으로 떨어지는 수류탄·포탄
-export function lob(_scene: Scene, _x0: number, _y0: number, _x1: number, _y1: number, _sec: number, _kind: 'grenade' | 'shell'): void {}
-// 땅에 남는 그을음. 개수 상한은 이 파일이 지킨다
-export function scorch(_scene: Scene, _x: number, _y: number, _radiusPx: number): void {}
+
+// 지난 자리마다 일정한 간격으로 연기를 남긴다. 프레임이 튀어도 간격이 고르다(여유가 없으면 성기게)
+function trail(scene: Scene, px: number): (x: number, y: number) => void {
+  const gap = px / amount()
+  let last: { x: number; y: number } | null = null
+  return (x, y) => {
+    if (!last) last = { x, y }
+    const d = Math.hypot(x - last.x, y - last.y)
+    const n = Math.floor(d / gap)
+    if (n < 1) return
+    const [ux, uy] = [(x - last.x) / d, (y - last.y) / d]
+    for (let i = 1; i <= n; i++) burst(scene, 'trail', last.x + ux * i * gap, last.y + uy * i * gap)
+    last = { x: last.x + ux * n * gap, y: last.y + uy * n * gap }
+  }
+}
+
+// 진행도 0~1을 sec초 동안 고르게 흘린다. 끝나면 그림을 돌려준다(씬이 닫히면 Phaser가 지운다)
+function fly(scene: Scene, sec: number, parts: (Image | null)[], step: (t: number) => void): void {
+  step(0)
+  scene.tweens.addCounter({
+    from: 0,
+    to: 1,
+    duration: Math.max(1, ms(sec)),
+    onUpdate: (tween) => step(tween.getValue() ?? 0),
+    onComplete: () => {
+      for (const p of parts) if (p) free(scene, p)
+    },
+  })
+}
+
+// 로켓이 sec초 동안 날아간다. 꼬리 불빛, 이어지는 연기, 땅 위 그림자. 닿는 순간의 폭발은 부르는 쪽이 explosion으로 따로 낸다
+export function rocket(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number): void {
+  const c = FX2.rocket
+  const angle = Math.atan2(y1 - y0, x1 - x0)
+  const [tx, ty] = [Math.cos(angle) * c.tail, Math.sin(angle) * c.tail]
+  const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha).setRotation(angle) ?? null
+  const glow = rich() ? (sprite(scene, 'big', 'glow', x0, y0)?.setTint(c.glowColor).setAlpha(c.glowAlpha).setBlendMode(BlendModes.ADD).setDisplaySize(c.glowPx, c.glowPx) ?? null) : null
+  const body = sprite(scene, 'big', 'rocket', x0, y0)?.setRotation(angle).setScale(c.scale) ?? null
+  const smoke = trail(scene, c.trailPx)
+  burst(scene, 'dustRing', x0, y0, c.blastDust)
+  fly(scene, sec, [shadow, glow, body], (t) => {
+    const x = x0 + (x1 - x0) * t
+    const y = y0 + (y1 - y0) * t
+    body?.setPosition(x, y)
+    glow?.setPosition(x - tx, y - ty)
+    shadow?.setPosition(x, y + c.shadowDy)
+    smoke(x - tx, y - ty)
+  })
+}
+
+// 포물선으로 떨어지는 수류탄·포탄. 그림자는 땅을 따라가고, 높이 오를수록 물체는 커지고 그림자는 작아진다
+export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell'): void {
+  const c = FX2.lob
+  const k = c[kind]
+  const peak = Math.min(k.max, Math.max(k.min, Math.hypot(x1 - x0, y1 - y0) * k.ratio))
+  const shadow = sprite(scene, 'big', 'shadow', x0, y0, FX2.depth.shadow)?.setAlpha(c.shadowAlpha) ?? null
+  const body = sprite(scene, 'big', k.frame, x0, y0)
+  const smoke = k.trailPx > 0 ? trail(scene, k.trailPx) : null
+  let [px, py] = [x0, y0]
+  fly(scene, sec, [shadow, body], (t) => {
+    const high = arcHeight(t, 1)
+    const x = x0 + (x1 - x0) * t
+    const ground = y0 + (y1 - y0) * t
+    const y = ground - high * peak
+    shadow?.setPosition(x, ground).setScale(c.shadowScale * (1 - high * c.shadowMin))
+    body?.setPosition(x, y).setScale(k.scale * (1 + high * k.grow))
+    // 수류탄은 돌고, 포탄은 날아가는 쪽을 본다(그림이 위를 보므로 90도 더한다)
+    if (k.spin > 0) body?.setRotation(t * k.spin)
+    else if (x !== px || y !== py) body?.setRotation(Math.atan2(y - py, x - px) + Math.PI / 2)
+    smoke?.(x, y)
+    ;[px, py] = [x, y]
+  })
+}
+
+// 땅에 남는 그을음. 상한을 넘으면 가장 오래된 것을 지우고, 오래된 것일수록 옅다. 가까운 곳이 또 터지면 있던 것을 새것으로 되살린다
+export function scorch(scene: Scene, x: number, y: number, radiusPx: number): void {
+  const c = FX2.scorch
+  const { ground, marks } = stageOf(scene)
+  const size = (radiusPx * 2) / FX2.sheet.frames.scorchA[2]
+  const near = marks.findIndex((m) => Math.hypot(m.x - x, m.y - y) < radiusPx * c.mergeRatio)
+  let mark = near >= 0 ? marks.splice(near, 1)[0] : undefined
+  if (mark) mark.setScale(Math.max(mark.scaleX, size))
+  else {
+    mark = scene.add.image(x, y, FX2.sheet.key, Math.random() < 0.5 ? 'scorchA' : 'scorchB')
+    mark.setScale(size).setRotation((Math.random() * 2 - 1) * c.tilt).setFlip(Math.random() < 0.5, Math.random() < 0.5)
+    ground.add(mark)
+  }
+  marks.push(mark)
+  while (marks.length > Math.ceil(FX2.max.scorch * amount())) marks.shift()?.destroy()
+  marks.forEach((m, i) => m.setAlpha(scorchAlpha(i, marks.length)))
+  if (!rich()) return
+  pulse(scene, 'big', 'glow', x, y, { from: radiusPx * c.emberFrom, to: radiusPx, ms: c.emberMs, alpha: c.emberAlpha, color: c.emberColor, flat: c.emberFlat, depth: FX2.depth.shadow })
+  burst(scene, 'wisp', x, y)
+}
+
 export function coverHit(scene: Scene, x: number, y: number): void {
-  burst(scene, 'dust', x, y)
+  burst(scene, 'dust', x, y, FX2.cover.hitDust)
+  burst(scene, 'splinter', x, y, FX2.cover.hitBits)
 }
+
+// 엄폐물이 부서진다: 모래주머니 조각이 튀고 흙먼지가 낮게 퍼진다. 번쩍임은 없다(폭발과 구분)
 export function coverBreak(scene: Scene, x: number, y: number): void {
-  explosion(scene, x, y, 0.5, false)
+  const c = FX2.cover
+  burst(scene, 'sandbag', x, y)
+  burst(scene, 'dustRing', x, y)
+  burst(scene, 'cloud', x, y, c.breakCloud)
+  pulse(scene, 'big', 'ring', x, y, c.ring)
+  shake(scene, 'light')
 }
-// 제압된 적 머리 위 표시(한 번 번쩍). 지속 표시는 전투 코드가 한다
-export function suppressMark(_scene: Scene, _x: number, _y: number): void {}
+
+// 제압된 적 머리 위 표시. x·y는 적의 몸 중심이고 머리 위로 올려 그린다. 지속 표시는 전투 코드가 한다
+// 부르는 곳이 둘이다: 사격·수류탄으로 제압될 때와, 조준 예고 중인 적을 눌러 끊는 저지 때
+// 저지는 같은 순간 같은 자리에서 commandFx('focus')가 먼저 불리는 것으로 알아보고 훨씬 크게 낸다
+export function suppressMark(scene: Scene, x: number, y: number): void {
+  const st = stageOf(scene)
+  const now = scene.game.loop.time
+  const counter = st.focused?.at === now && st.focused.x === x && st.focused.y === y
+  const c = counter ? FX2.counter : FX2.suppress
+  const top = y - c.dy
+  if (counter) {
+    pulse(scene, 'big', 'ring', x, y, FX2.counterRing)
+    shake(scene, 'light')
+  }
+  if (now - st.said >= c.textGapMs) {
+    st.said = now
+    floatText(scene, x, top - c.textDy, counter ? FX2.text.counter : FX2.text.suppress, c.textColor, FX2.depth.over, c.textRise, c.textMs, c.fontPx)
+  }
+  const o = sprite(scene, 'big', 'chevron', x, top - c.drop)
+  if (!o) return
+  o.setTint(c.color).setAlpha(0).setScale(c.popScale)
+  scene.tweens.add({ targets: o, alpha: 1, scale: c.scale, y: top, duration: c.popMs, ease: 'Quad.easeOut' })
+  scene.tweens.add({ targets: o, alpha: 0, delay: c.popMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+}
+
+// 치명타: 별빛 위로 큰 숫자가 떠오른다. 설정에서 숫자를 껐으면 별빛만
 export function critText(scene: Scene, x: number, y: number, amount: number): void {
-  dmgText(scene, x, y, amount)
+  const c = FX2.crit
+  if (rich()) pulse(scene, 'shots', 'star', x, y, { from: c.starPx / 2, to: c.starPx, ms: c.starMs, alpha: c.starAlpha, color: c.starColor })
+  if (dmgNumbersOn()) floatText(scene, x, y, `${Math.round(amount)}!`, c.color, FX2.depth.over, c.rise, c.ms, c.fontPx)
 }
-// 짧은 시간에 n명을 연속으로 쓰러뜨렸다(n >= 3)
-export function streak(_scene: Scene, _n: number): void {}
-export function bossIntro(_scene: Scene, _name: string): void {}
+
+// ---- 큰 연출 ----
+// 화면에 붙은 큰 글자. 자리(slot)마다 글자 하나를 다시 쓴다. 튀어나왔다가 머물고 사라진다
+type Big = { fontPx: number; color: string; stroke: string; strokeW: number; inMs: number; holdMs: number; outMs: number }
+function title(scene: Scene, slot: string, str: string, y: number, c: Big, pop: number, slide = 0): void {
+  const { titles } = stageOf(scene)
+  const mid = scene.scale.width / 2
+  const have = titles.get(slot)
+  const t = have ?? scene.add
+    .text(mid, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${c.fontPx}px`, fontStyle: 'bold', color: c.color, stroke: c.stroke, strokeThickness: c.strokeW })
+    .setOrigin(0.5).setScrollFactor(0).setDepth(FX2.depth.text)
+  titles.set(slot, t)
+  scene.tweens.killTweensOf(t)
+  if (t.text !== str) t.setText(str)
+  t.setVisible(true).setAlpha(0).setScale(pop).setPosition(mid - slide, y)
+  scene.tweens.add({ targets: t, alpha: 1, scale: 1, x: mid, duration: c.inMs, ease: 'Quad.easeOut' })
+  scene.tweens.add({ targets: t, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => t.setVisible(false) })
+}
+
+// 짧은 시간에 n명을 연속으로 쓰러뜨렸다(n >= 3). 3, 4, 5…로 이어 불리므로 글자만 갱신하고, 빛 띠는 1초 3번까지만 낸다
+export function streak(scene: Scene, n: number): void {
+  const c = FX2.streak
+  const { width, height } = scene.scale
+  const y = height * c.y
+  title(scene, 'streak', `${FX2.text.streak} ×${n}`, y, c, c.popScale)
+  if (!rich() || !flashOk(scene)) return
+  pulse(scene, 'big', 'glow', width / 2, y, { from: c.barFrom, to: c.barTo, ms: c.barMs, alpha: c.barAlpha, color: c.barColor, flat: c.barFlat, depth: FX2.depth.overlay, fixed: true })
+  const cam = scene.cameras.main
+  burst(scene, 'star', width / 2 + cam.scrollX, y + cam.scrollY)
+}
+
+// 보스 등장: 어두운 띠와 경고 빗금 사이로 이름이 밀려 들어온다. 1초 안에 끝난다
+export function bossIntro(scene: Scene, name: string): void {
+  const c = FX2.boss
+  const { width, height } = scene.scale
+  const y = height * c.y
+  const over = FX2.depth.overlay
+  const tile = FX2.sheet.frames.hazard[2]
+  const parts: [Image | null, number][] = [[sprite(scene, 'big', 'px', width / 2, y, over)?.setTint(c.bandColor).setDisplaySize(width, c.bandH) ?? null, c.bandAlpha]]
+  for (let x = 0; x < width; x += tile)
+    for (const side of [-1, 1])
+      parts.push([sprite(scene, 'big', 'hazard', x, y + (side * (c.bandH - c.stripeH)) / 2, over)?.setOrigin(0, 0.5).setTint(c.stripeTint).setDisplaySize(tile, c.stripeH) ?? null, 1])
+  if (rich() && flashOk(scene))
+    for (const x of [0, width]) parts.push([sprite(scene, 'big', 'glow', x, height / 2, over)?.setTint(c.edgeColor).setBlendMode(BlendModes.ADD).setDisplaySize(c.edgeW, height) ?? null, c.edgeAlpha])
+  for (const [o, alpha] of parts) {
+    if (!o) continue
+    o.setScrollFactor(0).setAlpha(0)
+    scene.tweens.add({ targets: o, alpha, duration: c.inMs })
+    scene.tweens.add({ targets: o, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+  }
+  title(scene, 'bossTag', FX2.text.boss, y - c.tagDy, { ...c, fontPx: c.tagPx, color: c.tagColor, strokeW: 0 }, 1)
+  title(scene, 'boss', name, y + c.nameDy, c, 1, c.slide)
+}
+
+// 마지막 처치: 빛이 크게 터지고 고리 두 개와 가로 빛줄기, 금빛 조각이 퍼진다
 export function finalBlow(scene: Scene, x: number, y: number): void {
-  comboText(scene, x, y)
+  const c = FX2.final
+  const { width, height } = scene.scale
+  if (rich() && flashOk(scene)) {
+    pulse(scene, 'big', 'glow', x, y, c.glow)
+    pulse(scene, 'big', 'star', x, y, c.star)
+    pulse(scene, 'big', 'glow', width / 2, y, c.beam)
+  }
+  for (const r of c.rings) pulse(scene, 'big', 'ring', x, y, r)
+  burst(scene, 'star', x, y, c.stars)
+  burst(scene, 'cinder', x, y, c.embers)
+  stageOf(scene).titles.get('streak')?.setVisible(false) // 같은 자리에 뜨는 연속 처치 글자를 비킨다
+  title(scene, 'final', FX2.text.final, height * c.y, c, c.popScale)
 }
-export function weather(_scene: Scene, _kind: 'none' | 'snow' | 'rain'): void {}
-// 명령을 쓴 순간. focus는 표적 위치, cover는 배치 구역 중심, grenade는 고른 지점
-export function commandFx(_scene: Scene, _kind: 'focus' | 'cover' | 'grenade', _x: number, _y: number): void {}
+
+// ---- 날씨 ----
+// 화면에 붙은 이미터 하나. 같은 날씨를 다시 부르면 그대로 둔다. 개수는 fx.ts가 매 프레임 여유에 맞춘다
+export function weather(scene: Scene, kind: 'none' | 'snow' | 'rain'): void {
+  const st = stageOf(scene)
+  if ((st.weather?.kind ?? 'none') === kind) return
+  st.weather?.emitter.destroy()
+  st.weather = null
+  if (kind === 'none') return
+  const c = FX2.weather
+  const k = c[kind]
+  const { width, height } = scene.scale
+  const fall = height - c.top * 2
+  const lifeMs = (k.fallMs.min + k.fallMs.max) / 2
+  const max = Math.ceil(FX2.max.weather * amount())
+  const cfg: Types.GameObjects.Particles.ParticleEmitterConfig = {
+    frame: [...k.frame],
+    x: { min: -k.spreadX, max: width + k.spreadX },
+    y: c.top,
+    lifespan: { ...k.fallMs },
+    speedX: { ...k.windX },
+    speedY: { onEmit: (p) => (fall / (p?.life || lifeMs)) * UI.fx.msPerSec }, // 수명이 먼저 정해지므로 바닥에 닿을 때 끝나게 속도를 맞춘다
+    scale: { ...k.scale },
+    alpha: { ...k.alpha },
+    tint: [...k.tint],
+    rotate: k.rotate,
+    frequency: lifeMs / max,
+    maxAliveParticles: max,
+  }
+  const emitter = scene.add.particles(0, 0, FX2.sheet.key, cfg).setScrollFactor(0).setDepth(FX2.depth.weather)
+  emitter.fastForward(k.fallMs.max, c.warmStepMs)
+  st.weather = { kind, emitter, lifeMs }
+}
+
+// ---- 명령 ----
+// 명령을 쓴 순간. focus는 표적 위치, cover는 배치 구역 중심, grenade는 떨어질 자리(던지는 순간에 불린다)
+export function commandFx(scene: Scene, kind: 'focus' | 'cover' | 'grenade', x: number, y: number): void {
+  if (kind === 'focus') focusOrder(scene, x, y)
+  else if (kind === 'cover') coverOrder(scene, x, y)
+  else landingMark(scene, x, y)
+}
+
+// 집중 사격: 조준 표시가 표적에 탁 맞물리며 빛이 튄다. 남는 고리는 전투 코드가 그린다
+function focusOrder(scene: Scene, x: number, y: number): void {
+  const c = FX2.command.focus
+  stageOf(scene).focused = { x, y, at: scene.game.loop.time }
+  burst(scene, 'spark', x, y, c.sparks)
+  if (rich()) pulse(scene, 'big', 'star', x, y, c.star)
+  const o = sprite(scene, 'big', 'reticle', x, y)
+  if (!o) return
+  const px = FX2.sheet.frames.reticle[2]
+  o.setTint(c.color).setAlpha(c.alphaFrom).setScale(c.from / px).setRotation(-c.turn)
+  scene.tweens.add({ targets: o, alpha: 1, scale: c.to / px, rotation: 0, duration: c.inMs, ease: 'Quad.easeIn' })
+  scene.tweens.add({ targets: o, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+}
+
+// 수류탄이 떨어질 자리: 적 발밑에서 작은 고리 하나가 떨어지는 순간까지 조여 든다. 폭발은 부르는 쪽이 따로 낸다
+function landingMark(scene: Scene, x: number, y: number): void {
+  const c = FX2.command.grenade
+  const o = sprite(scene, 'big', 'ring', x, y, FX2.depth.floor)
+  if (!o) return
+  const px = FX2.sheet.frames.ring[2]
+  o.setTint(c.color).setAlpha(c.alphaFrom).setScale(c.from / px)
+  scene.tweens.add({ targets: o, alpha: c.alphaTo, scale: c.to / px, duration: c.ms, onComplete: () => free(scene, o) })
+}
+
+// 전원 엄폐: 배치 구역에 푸른 막이 덮이고 앞쪽 끝에 밝은 선이 그어진다. 열마다 "숙여" 화살표가 차례로 내려온다
+function coverOrder(scene: Scene, x: number, y: number): void {
+  const c = FX2.command.cover
+  pulse(scene, 'big', 'px', x, y, c.veil)
+  if (rich() && flashOk(scene)) pulse(scene, 'big', 'glow', x, y - c.edgeDy, c.edge)
+  for (let i = 0; i < c.chevrons; i++) {
+    const cx = x + ((i + 0.5) / c.chevrons - 0.5) * c.w
+    burst(scene, 'dust', cx, y + c.dustDy, c.dust)
+    const o = sprite(scene, 'big', 'chevron', cx, y - c.drop)
+    if (!o) continue
+    const delay = i * c.stagger
+    o.setTint(c.color).setAlpha(0).setScale(c.scale)
+    scene.tweens.add({ targets: o, alpha: 1, y, delay, duration: c.inMs, ease: 'Quad.easeOut' })
+    scene.tweens.add({ targets: o, alpha: 0, delay: delay + c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+  }
+}

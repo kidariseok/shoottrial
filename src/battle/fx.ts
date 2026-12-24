@@ -1,95 +1,389 @@
-import { BlendModes, type Scene, type GameObjects, type Types } from 'phaser'
+import { BlendModes, GameObjects, Geom, Textures, type Scene, type Types } from 'phaser'
 import { ART, FX, NEW_CARD_FX, LAYOUT, UI } from '../data'
+import { autoStart, bulletMs, flashGate, FX2, stepAuto, type Auto } from '../data-fx'
 import { playFx } from './art'
 import { scaledCount, textAllowed } from './budget'
 
 // 도형·트윈·파티클만 쓰는 공통 연출. 피·시체 표현은 쓰지 않는다
+// 여기는 바탕(텍스처·재사용·상한·자동 감소)과 기존 연출, v2 연출은 fx-v2.ts
 
-// ---- 파티클 ----
-// 연출 종류마다 이미터 하나를 만들어 두고 explode로 재사용한다(Phaser가 풀링한다)
-type Kind = keyof typeof FX.kinds
-type Emitters = Record<Kind, GameObjects.Particles.ParticleEmitter>
-const KINDS = Object.keys(FX.kinds) as Kind[]
-const emitters = new WeakMap<Scene, Emitters>()
-// ponytail: ?fx=low 는 개수 절반만 줄인다(저사양 대비), 설정 화면 연결은 게이트 때 debug.ts로
+// ---- 얼마나 화려하게 낼지 ----
+// ?fx=low 는 저사양, ?fx=high 는 전체로 고정한다. 둘 다 자동 조절보다 우선한다
 // 기본은 전체 연출(폰 기본 저사양은 2026-10-30 아이폰 전장 검은 화면 때문에 뺐다)
+const HIGH = 'high'
 const fxParam = new URLSearchParams(location.search).get('fx')
+const pinned = fxParam === FX.lowValue || fxParam === HIGH
 let low = fxParam === FX.lowValue
+let auto: Auto = autoStart()
 // 저사양 모드: ?fx=low 이거나, 전투 중 프레임 속도가 오래 낮으면 BattleScene이 켠다(세션 동안 유지). 켜지면 파티클 절반, 데미지 숫자 생략
 export const setLowFx = (on: boolean): void => {
-  low = on
+  if (!pinned) low = on
 }
 export const isLowFx = (): boolean => low
+// 지금 낼 수 있는 양(0~1). 저사양 배율과 자동 단계 중 작은 쪽
+export const amount = (): number => Math.min(low ? FX.lowScale : 1, FX2.auto.scale[auto.level] ?? 1)
+// 넓은 가산 빛을 낼 여유가 있는가(폰에서 가장 비싸다)
+export const rich = (): boolean => !low && auto.level < FX2.auto.scale.length - 1
 // 설정 화면의 "데미지 숫자" 토글(save.settings.dmgNumbers). BattleScene이 저장을 읽은 뒤 넣는다
 const opts = { dmgNumbers: true }
 export const setFxOptions = (o: { dmgNumbers: boolean }): void => {
   opts.dmgNumbers = o.dmgNumbers
 }
+export const dmgNumbersOn = (): boolean => opts.dmgNumbers
 // 떠 있는 숫자·글자 수. 트윈이 끝나기 전에 씬이 멈추면 어긋나므로 resetStop에서 0으로 되돌린다
 let liveTexts = 0
 let pooledTexts = 0 // 숨겨 둔 글자 전체 수
 
-// 파티클 텍스처 4개를 코드로 한 번 만든다(흰 원·작은 사각·부드러운 원·십자)
-function makeTextures(scene: Scene): void {
-  if (scene.textures.exists('pfx_dot')) return
-  const { dot, square, glow, glowSteps, plus, plusThick } = FX.tex
-  const g = scene.make.graphics({}, false)
-  const bake = (key: string, size: number) => {
-    g.generateTexture(key, size, size)
-    g.clear()
+// ---- 텍스처 한 장 ----
+// 부드러운 빛·연기·탄·로켓·그을음을 캔버스 한 장에 그려 두고 프레임으로 나눠 쓴다
+// 그림 안의 비율 숫자는 모양 자체라 데이터로 빼지 않는다
+type Frame = keyof typeof FX2.sheet.frames
+type Pen = CanvasRenderingContext2D
+const INK = '#1b1d26' // 외곽선(ART §2)
+
+function radial(c: Pen, x: number, y: number, r: number, stops: [number, number][], rgb = '255,255,255'): void {
+  const g = c.createRadialGradient(x, y, 0, x, y, r)
+  for (const [at, a] of stops) g.addColorStop(at, `rgba(${rgb},${a})`)
+  c.fillStyle = g
+  c.fillRect(x - r, y - r, r * 2, r * 2)
+}
+function poly(c: Pen, pts: [number, number][], fill: string | CanvasGradient, stroke?: string): void {
+  c.beginPath()
+  pts.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)))
+  c.closePath()
+  c.fillStyle = fill
+  c.fill()
+  if (!stroke) return
+  c.strokeStyle = stroke
+  c.lineWidth = 2
+  c.stroke()
+}
+// 불규칙한 검은 얼룩(타원) + 밝은 재 테두리 + 바깥으로 튄 자국. 무채색이라 피로 보이지 않는다
+function paintScorch(c: Pen, w: number, h: number, seed: number): void {
+  const n = (i: number) => Math.abs(Math.sin(i * 12.9898 + seed) * 43758.5453) % 1
+  c.translate(w / 2, h / 2)
+  c.scale(1, h / w)
+  const R = w / 2
+  for (let i = 0; i < 16; i++) {
+    const a = i * 0.393 + n(i) * 0.3
+    const d = R * (0.5 + n(i + 40) * 0.12)
+    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.2 + n(i + 80) * 0.16), [[0, 0.22], [1, 0]], '104,98,88')
   }
-  g.fillStyle(FX.tex.color).fillCircle(dot, dot, dot)
-  bake('pfx_dot', dot * 2)
-  g.fillStyle(FX.tex.color).fillRect(0, 0, square * 2, square * 2)
-  bake('pfx_square', square * 2)
-  // 가운데가 가장 밝은 부드러운 원: 반지름을 줄이며 옅게 겹쳐 그린다
-  for (let i = 0; i < glowSteps; i++) g.fillStyle(FX.tex.color, 1 / glowSteps).fillCircle(glow, glow, (glow * (glowSteps - i)) / glowSteps)
-  bake('pfx_glow', glow * 2)
-  g.fillStyle(FX.tex.color).fillRect(0, plus - plusThick / 2, plus * 2, plusThick).fillRect(plus - plusThick / 2, 0, plusThick, plus * 2)
-  bake('pfx_plus', plus * 2)
-  g.destroy()
+  for (let i = 0; i < 14; i++) {
+    const a = i * 0.449 + n(i + 7) * 0.5
+    const len = R * (0.62 + n(i + 21) * 0.34)
+    const t = 0.06 + n(i + 33) * 0.05
+    poly(c, [[Math.cos(a - t) * R * 0.3, Math.sin(a - t) * R * 0.3], [Math.cos(a) * len, Math.sin(a) * len], [Math.cos(a + t) * R * 0.3, Math.sin(a + t) * R * 0.3]], 'rgba(12,12,14,0.7)')
+  }
+  for (let i = 0; i < 12; i++) {
+    const a = i * 0.524 + n(i + 3)
+    const d = R * (0.12 + 0.4 * n(i + 60))
+    radial(c, Math.cos(a) * d, Math.sin(a) * d, R * (0.2 + n(i + 11) * 0.2), [[0, 0.34], [0.6, 0.2], [1, 0]], '14,13,14')
+  }
+  radial(c, 0, 0, R * 0.4, [[0, 0.5], [0.5, 0.3], [1, 0]], '6,6,8')
+  // 둘레로 튄 검댕 알갱이
+  for (let i = 0; i < 22; i++) {
+    const a = i * 0.286 + n(i + 5)
+    const d = R * (0.5 + n(i + 71) * 0.44)
+    const s = 2 + n(i + 90) * 4
+    c.fillStyle = 'rgba(16,15,15,0.6)'
+    c.fillRect(Math.cos(a) * d - s / 2, Math.sin(a) * d - s / 2, s, s)
+  }
+}
+const PAINT: Record<Frame, (c: Pen, w: number, h: number) => void> = {
+  glow: (c, w) => radial(c, w / 2, w / 2, w / 2, [[0, 0.95], [0.22, 0.62], [0.55, 0.2], [1, 0]]),
+  dot: (c, w) => {
+    c.fillStyle = '#fff'
+    c.beginPath()
+    c.arc(w / 2, w / 2, w / 2 - 0.5, 0, Math.PI * 2)
+    c.fill()
+  },
+  square: (c, w, h) => poly(c, [[0, 0], [w, 0], [w, h], [0, h]], '#fff'),
+  plus: (c, w) => {
+    const t = FX.tex.plusThick
+    c.fillStyle = '#fff'
+    c.fillRect(0, (w - t) / 2, w, t)
+    c.fillRect((w - t) / 2, 0, t, w)
+  },
+  px: (c, w, h) => poly(c, [[-2, -2], [w + 2, -2], [w + 2, h + 2], [-2, h + 2]], '#fff'), // 늘려 쓰므로 가장자리까지 칠한다
+  flake: (c, w) => radial(c, w / 2, w / 2, w / 2, [[0, 1], [0.45, 0.8], [1, 0]]),
+  ring: (c, w) => radial(c, w / 2, w / 2, w / 2, [[0, 0], [0.7, 0], [0.86, 1], [0.92, 0.85], [1, 0]]),
+  puff: (c, w) => {
+    for (let i = 0; i < 9; i++) radial(c, w / 2 + Math.cos(i * 2.4) * w * 0.021 * i, w / 2 + Math.sin(i * 2.4) * w * 0.021 * i, w * 0.27, [[0, 0.34], [0.6, 0.24], [1, 0]])
+  },
+  star: (c, w) => {
+    const m = w / 2
+    const g = c.createRadialGradient(m, m, 0, m, m, m)
+    g.addColorStop(0, 'rgba(255,255,255,1)')
+    g.addColorStop(1, 'rgba(255,255,255,0)')
+    for (const [long, thin, turn] of [[m, 5, 0], [m, 5, Math.PI / 2], [m * 0.6, 4, Math.PI / 4], [m * 0.6, 4, -Math.PI / 4]] as const) {
+      c.save()
+      c.translate(m, m)
+      c.rotate(turn)
+      c.translate(-m, -m)
+      poly(c, [[m - long, m], [m, m - thin], [m + long, m], [m, m + thin]], g)
+      c.restore()
+    }
+    radial(c, m, m, m * 0.34, [[0, 1], [0.4, 0.6], [1, 0]])
+  },
+  chunk: (c, w, h) => {
+    poly(c, [[2, h * 0.4], [w * 0.35, 1], [w - 3, 3], [w - 1, h * 0.65], [w * 0.6, h - 1], [3, h - 3]], '#fff')
+    poly(c, [[3, h * 0.62], [w - 1, h * 0.6], [w * 0.6, h - 1], [3, h - 3]], '#a8a8a8')
+  },
+  grenade: (c, w, h) => {
+    poly(c, [[w * 0.36, 1], [w * 0.68, 1], [w * 0.74, h * 0.3], [w * 0.36, h * 0.3]], '#8b8f86', INK)
+    c.beginPath()
+    c.ellipse(w / 2, h * 0.6, w * 0.38, h * 0.34, 0, 0, Math.PI * 2)
+    c.fillStyle = '#5c6e45'
+    c.fill()
+    c.strokeStyle = INK
+    c.lineWidth = 2
+    c.stroke()
+    c.fillStyle = '#93a874'
+    c.fillRect(w * 0.32, h * 0.44, 4, 4)
+  },
+  shell: (c, w, h) => {
+    poly(c, [[2, h - 2], [w * 0.3, h * 0.7], [w * 0.7, h * 0.7], [w - 2, h - 2]], '#6b7078', INK)
+    poly(c, [[w / 2, 1], [w * 0.82, h * 0.3], [w * 0.72, h * 0.78], [w * 0.28, h * 0.78], [w * 0.18, h * 0.3]], '#7d8a63', INK)
+    c.fillStyle = '#e0b95a'
+    c.fillRect(w * 0.24, h * 0.36, w * 0.52, 3)
+  },
+  rocket: (c, w, h) => {
+    const m = h / 2
+    poly(c, [[1, 2], [12, m - 3], [12, m + 3], [1, h - 2]], '#59614c', INK)
+    poly(c, [[8, m - 3], [w * 0.55, m - 3], [w * 0.55, m + 3], [8, m + 3]], '#8a8f7a', INK)
+    poly(c, [[w * 0.5, m - 4], [w * 0.66, 2], [w - 2, m], [w * 0.66, h - 2], [w * 0.5, m + 4]], '#6e7d52', INK)
+    c.fillStyle = '#e0b95a'
+    c.fillRect(w * 0.62, m - 6, 3, 12)
+  },
+  drop: (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, 'rgba(255,255,255,0)')
+    g.addColorStop(1, 'rgba(255,255,255,0.95)')
+    c.fillStyle = g
+    c.fillRect(1, 0, w - 2, h)
+  },
+  shadow: (c, w, h) => {
+    c.scale(1, h / w)
+    radial(c, w / 2, w / 2, w / 2, [[0, 0.95], [0.5, 0.75], [1, 0]], '0,0,0')
+  },
+  chevron: (c, w, h) => {
+    const m = w / 2
+    poly(c, [[3, 4], [m, h * 0.55], [w - 3, 4], [w - 3, h * 0.42], [m, h - 3], [3, h * 0.42]], '#fff', INK)
+  },
+  scorchA: (c, w, h) => paintScorch(c, w, h, 1.7),
+  scorchB: (c, w, h) => paintScorch(c, w, h, 5.3),
+  reticle: (c, w) => {
+    const m = w / 2
+    c.strokeStyle = '#fff'
+    c.lineWidth = 5
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2
+      c.beginPath()
+      c.arc(m, m, m * 0.72, a + 0.28, a + Math.PI / 2 - 0.28)
+      c.stroke()
+      c.beginPath()
+      c.moveTo(m + Math.cos(a) * m * 0.46, m + Math.sin(a) * m * 0.46)
+      c.lineTo(m + Math.cos(a) * (m - 3), m + Math.sin(a) * (m - 3))
+      c.stroke()
+    }
+  },
+  // 머리가 오른쪽인 빛줄기: 옅은 바깥 + 진한 심지
+  streak: (c, w, h) => {
+    const g = c.createLinearGradient(0, 0, w, 0)
+    g.addColorStop(0, 'rgba(255,255,255,0)')
+    g.addColorStop(0.7, 'rgba(255,255,255,0.6)')
+    g.addColorStop(1, 'rgba(255,255,255,1)')
+    poly(c, [[0, h / 2], [w - 8, 0], [w - 1, h / 2], [w - 8, h]], g)
+    poly(c, [[w * 0.25, h / 2], [w - 8, h * 0.28], [w - 1, h / 2], [w - 8, h * 0.72]], g)
+  },
+  // 5번 되풀이되는 빗금. 옆으로 이어 붙여도 끊기지 않는다
+  hazard: (c, w, h) => {
+    const step = w / 5
+    c.beginPath()
+    c.rect(0, 0, w, h)
+    c.clip()
+    for (let i = -1; i < 6; i++) poly(c, [[i * step, h], [i * step + step / 2, h], [i * step + step / 2 + h, 0], [i * step + h, 0]], '#fff')
+  },
 }
 
-// 씬마다 이미터 묶음. 씬이 다시 시작되면(이미터가 파괴됨) 새로 만든다
-function setOf(scene: Scene): Emitters {
-  const have = emitters.get(scene)
-  if (have && have.spark.scene) return have
-  makeTextures(scene)
-  const made = {} as Emitters
-  for (const k of KINDS) {
-    const kind = FX.kinds[k]
-    made[k] = scene.add
-      .particles(0, 0, `pfx_${kind.tex}`, { ...(kind.cfg as Types.GameObjects.Particles.ParticleEmitterConfig), emitting: false })
-      .setDepth(kind.over ? FX.depthOver : FX.depthUnder)
-  }
-  emitters.set(scene, made)
-  return made
+// 작은 캔버스에 그린 뒤 네모로 키우고 투명도를 몇 단계로 끊는다(도트 느낌)
+function chunky(paint: (c: Pen, w: number, h: number) => void, w: number, h: number, step: number): HTMLCanvasElement {
+  const small = document.createElement('canvas')
+  small.width = w / step
+  small.height = h / step
+  const c = small.getContext('2d')
+  if (!c) return small
+  c.scale(1 / step, 1 / step)
+  paint(c, w, h)
+  const img = c.getImageData(0, 0, small.width, small.height)
+  const unit = 255 / FX2.sheet.chunkyLevels
+  for (let i = 3; i < img.data.length; i += 4) img.data[i] = Math.round((img.data[i] ?? 0) / unit) * unit
+  c.putImageData(img, 0, 0)
+  return small
 }
 
-// 지금 살아 있는 파티클 수(상한 계산, 헤드리스 측정)
+function bakeSheet(scene: Scene): void {
+  const { key, w, h, frames } = FX2.sheet
+  if (scene.textures.exists(key)) return
+  const tex = scene.textures.createCanvas(key, w, h)
+  if (!tex) return
+  const c = tex.getContext()
+  for (const name of Object.keys(frames) as Frame[]) {
+    const [x, y, fw, fh] = frames[name]
+    c.save()
+    c.translate(x, y)
+    const step = (FX2.sheet.chunky as Partial<Record<Frame, number>>)[name]
+    if (step) {
+      c.imageSmoothingEnabled = false
+      c.drawImage(chunky(PAINT[name], fw, fh, step), 0, 0, fw, fh)
+    } else PAINT[name](c, fw, fh)
+    c.restore()
+    tex.add(name, 0, x, y, fw, fh)
+  }
+  tex.refresh()
+  tex.setFilter(Textures.FilterMode.LINEAR) // 게임 전체는 최근접이지만 빛·연기는 크게 늘리므로 부드럽게
+}
+
+// ---- 무대: 씬마다 하나 ----
+// 이미터·재사용 묶음·그을음·날씨를 들고 있다. 씬이 끝나면 화면 오브젝트는 Phaser가 지우고, 여기서는 붙잡은 것을 놓는다
+const KIND = { ...FX.kinds, ...FX2.kinds }
+export type Kind = keyof typeof KIND
+type Emitter = GameObjects.Particles.ParticleEmitter
+type Pool = 'shots' | 'big'
+type Stage = {
+  emitters: Map<Kind, Emitter> // 처음 쓸 때 만든다
+  shots: GameObjects.Group
+  big: GameObjects.Group
+  ground: GameObjects.Layer // 판 바닥 위, 카드 아래
+  marks: GameObjects.Image[] // 그을음. 앞이 가장 오래된 것
+  titles: Map<string, GameObjects.Text> // 큰 글자. 자리마다 하나를 다시 쓴다
+  flashes: Record<'wide' | 'muzzle', number[]>
+  focused: { x: number; y: number; at: number } | null // 마지막 집중 사격 자리와 시각. 같은 순간의 제압이 저지인지 가린다
+  said: number // 제압 글자를 마지막으로 띄운 시각
+  weather: { kind: string; emitter: Emitter; lifeMs: number } | null
+  born: number // 첫 프레임 시각(ms)
+  since: number // 프레임을 세기 시작한 시각(ms)
+  frames: number
+}
+const stages = new WeakMap<Scene, Stage>()
+
+export function stageOf(scene: Scene): Stage {
+  const have = stages.get(scene)
+  if (have) return have
+  bakeSheet(scene)
+  const group = (maxSize: number) => scene.add.group({ classType: GameObjects.Image, maxSize })
+  const ground = scene.add.layer()
+  // 배경·판·카드가 모두 깊이 0이라 목록 순서로 끼워 넣는다. 첫 컨테이너가 판 바닥이다(board.ts)
+  scene.children.moveTo(ground, scene.children.list.findIndex((o) => o.type === 'Container') + 1)
+  const st: Stage = { emitters: new Map(), shots: group(FX2.max.shots), big: group(FX2.max.big), ground, marks: [], titles: new Map(), flashes: { wide: [], muzzle: [] }, focused: null, said: -Infinity, weather: null, born: -1, since: 0, frames: 0 }
+  stages.set(scene, st)
+  const tick = (time: number) => tickStage(scene, st, time)
+  scene.events.on('preupdate', tick)
+  scene.events.once('shutdown', () => {
+    scene.events.off('preupdate', tick)
+    stages.delete(scene)
+  })
+  return st
+}
+
+// 매 프레임: 파티클이 트윈처럼 배속·일시정지를 따르게 하고, 프레임 속도에 맞춰 연출 단계를 조절한다
+function tickStage(scene: Scene, st: Stage, time: number): void {
+  const rate = scene.tweens.paused ? 0 : scene.tweens.timeScale
+  for (const e of st.emitters.values()) e.timeScale = rate
+  if (st.weather) {
+    const max = Math.ceil(FX2.max.weather * amount())
+    st.weather.emitter.timeScale = rate
+    st.weather.emitter.maxAliveParticles = max
+    st.weather.emitter.frequency = st.weather.lifeMs / max
+  }
+  // Phaser의 actualFps는 1초에 25%씩만 따라와 늦다. 직접 센다
+  if (st.born < 0) st.born = st.since = time
+  st.frames++
+  const span = time - st.since
+  if (span < FX2.auto.windowMs) return
+  // 화면을 껐다 켠 긴 공백은 느린 프레임이 아니므로 버린다
+  if (!pinned && span < FX2.auto.windowMs * 2 && time - st.born > FX2.auto.graceSec * UI.fx.msPerSec) auto = stepAuto(auto, (st.frames * UI.fx.msPerSec) / span, span / UI.fx.msPerSec)
+  st.since = time
+  st.frames = 0
+}
+
+// 재사용 그림 하나를 꺼낸다. 상한이면 null(그 연출만 건너뛴다). 다 쓰면 free
+export function sprite(scene: Scene, pool: Pool, frame: Frame, x: number, y: number, depth: number = FX2.depth.over): GameObjects.Image | null {
+  const g = stageOf(scene)[pool]
+  if (g.getTotalUsed() >= Math.ceil(FX2.max[pool] * amount())) return null
+  const o = g.get(x, y, FX2.sheet.key, frame) as GameObjects.Image | null
+  if (!o) return null
+  return o.setActive(true).setVisible(true).setFrame(frame).setOrigin(0.5).setScale(1).setRotation(0).setAlpha(1).setTint(FX.tex.color).setBlendMode(BlendModes.NORMAL).setScrollFactor(1).setDepth(depth)
+}
+export function free(scene: Scene, o: GameObjects.Image): void {
+  const st = stageOf(scene)
+  st.shots.killAndHide(o)
+  st.big.killAndHide(o)
+}
+
+// 커지며 사라지는 그림 하나(빛·고리·별). from·to는 지름 px, flat은 세로 눌림(땅에 깔리는 고리)
+export type Pulse = { from: number; to: number; ms: number; alpha: number; color: number; delay?: number; flat?: number; turn?: number; solid?: boolean; depth?: number; fixed?: boolean }
+export function pulse(scene: Scene, pool: Pool, frame: Frame, x: number, y: number, p: Pulse): void {
+  const o = sprite(scene, pool, frame, x, y, p.depth)
+  if (!o) return
+  const px = FX2.sheet.frames[frame][2]
+  const flat = p.flat ?? 1
+  o.setTint(p.color).setAlpha(p.alpha).setScale(p.from / px, (p.from / px) * flat).setRotation(p.turn ?? 0).setVisible(!p.delay)
+  if (!p.solid) o.setBlendMode(BlendModes.ADD)
+  if (p.fixed) o.setScrollFactor(0)
+  scene.tweens.add({ targets: o, scaleX: p.to / px, scaleY: (p.to / px) * flat, alpha: 0, delay: p.delay ?? 0, duration: p.ms, ease: 'Quad.easeOut', onStart: () => o.setVisible(true), onComplete: () => free(scene, o) })
+}
+
+// 넓은 번쩍임을 지금 내도 되는가: 1초에 3번까지(광과민 대비). 실제 시간으로 잰다
+export function flashOk(scene: Scene, kind: 'wide' | 'muzzle' = 'wide'): boolean {
+  const st = stageOf(scene)
+  const next = flashGate(st.flashes[kind], scene.game.loop.time)
+  if (next) st.flashes[kind] = next
+  return next !== null
+}
+
+// ---- 파티클 ----
+// 종류마다 이미터 하나를 만들어 두고 explode로 재사용한다(Phaser가 풀링한다)
+function emitterOf(scene: Scene, kind: Kind): Emitter {
+  const { emitters } = stageOf(scene)
+  let e = emitters.get(kind)
+  if (!e) {
+    const k = KIND[kind]
+    const zone = 'zone' in k ? { emitZone: { type: 'random', source: new Geom.Circle(0, 0, k.zone) } as unknown as Types.GameObjects.Particles.EmitZoneData } : {}
+    e = scene.add
+      .particles(0, 0, FX2.sheet.key, { ...(k.cfg as unknown as Types.GameObjects.Particles.ParticleEmitterConfig), ...zone, frame: k.tex, emitting: false })
+      .setDepth(k.over ? FX.depthOver : FX.depthUnder)
+    emitters.set(kind, e)
+  }
+  return e
+}
+
+// 지금 살아 있는 파티클 수(상한 계산, 헤드리스 측정). 날씨는 자기 상한이 따로 있다
 export function aliveParticles(scene: Scene): number {
-  return KINDS.reduce((sum, k) => sum + setOf(scene)[k].getAliveParticleCount(), 0)
+  let sum = 0
+  for (const e of stageOf(scene).emitters.values()) sum += e.getAliveParticleCount()
+  return sum
 }
 
 // 파티클 한 묶음. n을 안 주면 종류별 기본 개수. 상한을 넘으면 남은 자리만큼만 낸다
-export function burst(scene: Scene, kind: Kind, x: number, y: number, n: number = FX.kinds[kind].n): void {
-  const count = Math.min(Math.round(n * (low ? FX.lowScale : 1)), (low ? FX.lowMaxParticles : FX.maxParticles) - aliveParticles(scene))
-  if (count > 0) setOf(scene)[kind].explode(count, x, y)
+export function burst(scene: Scene, kind: Kind, x: number, y: number, n: number = KIND[kind].n): void {
+  const max = low ? FX.lowMaxParticles : FX.maxParticles * amount()
+  const count = Math.min(Math.round(n * amount()), Math.floor(max - aliveParticles(scene)))
+  if (count > 0) emitterOf(scene, kind).explode(count, x, y)
 }
 
-// 가산 혼합 부드러운 빛이 커지며 사라진다(총구 섬광·폭발 중심)
+// 가산 혼합 부드러운 빛이 커지며 사라진다(총구 섬광·폭발 중심). from·to는 64px 빛의 배율
 function glowFlash(scene: Scene, x: number, y: number, s: { color: number; from: number; to: number; ms: number; alpha: number }): void {
-  if (low) return // 가산 큰 빛은 폰에서 가장 비싸다
-  setOf(scene) // 텍스처 보장
-  const g = scene.add.image(x, y, 'pfx_glow').setTint(s.color).setBlendMode(BlendModes.ADD).setScale(s.from).setAlpha(s.alpha).setDepth(UI.fx.fxDepth)
-  scene.tweens.add({ targets: g, scale: s.to, alpha: 0, duration: s.ms, onComplete: () => g.destroy() })
+  if (!rich()) return // 가산 큰 빛은 폰에서 가장 비싸다
+  const px = FX2.sheet.frames.glow[2]
+  pulse(scene, 'big', 'glow', x, y, { ...s, from: s.from * px, to: s.to * px })
 }
 
-// 충격파 고리: 반지름이 커지며 사라진다(선 굵기는 그대로)
-function ring(scene: Scene, x: number, y: number, s: { r: number; lineW: number; color: number; scale: number; ms: number; alpha: number }): void {
+// 충격파 고리: 반지름이 커지며 사라진다
+function ring(scene: Scene, x: number, y: number, s: { r: number; color: number; scale: number; ms: number; alpha: number }): void {
   if (low) return
-  const c = scene.add.circle(x, y, s.r).setStrokeStyle(s.lineW, s.color, s.alpha).setBlendMode(BlendModes.ADD).setDepth(UI.fx.fxDepth)
-  scene.tweens.add({ targets: c, radius: s.r * s.scale, alpha: 0, duration: s.ms, onComplete: () => c.destroy() })
+  pulse(scene, 'big', 'ring', x, y, { from: s.r * 2, to: s.r * 2 * s.scale, ms: s.ms, alpha: s.alpha, color: s.color })
 }
 
 // ---- 히트스톱 ----
@@ -122,10 +416,10 @@ export function promoteFx(scene: Scene, x: number, y: number): void {
 // 같은 글자(같은 숫자·색)는 끝난 것을 숨겨 두었다가 다시 쓴다(setText를 부르지 않으니 캔버스를 다시 그리지 않는다)
 // ponytail: 글자·색 조합마다 숨겨 두는 수는 FX.textPoolPerKey개까지, 비트맵 글꼴로 바꾸면 이 풀이 필요 없다
 const textPool = new WeakMap<Scene, Map<string, GameObjects.Text[]>>()
-function floatText(scene: Scene, x: number, y: number, str: string, color: string, depth: number, rise: number, ms: number): void {
+export function floatText(scene: Scene, x: number, y: number, str: string, color: string, depth: number, rise: number, ms: number, fontPx: number = UI.text.fontPx): void {
   if (!textAllowed(liveTexts, FX.maxTexts, true)) return
   liveTexts++
-  const key = `${color}|${str}`
+  const key = `${fontPx}|${color}|${str}`
   let pools = textPool.get(scene)
   if (!pools) textPool.set(scene, (pools = new Map()))
   let free = pools.get(key)
@@ -136,7 +430,11 @@ function floatText(scene: Scene, x: number, y: number, str: string, color: strin
     t = free.pop() // 씬이 다시 시작되며 파괴된 것은 버린다
     if (t) pooledTexts = Math.max(0, pooledTexts - 1)
   }
-  if (!t) t = scene.add.text(x, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color }).setOrigin(0.5)
+  if (!t) {
+    // 기본보다 큰 글자(치명타·제압)는 굵게 하고 어두운 외곽선을 둘러 배경과 떼어 놓는다
+    const strong = fontPx > UI.text.fontPx ? { fontStyle: 'bold', stroke: INK, strokeThickness: FX2.text.strokeW } : {}
+    t = scene.add.text(x, y, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, ...strong }).setOrigin(0.5)
+  }
   t.setPosition(x, y).setAlpha(1).setVisible(true).setDepth(depth)
   const back = free
   scene.tweens.add({
@@ -191,35 +489,48 @@ export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
   scene.cameras.main.shake(ms, intensity)
 }
 
-// 총구 섬광: 가산 빛이 번쩍이고 탄피가 튄다. 그림 이펙트가 있으면 그 위에 탄피만 얹는다
+// 총구 섬광: 번쩍이고 탄피가 튄다. 그림 이펙트가 있으면 그 위에 주변 땅을 비추는 옅은 빛을 얹는다(1초 3번까지)
 export function muzzle(scene: Scene, x: number, y: number): void {
   if (!playFx(scene, 'fx_muzzle', x, y)) glowFlash(scene, x, y, FX.muzzle)
+  else if (rich() && flashOk(scene, 'muzzle')) pulse(scene, 'shots', 'glow', x, y, { from: FX2.muzzle.px, to: FX2.muzzle.px, ms: FX2.muzzle.ms, alpha: FX2.muzzle.alpha, color: FX2.muzzle.color })
   burst(scene, 'casing', x, y)
 }
 
-// 탄 궤적: 금색 가산 선 + 끝으로 날아가는 빛 알갱이. delaySec 뒤 나타나 짧게 사라지고, 닿는 자리에 불꽃이 튄다
-export function tracer(scene: Scene, x0: number, y0: number, x1: number, y1: number, delaySec: number): void {
-  if (low) {
-    burst(scene, 'spark', x1, y1) // 저사양: 선·빛 알갱이는 생략하고 맞은 자리 불꽃만
-    return
+// 날아가는 탄 하나: 빛줄기가 늘어나며 날아가 닿은 자리에 불꽃이 튄다. 아군 금색, 적 붉은색
+// 피해는 부르는 쪽이 이미 끝냈다. 자리가 없으면 맞은 자리 불꽃만 낸다
+export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: number, side: 'ally' | 'enemy', kind: 'rifle' | 'mg' | 'heavy', delaySec = 0): void {
+  const b = FX2.bullet
+  const k = b[kind]
+  const c = FX2.side[side]
+  const tx = x1 + (Math.random() * 2 - 1) * k.spread
+  const ty = y1 + (Math.random() * 2 - 1) * k.spread
+  const land = () => {
+    burst(scene, c.spark, tx, ty, k.sparks)
+    if (!rich()) return
+    pulse(scene, 'shots', 'star', tx, ty, { from: k.star, to: k.star, ms: b.starMs, alpha: b.starAlpha, color: c.glow, turn: Math.random() * Math.PI })
+    if (kind === 'heavy') pulse(scene, 'shots', 'ring', tx, ty, { ...b.heavyRing, color: c.glow })
   }
-  setOf(scene) // 텍스처 보장
-  const l = scene.add.line(0, 0, x0, y0, x1, y1, UI.colors.tracer).setOrigin(0, 0).setLineWidth(UI.fx.tracerW).setBlendMode(BlendModes.ADD).setDepth(UI.fx.fxDepth).setVisible(false)
-  const head = scene.add.image(x0, y0, 'pfx_glow').setTint(FX.tracer.headColor).setBlendMode(BlendModes.ADD).setScale(FX.tracer.headScale).setDepth(UI.fx.fxDepth).setVisible(false)
-  const delay = delaySec * UI.fx.msPerSec
-  scene.tweens.add({ targets: l, alpha: 0, delay, duration: UI.fx.tracerMs, onStart: () => l.setVisible(true), onComplete: () => l.destroy() })
+  const o = sprite(scene, 'shots', 'streak', x0, y0)
+  if (!o) return land()
+  o.setOrigin(1, 0.5).setRotation(Math.atan2(ty - y0, tx - x0)).setScale(k.len * b.startLen, k.thick).setTint(c.tint).setBlendMode(BlendModes.ADD).setVisible(false)
   scene.tweens.add({
-    targets: head,
-    x: x1,
-    y: y1,
-    delay,
-    duration: UI.fx.tracerMs,
-    onStart: () => head.setVisible(true),
+    targets: o,
+    x: tx,
+    y: ty,
+    scaleX: k.len,
+    delay: delaySec * UI.fx.msPerSec,
+    duration: bulletMs(Math.hypot(tx - x0, ty - y0)),
+    onStart: () => o.setVisible(true),
     onComplete: () => {
-      head.destroy()
-      burst(scene, 'spark', x1, y1)
+      free(scene, o)
+      land()
     },
   })
+}
+
+// 탄 궤적: 금색 빛줄기가 날아간다. delaySec 뒤 나타나 닿는 자리에 불꽃이 튄다
+export function tracer(scene: Scene, x0: number, y0: number, x1: number, y1: number, delaySec: number): void {
+  shot(scene, x0, y0, x1, y1, 'ally', 'rifle', delaySec)
 }
 
 // 저격 빛줄기: 금빛 굵은 바깥 선 + 흰 심지(둘 다 가산). 저격수에서 마지막 관통 대상까지(대각선 가능)
@@ -261,9 +572,18 @@ export function reviveFlash(scene: Scene, x: number, y: number, w: number, h: nu
 // scale: 파티클 배율(한꺼번에 여러 곳이 터질 때 줄인다). art: 그림 폭발을 얹을지(여럿이 터질 땐 일부만)
 export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true): void {
   if (art) playFx(scene, 'fx_explosion', x, y)
-  glowFlash(scene, x, y, FX.ring.flash)
+  const flash = flashOk(scene)
+  if (flash) glowFlash(scene, x, y, FX.ring.flash)
   ring(scene, x, y, FX.ring.blast)
-  for (const k of ['fire', 'debris', 'smoke'] as const) burst(scene, k, x, y, scale < 1 ? scaledCount(FX.kinds[k].n, scale, false, 1) : undefined)
+  if (scale < 1) {
+    for (const k of ['fire', 'debris', 'smoke'] as const) burst(scene, k, x, y, scaledCount(FX.kinds[k].n, scale, false, 1))
+    return
+  }
+  // 한 곳에서 터질 때만: 별빛, 땅을 훑는 먼지 고리, 튀어 오르는 흙과 불똥, 뭉게 연기
+  const { starPx, starMs, starColor, starAlpha, dust } = FX2.blast
+  if (flash && rich()) pulse(scene, 'big', 'star', x, y, { from: starPx / 2, to: starPx, ms: starMs, alpha: starAlpha, color: starColor, turn: Math.random() * Math.PI })
+  if (!low) pulse(scene, 'big', 'ring', x, y, { ...dust, solid: true, flat: 0.6, depth: FX2.depth.shadow })
+  for (const k of ['fire', 'dirt', 'cinder', 'dustRing', 'cloud'] as const) burst(scene, k, x, y)
 }
 
 // 열 세로 띠(화력 지원 강조·예고선). 지우려면 호출한 쪽이 destroy한다. x = 열 중심, 폭·색·알파는 호출한 쪽이 정한다
