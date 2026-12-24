@@ -294,7 +294,9 @@ function ensureRefs(): UiRefs | null {
   const freeRerollBtn = document.createElement('button')
   freeRerollBtn.type = 'button'
   freeRerollBtn.className = 'mil-btn brass shop-btn-free-reroll'
-  freeRerollBtn.textContent = hasAds() ? '📺 무료' : isNative() ? '지원 무료' : '체험 무료'
+  const freeText = el('span', 'cmd-text')
+  freeText.append(el('span', 'cmd-label', '리롤'), el('span', 'cmd-sub', hasAds() ? '광고·무료' : '무료'))
+  freeRerollBtn.append(freeText)
   freeRerollBtn.addEventListener('click', () => {
     if (!currentCtl || freeRerollBtn.disabled) return
     freeRerollBtn.disabled = true
