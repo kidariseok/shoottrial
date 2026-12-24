@@ -13,6 +13,8 @@ describe('끝 알림', () => {
     expect(waveNotice({ downs: [{ name: '김신병', left: 6.2 }, { name: '이상병', left: 3.1 }], left: 3 })).toBe('모두 부상 · 4초 뒤 이상병 복귀')
     expect(waveNotice({ downs: [{ name: '김신병', left: 6.2 }, { name: '이상병', left: 0 }], left: 3 })).toBe('남은 적 3명')
     expect(waveNotice({ downs: [], left: 0 })).toBe('')
+    expect(waveNotice({ downs: [], left: 5 })).toBe('남은 적 5명')
+    expect(waveNotice({ downs: [], left: 6 })).toBe('') // 많이 남았을 때는 띄우지 않는다
   })
 })
 

@@ -358,6 +358,7 @@ export const FX = {
   autoLowSec: 2,
   winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
   noticeEverySec: 1, // 남은 적·모두 부상 배너를 다시 띄우는 간격(배너는 1.5초 뒤 꺼진다)
+  noticeLeftMax: 5, // 남은 적이 이 수 이하일 때만 알린다(많을 때는 계속 떠 있어 눈에 걸리기만 했다)
   noticeHoldSec: 1.5, // 장갑차 격파 배너를 덮지 않는 시간
   autoLowGraceSec: 3, // 판 시작 직후 로딩 끊김은 세지 않는다
   lowScale: 0.5, // ?fx=low 일 때 개수 배율

@@ -6,6 +6,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   BRANCHES,
   BRANCH_FX,
   BRANCH_MIN,
+  FX,
   type Branch,
   CARDS,
   CARD_KEYS,
@@ -1119,5 +1120,5 @@ export function waveNotice(s: { downs: readonly { name: string; left: number }[]
     const first = s.downs.reduce((a, d) => (d.left < a.left ? d : a))
     return `모두 부상 · ${Math.ceil(first.left)}초 뒤 ${first.name} 복귀`
   }
-  return s.left > 0 ? `남은 적 ${s.left}명` : ''
+  return s.left > 0 && s.left <= FX.noticeLeftMax ? `남은 적 ${s.left}명` : ''
 }
