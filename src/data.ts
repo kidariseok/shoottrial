@@ -632,7 +632,7 @@ export const UNLOCK: { base: readonly CardKey[]; atWave: number } = {
   base: ['rifle', 'blower', 'sniper'],
   atWave: 5,
 }
-export const SQUAD = { size: 8 } // 출전 편성: 한 판에 데려가는 병과 수(V2-DESIGN §6.4)
+export const SQUAD = { min: 5, size: 8 } // 출전 편성: 한 판에 데려가는 병과 수(V2-DESIGN §6.4). 적게 데려가면 상점에 원하는 병과가 자주 나온다
 
 // 같은 페이지에서 "다시 투입"할 때마다 난수 시드에 더하는 간격(판마다 다른 출현 순서)
 export const RUN = { reseedStep: 7919, gasSeed: 3, orderSeed: 4, fireSeed: 5 } // gasSeed: 화학탄 난수 스트림 = 시드 + 3

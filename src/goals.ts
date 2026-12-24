@@ -1,6 +1,6 @@
 // 다시 할 이유(T-140): 왜 졌는지와 다음 목표를 고른다. 화면·저장 없이 계산만 한다
 import { AIM_TIP, CARDS, ENEMIES, ENEMY_KEYS, LAYOUT, SOLDIER_INTRO, CARD_KEYS, UNLOCK, type CardKey, type EnemyType } from './data'
-import { daysLeft, elitesOf, frontDone, frontOf, frontOpen, frontsDone, heldOf, type Gain } from './career'
+import { daysLeft, elitesOf, frontDone, frontOf, frontOpen, frontsDone, heldOf, proofText, type Gain } from './career'
 import { CAREER, ELITES, FRONTS, type EliteId, type MedalId } from './data-career'
 import { newEnemies, nextUnlock, type PlayRun } from './rules'
 import type { Save } from './save'
@@ -121,7 +121,7 @@ export function nextGoal(s: Progress, unlocked: readonly CardKey[], front = fron
   if (!frontDone(s, front)) return { text: `${FRONTS[front]!.name}에서 ${waves}웨이브 막아 내기`, unit: '막아 낸 웨이브', now: heldOf(s)[front]!, of: waves }
   const elite = ELITES[front]!
   const proven = elitesOf(s)
-  if (!proven.includes(elite.id)) return { text: `저지선 ${elite.lines}개 이상 남기고 이기면 ${elite.name}`, unit: '증명한 정예 병과', now: proven.length, of: ELITES.length }
+  if (!proven.includes(elite.id)) return { text: `${proofText(elite.lines)} 이기면 ${elite.name}`, unit: '증명한 정예 병과', now: proven.length, of: ELITES.length }
   const far = frontsDone(s)
   if (far !== front && frontOpen(s, far)) return { text: `${toward(FRONTS[far]!.name)} 나아가기`, unit: '끝낸 전선', now: far, of: FRONTS.length }
   const won = CARD_KEYS.filter((c) => s.wonWith?.includes(c)).length
