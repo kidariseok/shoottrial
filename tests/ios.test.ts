@@ -462,7 +462,7 @@ describe('T-125 무광고 iOS UI(ads / lobby / screens)', () => {
     expect(ui.querySelector('.lobby-px-btn')).toBeNull()
     expect(ui.textContent).not.toContain('광고 보고 해금')
     expect(ui.textContent).not.toContain('웹 체험판')
-    expect(ui.textContent).toContain('웨이브 5')
+    expect(ui.textContent).toContain('가진 유공') // T-142: PX는 유공으로 관물대 물건을 사는 가게다
 
     lobby.openPanel('admin')
     const linkBtns = ui.querySelectorAll('.lobby-link-btn')
