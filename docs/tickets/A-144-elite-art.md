@@ -1,6 +1,6 @@
 # A-144 정예 병과 다섯, 새 적 넷, 전선 배경 셋
 
-상태: 대기(Codex 한도가 풀리면 시작)
+상태: 진행
 담당: Codex gpt-6.3-astra
 
 ## 목표
@@ -68,11 +68,12 @@
 
 - `npm run verify`, `git status --short`
 
-## 이미 되어 있는 것 (2026-12-25 02:50, 커밋 `d312562`)
+## 이미 되어 있는 것 (2026-12-25 03:40)
 
 - 규격은 `src/assets.ts`에 모두 등록했다(정예 `ELITE_CONTRACTS`, 새 적, `boss_tank_*`, `boss_post`, 배경 넷). 그림 파일과 `index.json`만 놓으면 게임이 읽는다. 장 수를 늘릴 때만 `maxAssetFrames` 안에서 늘린다.
-- 정예는 전투에서 싸운다. 확인 주소: `?scene=battle&coach=0&supply=30&elite=commando|shingung|k9`, 편성과 초상은 `?scene=ui&uiStep=elite-squad`. 무인전투차와 항공 관제관은 T-149가 같은 시간에 만들고 있어 그림만 놓고 규격 검사까지 한다.
+- 정예는 전투에서 싸운다. 확인 주소: `?scene=battle&coach=0&supply=30&elite=commando|shingung|k9`, 편성과 초상은 `?scene=ui&uiStep=elite-squad`. 무인전투차와 항공 관제관은 T-149가 같은 시간에 만들고 있어 그림만 놓고 규격 검사까지 한다. T-149는 K9와 무인전투차를 코드로도 그려 두었고, 이 티켓의 그림 파일이 들어오면 코드 그림이 스스로 물러난다. 그래서 **차량 그림은 포탑까지 한 장에 다 그린다.**
 - 새 적: 눈마루 `?front=hill&wave=3`(드론)·`&wave=6`(침투조), 안개천 `?front=bridge&wave=3`(박격포조)·`&wave=5`(전차).
+- 철책 돌파와 완충지대도 열려 있다: `?front=fence&wave=3`(초소를 점령하면 앞으로 나아가며 배경이 아래로 흐른다)·`?front=buffer&wave=10`(총공세 뒤 해가 뜬다). 지금은 코드로 그린 배경이므로 그 화면을 찍어 초소 자리와 철책 선, 밝기를 맞춘다. 흐르는 방식은 `src/battle/advance.ts`와 `field.ts`에서 읽는다(고치지 않는다).
 
 ## 완료 조건
 
