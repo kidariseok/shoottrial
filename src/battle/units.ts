@@ -1,7 +1,7 @@
 import { BlendModes, type Scene, type GameObjects } from 'phaser'
-import { COMMAND, COVER, CRIT_MULT, DOWN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
+import { COMMAND, COVER, CRIT_MULT, DOWN, PIN, SUPPRESS, V2_FX, type Mods, ABILITY, BATTLE_AUDIO, COMBAT, CARDS, CARD_KEYS, FX, RANK_VISUAL, SPECIALTIES, LAYOUT, UI, type CardKey } from '../data'
 import { playSfx } from '../audio'
-import { coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
+import { behindSandbag, coverFor, focusTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
 import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
@@ -10,8 +10,8 @@ import { bullet, critText, lob, scorch } from './fx-v2'
 import { explosion, medicChannel, mortarWarning, reviveFlash, burst, dmgText, flame, healText, hitFlash, muzzle, shake, snipeLine, windWave } from './fx'
 
 // 배치 카드의 전투 상태. Unit 객체가 키라 이동·교환은 상태가 따라간다
-export type Combat = { hp: number; maxHp: number; alive: boolean; stun: number; cd: number; reviveUsed: number; protection: number; protectionMult: number; revived: boolean; downs: number; downLeft: number; hold: number }
-// downs: 이번 웨이브에 쓰러진 횟수, downLeft: 스스로 돌아오기까지 남은 초, hold: 전원 엄폐로 사격을 멈춘 남은 초
+export type Combat = { hp: number; maxHp: number; alive: boolean; stun: number; cd: number; reviveUsed: number; protection: number; protectionMult: number; revived: boolean; downs: number; downLeft: number; hold: number; pinned: number }
+// downs: 이번 웨이브에 쓰러진 횟수, downLeft: 스스로 돌아오기까지 남은 초, hold: 전원 엄폐로 사격을 멈춘 남은 초, pinned: 기관총조에 사격이 늦춰진 남은 초
 // alive는 combat.alive의 사본(rules.engageTarget이 alive 필드를 읽는다). collectAllies가 매번 채운다
 // taunt: 제설병은 살아 있는 동안 늘 도발 중이다(GDD §5.2)
 export type Ally = { unit: Unit; combat: Combat; col: number; row: number; alive: boolean; y: number; taunt: boolean; tauntReach: number; view: GameObjects.Container }
@@ -50,7 +50,7 @@ function combatOf(unit: Unit): Combat {
   if (!c) {
     // ponytail: 전투 중 합성하면 새 카드는 전체 HP로 시작
     const hp = stats(unit.card, unit.rank, unit.spec).hp
-    c = { hp, maxHp: hp, alive: true, stun: 0, cd: 0, reviveUsed: 0, protection: 0, protectionMult: 1, revived: false, downs: 0, downLeft: 0, hold: 0 }
+    c = { hp, maxHp: hp, alive: true, stun: 0, cd: 0, reviveUsed: 0, protection: 0, protectionMult: 1, revived: false, downs: 0, downLeft: 0, hold: 0, pinned: 0 }
     states.set(unit, c)
   }
   return c
@@ -100,6 +100,20 @@ function drawDown(ally: Ally): void {
     ally.view.add(label)
     ally.view.setData('downText', label)
   } else if (label.text !== str) label.setText(str)
+}
+
+// 사격이 늦춰진 동안 카드에 뜨는 글자. 한 번 만들고 켜고 끈다
+function drawPinned(ally: Ally): void {
+  const on = ally.combat.alive && ally.combat.pinned > 0
+  let label = ally.view.getData('pinText') as GameObjects.Text | undefined
+  if (!label) {
+    if (!on) return
+    const { text, color, fontPx, dy } = V2_FX.pinned
+    label = ally.view.scene.add.text(0, dy, text, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, backgroundColor: RANK_VISUAL.bubble.background }).setOrigin(0.5)
+    ally.view.add(label)
+    ally.view.setData('pinText', label)
+  }
+  label.setVisible(on)
 }
 
 // 다시 일어난다(의무병 처치·스스로 복귀 공용)
@@ -186,6 +200,7 @@ export function startWave(allies: Ally[], mods: Mods = orderMods([])): void {
     a.combat.revived = false
     a.combat.downs = 0
     a.combat.hold = 0
+    a.combat.pinned = 0
     a.combat.maxHp = stats(a.unit.card, a.unit.rank, a.unit.spec).hp * (1 + mods.maxHp)
     a.combat.hp = a.combat.maxHp
     drawBar(a)
@@ -220,6 +235,8 @@ export function endWave(allies: Ally[]): void {
     c.revived = false
     c.downs = 0
     c.hold = 0
+    c.pinned = 0
+    drawPinned(a)
     drawDown(a)
     restoreMotion(a.view)
     a.view.setAlpha(1)
@@ -245,7 +262,11 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
   const chems = chemsOf(allies)
   const signals = allies.filter((a) => a.unit.card === 'signal').map((a) => ({ col: a.col, row: a.row, rank: a.unit.rank, spec: a.unit.spec, alive: a.combat.alive }))
   const pending = actionsOf(scene)
-  for (const a of allies) a.combat.protection = Math.max(0, a.combat.protection - dt)
+  for (const a of allies) {
+    a.combat.protection = Math.max(0, a.combat.protection - dt)
+    a.combat.pinned = Math.max(0, a.combat.pinned - dt)
+    drawPinned(a)
+  }
   // 부상: 시간이 지나면 스스로 돌아온다. 의무병이 처치하면 더 빠르다
   for (const a of allies) {
     if (a.combat.alive) continue
@@ -330,8 +351,8 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     }
     c.cd = Math.max(0, c.cd - dt)
     const { card, rank, spec } = a.unit
-    const covered = mods.coverHaste > 0 && sandbags(covers).some((b) => b.hp > 0 && b.col === a.col && a.y > b.y && a.y - b.y <= COVER.allyReach)
-    const iv = (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row))
+    const covered = mods.coverHaste > 0 && behindSandbag(sandbags(covers), a)
+    const iv = (c.pinned > 0 ? PIN.mult : 1) * (1 / (1 + mods.haste + (covered ? mods.coverHaste : 0))) * interval(card, rank, counts[card], ctx.defcon1, gasHits(ctx.gas, chems, a.col, a.row), spec, signalIntervalMult(signals, a.col, a.row))
     anticipateMotion(a.view, c.cd, iv)
     // 전원 엄폐 중에는 쏘는 병과만 멈춘다(치료는 계속)
     if (c.hold > 0) {

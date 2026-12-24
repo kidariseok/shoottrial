@@ -35,7 +35,7 @@ export type CardKey = (typeof CARD_KEYS)[number]
 // 기존 음원 재사용. 공격 준비가 아니라 행동이 성립한 순간 한 번 요청한다.
 export const BATTLE_AUDIO = {
   bgm: { 1: 'bgm_defcon1', 2: 'bgm_defcon2' },
-  enemy: { infantry: 'sfx_rifle', assault: 'sfx_rifle', shield: 'sfx_rifle', marksman: 'sfx_sniper', rpg: 'sfx_boom', boss: 'sfx_boom', dog: null, dogPlus: null },
+  enemy: { infantry: 'sfx_rifle', assault: 'sfx_rifle', shield: 'sfx_rifle', marksman: 'sfx_sniper', rpg: 'sfx_boom', boss: 'sfx_boom', dog: null, dogPlus: null, mgteam: 'sfx_rifle', sapper: 'sfx_rifle', commander: 'sfx_rifle' },
   attack: {
     rifle: 'sfx_rifle', sniper: 'sfx_sniper', blower: 'sfx_wind', cook: 'sfx_heal',
     miner: 'sfx_rifle', chem: 'sfx_rifle', medic: 'sfx_heal', mortar: 'sfx_boom',
@@ -389,7 +389,7 @@ export const FX = {
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
 export const ENEMY_COMBAT = { damageGrowth: 0.1, pressAfter: 9, pressRate: 0.25 }
-export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'] as const
+export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
   EnemyType,
@@ -417,6 +417,10 @@ export const ENEMIES: Record<
   assault: { name: '돌격병', hp: 170, speed: 0.65, dmg: 14, interval: 0.7, baseDmg: 1, knock: 1, range: 2.75, firstShot: 0.3, armor: 1, splash: 0, color: 0x617971, size: 0.55 },
   shield: { name: '방패병', hp: 360, speed: 0.28, dmg: 16, interval: 1.1, baseDmg: 2, knock: 0.5, range: 2, firstShot: 0.5, armor: 0.55, splash: 0, color: 0x526c80, size: 0.65 },
   marksman: { name: '지정사수', hp: 160, speed: 0.28, dmg: 28, interval: 2.4, baseDmg: 2, knock: 1, range: 5.25, firstShot: 1.2, armor: 1, splash: 0, color: 0x776b89, size: 0.55 },
+  // V2-DESIGN §6.2. 기관총조의 firstShot은 거치 시간(AIM.mgteam), 폭파조의 사격은 폭약을 쓴 뒤의 약한 사격이다
+  mgteam: { name: '기관총조', hp: 220, speed: 0.25, dmg: 5, interval: 0.4, baseDmg: 2, knock: 1, range: 4.5, firstShot: 1.2, armor: 1, splash: 0, color: 0x5c5a48, size: 0.6 },
+  sapper: { name: '폭파조', hp: 150, speed: 0.55, dmg: 6, interval: 1, baseDmg: 2, knock: 1, range: 1.5, firstShot: 0.35, armor: 1, splash: 0, color: 0x8a7a4a, size: 0.5 },
+  commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, baseDmg: 2, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
 }
 
 // 칸 단위 y. 적 진입 구역 맨 위가 0이다(LAYOUT.entryY 기준). 02-CONTEXT 좌표계
@@ -584,6 +588,9 @@ export const ART = {
     assault: { id: 'assault', move: 'walk', act: 'attack' },
     shield: { id: 'shield', move: 'walk', act: 'attack' },
     marksman: { id: 'marksman', move: 'walk', act: 'attack' },
+    mgteam: { id: 'mgteam', move: 'walk', act: 'attack' },
+    sapper: { id: 'sapper', move: 'walk', act: 'attack' },
+    commander: { id: 'commander', move: 'walk', act: 'attack' },
   },
 } as const
 
@@ -623,7 +630,11 @@ export const COVER = {
 }
 
 // §3 조준 예고(초). 여기 있는 적만 예고하고, 예고 중 기절·밀림·제압을 당하면 취소된다
-export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2 }
+export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2 }
+// §6.2 위병소 묶음의 적. 거리는 칸, 시간은 초
+export const PIN = { sec: 1, mult: 1.35 } // 기관총조가 쏘는 열에서 모래주머니 뒤에 있지 않은 아군의 공격 간격 배율
+export const SAPPER = { sec: 1.5, radius: 1, dmg: 60, coverDmg: 600, gap: 0.4, backOff: 0.5 } // gap: 모래주머니 앞에 멈추는 간격, backOff: 폭약을 놓고 물러서는 칸
+export const COMMANDER = { radius: 1.6, haste: 1.25, stunSec: 1 } // stunSec: 쓰러지면 범위 안 적이 멈추는 시간
 export const ROCKET = { flight: 0.35, coreRadius: 0.5, edgeMult: 0.5 } // coreRadius(칸) 안은 전부, 그 밖은 edgeMult만큼 받는다
 export const SUPPRESS = {
   max: 100,
@@ -700,4 +711,6 @@ export const V2_FX = {
   bar: { w: 72, h: 5, gap: 22 },
   down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
   suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
+  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 26 }, // 기관총조에 사격이 늦춰진 아군
+  command: { color: 0xb79cff, fill: 0.07, line: 0.6, lineW: 3, markW: 18, markH: 12, dy: 10, text: '지휘 공백!', textColor: '#d9c8ff' }, // 지휘관의 범위와 빨라진 적
 }

@@ -28,11 +28,13 @@ import { COACH,
   type EnemyType,
   AIM,
   COMMAND,
+  COMMANDER,
   COVER,
   DOWN,
   MOD_KEYS,
   ORDERS,
   ROCKET,
+  SAPPER,
   SUPPRESS,
   type Mods,
 } from './data'
@@ -122,6 +124,9 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): S
     ...Array<EnemyType>(def.assault).fill('assault'),
     ...Array<EnemyType>(def.shield).fill('shield'),
     ...Array<EnemyType>(def.marksman).fill('marksman'),
+    ...Array<EnemyType>(def.mgteam).fill('mgteam'),
+    ...Array<EnemyType>(def.sapper).fill('sapper'),
+    ...Array<EnemyType>(def.commander).fill('commander'),
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -875,4 +880,26 @@ export function focusTarget<T extends Foe>(ally: Pos, enemies: T[], range: numbe
 export function pressRange(type: EnemyType, held: number): number {
   const { range } = ENEMIES[type]
   return Math.min(range, Math.max(COMBAT.meleeReach, range - Math.max(0, held - ENEMY_COMBAT.pressAfter) * ENEMY_COMBAT.pressRate))
+}
+
+// ---- 위병소 묶음(docs/V2-DESIGN.md §6.2) ----
+
+// 살아 있는 모래주머니 바로 뒤(COVER.allyReach칸)에 있는가. 사수·사격 방향과 무관하다
+export function behindSandbag(sandbags: CoverPos[], at: Pos): boolean {
+  return sandbags.some((b) => b.hp > 0 && b.col === at.col && at.y > b.y && at.y - b.y <= COVER.allyReach)
+}
+
+// 폭파조가 달려갈 모래주머니: 자기 열 앞쪽에 서 있는 것 중 가장 가까운 것
+export function sapperGoal<T extends CoverPos>(sandbags: T[], e: Pos): T | null {
+  return sandbags.filter((b) => b.hp > 0 && b.col === e.col && b.y > e.y).sort((p, q) => p.y - q.y)[0] ?? null
+}
+export const sapperArrived = (goal: Pos, e: Pos): boolean => goal.y - e.y <= SAPPER.gap + COMBAT.tieEps
+
+// 지휘관의 범위 안인가(자기 자신과 보스는 빠진다)
+export function commanded<T extends Pos & { type: EnemyType }>(e: T, commander: T): boolean {
+  return e !== commander && e.type !== 'boss' && dist(e, commander) <= COMMANDER.radius + COMBAT.tieEps
+}
+// 이동·공격 속도 배율. 지휘관이 여럿이어도 겹치지 않는다
+export function commandHaste<T extends Pos & { type: EnemyType }>(e: T, commanders: T[]): number {
+  return commanders.some((c) => commanded(e, c)) ? COMMANDER.haste : 1
 }

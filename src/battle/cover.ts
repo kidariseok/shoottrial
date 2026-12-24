@@ -130,6 +130,6 @@ export function absorb(cs: Covers, c: Cover | null, dmg: number): number {
 }
 
 // 폭발: 반지름 안 엄폐물 전부에 큰 피해
-export function blastCovers(cs: Covers, at: Pos, radius: number, dmg: number): void {
-  for (const c of cs.list) if (c.hp > 0 && dist(at, c) <= radius) hurtCover(cs, c, dmg * COVER.blastMult)
+export function blastCovers(cs: Covers, at: Pos, radius: number, dmg: number, coverDmg = dmg * COVER.blastMult): void {
+  for (const c of cs.list) if (c.hp > 0 && dist(at, c) <= radius) hurtCover(cs, c, coverDmg)
 }

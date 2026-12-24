@@ -92,7 +92,7 @@ describe('spawnPlan (강화 군견)', () => {
   it('길이 = 보병 + 종대 + 군견 + 강화 군견 + RPG + 보스', () => {
     for (let w = 1; w <= WAVES.length; w++) {
       const d = WAVES[w - 1]!
-      expect(spawnPlan(w, createRng(5), false)).toHaveLength(d.infantry + d.assault + d.shield + d.marksman + d.convoys * STAGE1.convoySize + d.dog + d.dogPlus + d.rpg + d.boss)
+      expect(spawnPlan(w, createRng(5), false)).toHaveLength(d.infantry + d.assault + d.shield + d.marksman + d.convoys * STAGE1.convoySize + d.dog + d.dogPlus + d.rpg + d.boss + d.mgteam + d.sapper + d.commander)
     }
   })
   it('웨이브 1~8은 어떤 시드에서도 강화 군견이 없다', () => {

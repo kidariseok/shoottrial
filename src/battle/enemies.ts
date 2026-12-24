@@ -1,11 +1,11 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, COVER, ROCKET, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
+import { ABILITY, AIM, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType } from '../data'
 import { playSfx } from '../audio'
-import { blastThrough, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { behindSandbag, blastThrough, commanded, commandHaste, sapperArrived, sapperGoal, type Pos, rocketShare, pressRange, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
 import type { Board } from './board'
-import { comboText, dmgText, explosion, hitFlash, hitStop, laneFlash, shake, muzzle, snipeLine } from './fx'
+import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash, shake, muzzle, snipeLine } from './fx'
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
@@ -30,7 +30,10 @@ export type Enemy = {
   dogMoved: boolean
   shocked: boolean
   supp: Suppression // v2 §3 제압
-  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line; ring: GameObjects.Ellipse } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다)
+  aim: { col: number; y: number; mark: GameObjects.Ellipse | GameObjects.Line; ring: GameObjects.Ellipse } | null // v2 §3 조준 예고(떨어질 자리는 예고할 때 정해진다). 거치·폭약 설치도 여기 싣는다
+  lane: number | null // 기관총조가 거치를 마치고 쏘는 열
+  plant: number // 폭파조가 폭약을 설치한 누적 초
+  planted: boolean // 폭약을 이미 썼다(한 번뿐)
   held: number // 이번 출현에서 멈춰 쏜 누적 초(rules.pressRange)
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
   view: GameObjects.Container
@@ -38,7 +41,8 @@ export type Enemy = {
 }
 
 // 날아가는 로켓. 떨어질 자리는 고정이고, 게임 dt로 잰 left가 0이 되면 터진다
-export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number }
+// coverDmg가 있으면 폭파조의 폭약이다: 반지름 안 피해가 고르고, 엄폐물 피해는 배율 없이 이 값이다
+export type Rocket = { col: number; y: number; left: number; dmg: number; radius: number; coverDmg?: number }
 
 type Ctx = { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; dogRand: () => number; covers: Covers; rockets: Rocket[]; mods: Mods }
 
@@ -72,7 +76,9 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   } else {
     const body = scene.add.rectangle(0, 0, size, size, ENEMIES[ev.type].color)
     if (ev.type === 'dogPlus') body.setStrokeStyle(UI.enemyStroke, UI.colors.dogPlusStroke) // 강화 군견: 흰 테두리
-    view.add(body)
+    // 그림이 없는 적은 이름 앞 두 글자로 구분한다
+    const label = scene.add.text(0, 0, ENEMIES[ev.type].name.slice(0, 2), { fontFamily: UI.text.fontFamily, fontSize: `${UI.card.namePx}px`, color: UI.text.color }).setOrigin(0.5)
+    view.add(scene.add.container(0, 0, [body, label]))
   }
   view.setData('base', key)
   const serial = (scene.data.get('motionSerial') as number | undefined) ?? 0
@@ -90,9 +96,18 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   const supp = scene.add.rectangle(0, -size / 2 - V2_FX.suppressed.gap, V2_FX.suppressed.w * 2, V2_FX.suppressed.w / 3, V2_FX.suppressed.color).setVisible(false)
   view.add(supp)
   view.setData('suppMark', supp)
+  // 지휘관의 범위와, 그 안에서 빨라진 적의 표식(발밑 보라색 화살표)
+  const cmd = V2_FX.command
+  if (ev.type === 'commander') {
+    const r = COMMANDER.radius * LAYOUT.cell * 2
+    view.addAt(scene.add.ellipse(0, 0, r, r, cmd.color, cmd.fill).setStrokeStyle(cmd.lineW, cmd.color, cmd.line), 0)
+  }
+  const haste = scene.add.triangle(0, size / 2 + cmd.dy, 0, 0, cmd.markW, 0, cmd.markW / 2, cmd.markH, cmd.color).setVisible(false)
+  view.add(haste)
+  view.setData('hasteMark', haste)
   view.add(bar)
   scene.tweens.add({ targets: view, alpha: 1, duration: UI.fx.spawnFadeMs })
-  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, held: 0, gone: false, view, bar }
+  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, held: 0, gone: false, view, bar }
 }
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
@@ -134,17 +149,65 @@ export function counter(scene: Scene, e: Enemy): boolean {
   return true
 }
 
-// 예고 표시: RPG는 떨어질 자리의 원, 지정사수는 조준선. 눌러야 할 적에게는 붉은 고리를 두른다
-function startAim(ctx: Ctx, e: Enemy, foe: Ally): void {
+// 예고 표시: 터질 것(로켓·폭약)은 자리의 원, 총은 조준선. 눌러야 할 적에게는 붉은 고리를 두른다
+function startAim(ctx: Ctx, e: Enemy, at: Pos, radius: number): void {
   const { aim } = V2_FX
-  const p = ctx.board.toScreen(foe.col, foe.y)
-  const r = ENEMIES[e.type].splash * LAYOUT.cell * 2
+  const p = ctx.board.toScreen(at.col, at.y)
+  const r = radius * LAYOUT.cell * 2
   const mark = r > 0
     ? ctx.scene.add.ellipse(p.x, p.y, r, r, aim.color, aim.fill).setStrokeStyle(aim.lineW, aim.color, aim.line)
     : ctx.scene.add.line(0, 0, e.view.x, e.view.y, p.x, p.y, aim.color, aim.line).setOrigin(0, 0).setLineWidth(aim.sniperW)
   const ring = ctx.scene.add.ellipse(0, 0, aim.ringR * 2, aim.ringR * 2).setStrokeStyle(aim.lineW, aim.color)
   e.view.add(ring)
-  e.aim = { col: foe.col, y: foe.y, mark: mark.setDepth(UI.fx.fxDepth), ring }
+  e.aim = { col: at.col, y: at.y, mark: mark.setDepth(UI.fx.fxDepth), ring }
+}
+
+// 쏠 때가 가까울수록(near 0→1) 진해지고 고리가 조여 든다
+function tightenAim(e: Enemy, near: number): void {
+  const { alphaFrom, alphaTo, ringFrom } = V2_FX.aim
+  e.aim?.mark.setAlpha(alphaFrom + (alphaTo - alphaFrom) * near)
+  e.aim?.ring.setScale(ringFrom + (1 - ringFrom) * near)
+}
+
+// 폭파조: 자기 열의 모래주머니로 달려가 폭약을 설치한다. 할 일이 있으면 true(그동안 쏘지 않는다)
+// 끊기거나 모래주머니가 먼저 부서지면 처음부터 다시 한다. 터뜨려야 "한 번"을 쓴 것이다
+function sap(ctx: Ctx, e: Enemy, dt: number): boolean {
+  const goal = e.type === 'sapper' && !e.planted ? sapperGoal(sandbags(ctx.covers), e) : null
+  if (!goal) {
+    if (e.type === 'sapper') dropAim(e) // 설치하던 모래주머니가 먼저 부서졌다
+    return false
+  }
+  e.ready = 0
+  e.target = null
+  if (!sapperArrived(goal, e)) {
+    dropAim(e)
+    moveMotion(e.view, ENEMIES[e.type].speed, true)
+    e.y = Math.min(goal.y - SAPPER.gap, e.y + ENEMIES[e.type].speed * wireMult(ctx, e) * dt)
+    return true
+  }
+  if (!e.aim) {
+    e.plant = 0
+    startAim(ctx, e, goal, SAPPER.radius)
+  }
+  e.plant += dt
+  tightenAim(e, Math.min(1, e.plant / SAPPER.sec))
+  if (e.plant < SAPPER.sec) return true
+  e.planted = true
+  dropAim(e)
+  const grow = enemyAttackDamage(e.type, e.wave) / ENEMIES[e.type].dmg // 폭발도 다른 적의 공격처럼 웨이브마다 세진다
+  ctx.rockets.push({ col: goal.col, y: goal.y, left: 0, dmg: SAPPER.dmg * grow, radius: SAPPER.radius, coverDmg: SAPPER.coverDmg })
+  e.knockLeft = SAPPER.backOff // 물러선다(자폭이 아니다)
+  return true
+}
+
+// 철조망: 지뢰 구역에서 느려진다
+const wireMult = (ctx: Ctx, e: Enemy): number => (ctx.mods.wire > 0 && e.y >= GRID.mineTop && e.y < GRID.deployTop ? 1 - ctx.mods.wire : 1)
+
+// 지휘관이 쓰러지면 그 범위의 적이 잠시 멈춘다
+export function commanderDown(scene: Scene, enemies: Enemy[], dead: Enemy): void {
+  for (const o of enemies) if (o.hp > 0 && !o.gone && commanded(o, dead)) o.stun = Math.max(o.stun, COMMANDER.stunSec)
+  const { text, textColor } = V2_FX.command
+  floatText(scene, dead.view.x, dead.view.y, text, textColor, UI.fx.fxDepth, UI.fx.popupRise, UI.fx.popupMs)
 }
 
 // 로켓 착탄: 폭심은 전부, 가장자리는 일부. 모래주머니 뒤는 덜 다치지만 엄폐물이 두 배로 부서진다
@@ -158,10 +221,10 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     shake(ctx.scene, 'light')
     playSfx(BATTLE_AUDIO.explosion)
     for (const a of ctx.allies) {
-      const share = rocketShare(dist(r, a), r.radius)
+      const share = r.coverDmg === undefined ? rocketShare(dist(r, a), r.radius) : dist(r, a) <= r.radius ? 1 : 0
       if (a.combat.alive && share > 0) damageAlly(ctx.scene, a, r.dmg * share * blastThrough(sandbags(ctx.covers), a))
     }
-    blastCovers(ctx.covers, r, r.radius, r.dmg)
+    blastCovers(ctx.covers, r, r.radius, r.dmg, r.coverDmg)
     return false
   })
 }
@@ -178,8 +241,11 @@ function shockwave(ctx: Ctx, e: Enemy): void {
 // 방어선(y >= GRID.lineY)에 닿은 적들을 돌려준다. 방어선 처리는 호출한 쪽 몫
 export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
   const reached: Enemy[] = []
+  const chiefs = ctx.enemies.filter((e) => e.type === 'commander' && e.hp > 0 && !e.gone)
   for (const e of ctx.enemies) {
     if (e.hp <= 0 || e.gone) continue
+    const haste = commandHaste(e, chiefs)
+    ;(e.view.getData('hasteMark') as GameObjects.Triangle).setVisible(haste > 1)
     moveMotion(e.view, ENEMIES[e.type].speed, false)
     const place = () => {
       const p = ctx.board.toScreen(e.col, e.y)
@@ -204,6 +270,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       e.y = Math.max(0, e.y - step)
       e.knockLeft -= step
       e.ready = 0
+      e.lane = null
       e.target = null
       place()
       continue
@@ -212,6 +279,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     if (e.stun > 0 || e.supp.left > 0) {
       e.stun = Math.max(0, e.stun - dt)
       e.ready = 0
+      e.lane = null
       e.target = null
       dropAim(e)
       place()
@@ -227,25 +295,25 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
       leanMotion(e.view, e.col - oldCol)
       ctx.scene.tweens.add({ targets: e.view, x: ctx.board.toScreen(e.col, e.y).x, duration: DOG.laneMs })
     }
+    if (sap(ctx, e, dt * haste)) {
+      place()
+      continue
+    }
     // 6. 교전 판정: 병과별 사거리 안 아군 중 도발 우선, 가까운 순. 없으면 계속 걷는다
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, ctx.allies, pressRange(e.type, e.held))
+    // 기관총조는 거치를 시작한 열만 노린다. 그 열이 비면 걷다가 다시 거치한다
+    const lane = e.lane ?? (e.type === 'mgteam' ? e.aim?.col : undefined)
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), pressRange(e.type, e.held))
     if (foe) {
       e.held += dt
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)
-      const attack = enemyAttackStep(e.type, e.ready, dt, !e.aim && e.target !== foe.unit)
+      const attack = enemyAttackStep(e.type, e.ready, dt * haste, !e.aim && e.lane === null && e.target !== foe.unit)
       e.target = foe.unit
       e.ready = attack.ready
       anticipateMotion(e.view, ENEMIES[e.type].interval - e.ready, ENEMIES[e.type].interval)
-      if (!attack.fire && !e.aim && aimStarts(e.type, e.ready)) startAim(ctx, e, foe)
-      if (e.aim) {
-        // 쏠 때가 가까울수록 진해지고 고리가 조여 든다
-        const near = 1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1)
-        const { alphaFrom, alphaTo, ringFrom } = V2_FX.aim
-        e.aim.mark.setAlpha(alphaFrom + (alphaTo - alphaFrom) * near)
-        e.aim.ring.setScale(ringFrom + (1 - ringFrom) * near)
-      }
+      if (!attack.fire && !e.aim && e.lane === null && aimStarts(e.type, e.ready)) startAim(ctx, e, foe, ENEMIES[e.type].splash)
+      if (e.aim) tightenAim(e, 1 - Math.max(0, ENEMIES[e.type].interval - e.ready) / (AIM[e.type] ?? 1))
       if (attack.fire) {
         const sound = BATTLE_AUDIO.enemy[e.type]
         if (sound) playSfx(sound)
@@ -263,7 +331,11 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
           damageAlly(ctx.scene, foe, absorb(ctx.covers, coverFor(sandbags(ctx.covers), e, foe, COVER.allyReach), dmg))
           muzzle(ctx.scene, x, y)
           if (e.type === 'marksman') snipeLine(ctx.scene, x, y, foe.view.x, foe.view.y)
-          else bullet(ctx.scene, x, y, foe.view.x, foe.view.y, { side: 'enemy', kind: e.type === 'boss' ? 'heavy' : 'rifle' })
+          else bullet(ctx.scene, x, y, foe.view.x, foe.view.y, { side: 'enemy', kind: e.type === 'boss' ? 'heavy' : e.type === 'mgteam' ? 'mg' : 'rifle' })
+        }
+        if (e.type === 'mgteam') {
+          e.lane = foe.col
+          for (const a of ctx.allies) if (a.col === foe.col && a.combat.alive && !behindSandbag(sandbags(ctx.covers), a)) a.combat.pinned = PIN.sec
         }
         dropAim(e)
         if (e.type !== 'boss') playAct(e.view, artKey('enemy', e.type, 'act'), ENEMIES[e.type].interval) // 때리는 순간 1회. 보스는 공격 그림이 없어 건너뛴다(없는 키로 artKey가 던지는 것을 막는다)
@@ -271,10 +343,10 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     } else {
       e.ready = 0
       e.target = null
+      e.lane = null
       dropAim(e)
-      moveMotion(e.view, ENEMIES[e.type].speed, true)
-      const wired = ctx.mods.wire > 0 && e.y >= GRID.mineTop && e.y < GRID.deployTop
-      e.y += ENEMIES[e.type].speed * (wired ? 1 - ctx.mods.wire : 1) * dt
+      moveMotion(e.view, ENEMIES[e.type].speed * haste, true)
+      e.y += ENEMIES[e.type].speed * wireMult(ctx, e) * haste * dt
     }
     // 4(뒤로 옮김). 보스: 걸어서 배치 구역에 들어선 그 틱에 충격파(밀려나거나 기절 중에는 걷지 않으므로 여기서만 판정해도 같다)
     if (e.type === 'boss' && e.y >= BOSS.shockY) shockwave(ctx, e)

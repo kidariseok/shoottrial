@@ -21,7 +21,7 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
-  it('적 키 14종이 모두 존재한다', () => {
+  it('적 키가 모두 존재한다', () => {
     const keys = new Set(ASSET_CONTRACTS.map((c) => c.key))
     const expectedEnemies = [
       'enemy_inf_walk',
@@ -36,6 +36,7 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
       'enemy_rpg_walk',
       'enemy_rpg_fire',
       'enemy_rpg_down',
+      ...['mgteam', 'sapper', 'commander'].flatMap((id) => ['walk', 'attack', 'hit', 'down'].map((s) => `enemy_${id}_${s}`)),
       'boss_apc_hull',
       'boss_apc_turret',
     ]
@@ -81,8 +82,8 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
-  it('총 키 개수가 128개이고 모든 규격(w, h, frames)이 유효하다', () => {
-    expect(ASSET_CONTRACTS.length).toBe(128)
+  it('총 키 개수가 140개이고 모든 규격(w, h, frames)이 유효하다', () => {
+    expect(ASSET_CONTRACTS.length).toBe(140)
     for (const item of ASSET_CONTRACTS) {
       expect(item.w).toBeGreaterThan(0)
       expect(item.h).toBeGreaterThan(0)

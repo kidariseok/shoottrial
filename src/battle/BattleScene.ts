@@ -10,7 +10,7 @@ import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMot
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
-import { counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
+import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
@@ -852,6 +852,7 @@ export class BattleScene extends Scene {
         dropAim(e)
         if (this.nextIdx >= this.plan.length && this.enemies.every((o) => o === e || o.gone || o.hp <= 0)) finalBlow(this, e.view.x, e.view.y)
         if (e.vuln > 0) this.vulnKills += 1
+        if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
           shake(this, 'heavy')

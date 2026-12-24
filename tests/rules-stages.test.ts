@@ -13,7 +13,7 @@ describe('GDD 수치 고정', () => {
       boss: { name: '장갑차', hp: 2400, speed: 0.15, dmg: 40, interval: 1, baseDmg: 5, knock: 0.25, range: 3 },
       dogPlus: { name: '강화 군견', hp: 160, speed: 0.9, dmg: 6, interval: 0.5, baseDmg: 1, knock: 1.0, range: 1.5 },
     }
-    expect([...ENEMY_KEYS]).toEqual(['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman'])
+    expect([...ENEMY_KEYS]).toEqual(['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander'])
     for (const [k, v] of Object.entries(gdd)) {
       const e = ENEMIES[k as keyof typeof ENEMIES]
       expect({
@@ -39,7 +39,7 @@ describe('GDD 수치 고정', () => {
     }
   })
   it('적 크기(칸 대비 비율)', () => {
-    expect(ENEMY_KEYS.map((k) => ENEMIES[k].size)).toEqual([0.55, 0.45, 0.55, 0.9, 0.45, 0.55, 0.65, 0.55])
+    expect(ENEMY_KEYS.map((k) => ENEMIES[k].size)).toEqual([0.55, 0.45, 0.55, 0.9, 0.45, 0.55, 0.65, 0.55, 0.6, 0.5, 0.55])
   })
   it('보스 충격파·군견 열 변경', () => {
     expect(BOSS).toEqual({ shockStun: 1.5, shockY: 4 })
@@ -106,8 +106,8 @@ describe('GDD 수치 고정', () => {
     expect(STAGE1).toEqual({ spawnGap: 0.8, convoySize: 5, convoyGap: 0.5 })
   })
   it('§5.7 웨이브 표 10행', () => {
-    const w = (infantry: number, dog: number, rpg: number, boss = 0, convoys = 0, flag = false, dogPlus = 0, gas = 0, assault = 0, shield = 0, marksman = 0) => ({
-      assault, shield, marksman,
+    const w = (infantry: number, dog: number, rpg: number, boss = 0, convoys = 0, flag = false, dogPlus = 0, gas = 0, assault = 0, shield = 0, marksman = 0, mgteam = 0, sapper = 0, commander = 0) => ({
+      assault, shield, marksman, mgteam, sapper, commander,
       infantry,
       dog,
       dogPlus,
@@ -178,7 +178,7 @@ describe('spawnPlan', () => {
     for (let w = 1; w <= WAVES.length; w++) {
       const d = WAVES[w - 1]!
       const ev = spawnPlan(w, createRng(3), false)
-      expect(ev).toHaveLength(d.infantry + d.assault + d.shield + d.marksman + d.convoys * STAGE1.convoySize + d.dog + d.dogPlus + d.rpg + d.boss)
+      expect(ev).toHaveLength(d.infantry + d.assault + d.shield + d.marksman + d.convoys * STAGE1.convoySize + d.dog + d.dogPlus + d.rpg + d.boss + d.mgteam + d.sapper + d.commander)
     }
   })
   it('데프콘 1은 출현 간격 x0.7, 아니면 0.8', () => {
