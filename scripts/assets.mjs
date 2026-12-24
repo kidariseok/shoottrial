@@ -38,6 +38,7 @@ function getMaxFrames(key, minFrames) {
  * 유닛(ally_*, enemy_*)은 발 중앙(y=116), 엄폐물(cover_*)은 바닥 중앙, 보스·이펙트·카드·아이콘·배경·타일·계급장은 정중앙.
  */
 export function getPivotMode(key) {
+  if (/^ally_(k9|ugv)_/.test(key)) return 'center'
   if (/^cover_/.test(key)) return 'bottom'
   return /^(ally|enemy)_/.test(key) ? 'feet' : 'center'
 }
@@ -835,7 +836,7 @@ export function fitFramesToContract(cleanedFrames, contract, ledgerEntries = [],
       scale = Math.min(1, targetHeight / maxH)
     }
     // 가로 폭이나 발끝 기준선 높이를 넘지 않도록 안전 상한 적용
-    const maxAllowedH = BASELINE_Y + 1
+    const maxAllowedH = contract.pivot === 'center' ? contract.h - 16 : BASELINE_Y + 1
     if (Math.round(maxW * scale) > contract.w) {
       scale = Math.min(scale, contract.w / maxW)
     }

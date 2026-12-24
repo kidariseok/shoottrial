@@ -1,0 +1,106 @@
+
+> shoottrial@0.1.0 verify
+> npm run typecheck && npm run test && npm run assets:check && npm run build
+
+
+> shoottrial@0.1.0 typecheck
+> tsc --noEmit
+
+
+> shoottrial@0.1.0 test
+> vitest run --passWithNoTests
+
+
+ RUN  v3.2.7 /Users/jinseokoh/orca/workspaces/shoottrial/a-144
+
+ ✓ tests/stages-advance.test.ts (14 tests) 8ms
+ ✓ tests/ui.test.ts (23 tests) 19ms
+ ✓ tests/ui-growth.test.ts (5 tests) 13ms
+ ✓ tests/save-queue.test.ts (4 tests) 144ms
+ ✓ tests/rules-fire.test.ts (11 tests) 5ms
+ ✓ tests/rules-stages.test.ts (19 tests) 13ms
+ ✓ tests/ux-edge-cardbay.test.ts (5 tests) 344ms
+   ✓ T-126 전투 하단 2단 카드바 · 역할 배지 · i 상세 정보 버튼 > 2단 #shop에 5장 카드의 역할 배지·기능 요약·i 버튼이 렌더링되고, i 클릭 시 onBuy 없이 상세 정보 모달이 열린다  336ms
+ ✓ tests/lobby-art.test.ts (2 tests) 469ms
+   ✓ 승인 생활관 그림 > 출력·계약·색인·장부가 일치한다  360ms
+ ✓ tests/ios.test.ts (11 tests) 582ms
+ ✓ tests/audio.test.ts (50 tests) 562ms
+ ✓ tests/locker.test.ts (10 tests) 8ms
+ ✓ tests/rules-chem.test.ts (37 tests) 57ms
+ ✓ tests/ads.test.ts (5 tests) 27ms
+ ✓ tests/career.test.ts (12 tests) 10ms
+ ✓ tests/talk.test.ts (14 tests) 58ms
+ ✓ tests/rules-v2.test.ts (21 tests) 6ms
+ ✓ tests/rules-focus.test.ts (7 tests) 8ms
+ ✓ tests/rules-art.test.ts (15 tests) 6ms
+ ✓ tests/fx-v2.test.ts (30 tests) 874ms
+ ✓ tests/assets.test.ts (7 tests) 14ms
+ ✓ tests/rules-elite.test.ts (13 tests) 14ms
+ ✓ tests/goals.test.ts (26 tests) 10ms
+ ✓ tests/rules.test.ts (32 tests) 8ms
+ ✓ tests/rules-specialty.test.ts (21 tests) 8ms
+ ✓ tests/rules-econ.test.ts (34 tests) 9ms
+ ✓ tests/training.test.ts (8 tests) 5ms
+ ✓ tests/rules-enemies.test.ts (25 tests) 9ms
+ ✓ tests/soldier-card.test.ts (5 tests) 13ms
+ ✓ tests/rules-gate.test.ts (18 tests) 11ms
+ ✓ tests/ui-v2.test.ts (32 tests) 1181ms
+ ✓ tests/rules-new-cards.test.ts (21 tests) 25ms
+ ✓ tests/rules-foes.test.ts (17 tests) 8ms
+ ✓ tests/rules-cards.test.ts (11 tests) 3ms
+ ✓ tests/save.test.ts (14 tests) 6ms
+ ✓ tests/stages-fronts.test.ts (12 tests) 10ms
+ ✓ tests/wave-report.test.ts (3 tests) 3ms
+ ✓ tests/squad.test.ts (15 tests) 5ms
+ ✓ tests/rules-combat2.test.ts (35 tests) 7ms
+ ✓ tests/medals.test.ts (11 tests) 7ms
+ ✓ tests/enemy-guide.test.ts (3 tests) 6ms
+ ✓ tests/rules-shop.test.ts (14 tests) 5ms
+ ✓ tests/rules-lane.test.ts (12 tests) 6ms
+ ✓ tests/walk-motion.test.ts (4 tests) 2ms
+ ✓ tests/rules-lines.test.ts (9 tests) 9ms
+ ✓ tests/debug.test.ts (7 tests) 15ms
+ ✓ tests/fx-budget.test.ts (5 tests) 15ms
+ ✓ tests/rules-mines.test.ts (10 tests) 4ms
+ ✓ tests/orders.test.ts (5 tests) 5ms
+ ✓ tests/scout.test.ts (3 tests) 6ms
+ ✓ tests/ending.test.ts (8 tests) 4ms
+ ✓ tests/ui-front-map.test.ts (3 tests) 3ms
+ ✓ tests/rules-save.test.ts (7 tests) 3ms
+ ✓ tests/toss.test.ts (2 tests) 2ms
+ ✓ tests/assets-pipeline.test.ts (19 tests) 2057ms
+   ✓ H-103 에셋 받은편지함: 자동 분리 및 자동 축소 5종 테스트 > 5) bg_ 키는 마젠타 제거를 하지 않고 720×1560 cover 크기로 자른다  632ms
+ ✓ tests/ui-elite.test.ts (3 tests) 4ms
+
+ Test Files  55 passed (55)
+      Tests  769 passed (769)
+   Start at  04:05:35
+   Duration  2.56s (transform 2.29s, setup 0ms, collect 5.76s, tests 6.71s, environment 10ms, prepare 3.86s)
+
+
+> shoottrial@0.1.0 assets:check
+> node scripts/assets-check.mjs
+
+✓ assets:check 통과 (검사한 에셋 키: 240개)
+
+> shoottrial@0.1.0 build
+> vite build
+
+vite v6.4.4 building for production...
+transforming...
+✓ 179 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                     1.23 kB │ gzip:   0.68 kB
+dist/assets/index-VSm7hQ8H.css     91.39 kB │ gzip:  20.02 kB
+dist/assets/web-BcF_2swD.js         0.84 kB │ gzip:   0.40 kB
+dist/assets/web-BNSWHdVY.js         0.90 kB │ gzip:   0.46 kB
+dist/assets/web-CGz4lgdN.js         1.25 kB │ gzip:   0.58 kB
+dist/assets/web-CRgEoqeF.js         2.34 kB │ gzip:   0.72 kB
+dist/assets/index-CulRcXxM.js   2,171.24 kB │ gzip: 559.48 kB
+
+(!) Some chunks are larger than 500 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rollupOptions.output.manualChunks to improve chunking: https://rollupjs.org/configuration-options/#output-manualchunks
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+✓ built in 3.09s

@@ -1,0 +1,4 @@
+import {readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';import {PNG} from 'pngjs';import {processAssetKey} from '../../../scripts/assets.mjs';
+const [kind,path]=process.argv.slice(2);const p=PNG.sync.read(readFileSync(path));copyFileSync(path,`art/source/_a144/${kind}-sheet.png`);
+const specs=kind==='tank'?[['boss_tank_hull',0,0,970,p.height],['boss_tank_turret',1000,0,p.width-1000,p.height]]:[];
+for(const [k,x,y,w,h] of specs){const o=new PNG({width:w,height:h});PNG.bitblt(p,o,x,y,w,h,0,0);const d=`art/source/${k}`;mkdirSync(d,{recursive:true});writeFileSync(`${d}/01.png`,PNG.sync.write(o));writeFileSync(`${d}/meta.json`,JSON.stringify({tool:'codex-imagegen',prompt:'docs/tickets/A-144-elite-art.md',despill:true,checked:'2026-12-25'},null,2)+'\n');console.log(processAssetKey(k).summary);}
