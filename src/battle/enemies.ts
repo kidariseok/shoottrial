@@ -1,8 +1,8 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
+import { ABILITY, AIM, AIR, COMMANDER, COVER, PIN, ROCKET, SAPPER, SUPPRESS, V2_FX, type Mods, ART, SPECIALTIES, BATTLE, BATTLE_AUDIO, BOSS, DOG, ENEMIES, FX, GRID, HIDE, LAYOUT, UI, type EnemyType, type CardKey } from '../data'
 import { playAt, stopSfx } from '../audio'
 import { AUDIO } from '../data-audio'
-import { isAir, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
+import { isAir, rearAllies, behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import type { Wind } from '../stages'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
@@ -11,7 +11,7 @@ import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash,
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
 import { bullet, rocket, scorch, suppressMark } from './fx-v2'
-import { droneStep, foeKey } from './foes'
+import { droneStep, foeArt, hideStep, reveal } from './foes'
 
 // 적 한 마리의 전투 상태. y는 칸 단위 중심 위치(0 = 적 진입 구역 맨 위)
 export type Enemy = {
@@ -37,6 +37,7 @@ export type Enemy = {
   lane: number | null // 기관총조가 거치를 마치고 쏘는 열
   plant: number // 폭파조가 폭약을 설치한 누적 초
   planted: boolean // 폭약을 이미 썼다(한 번뿐)
+  hidden: boolean // 숨은 침투조: 드러날 때까지 아군이 겨누지 못한다
   held: number // 이번 출현에서 멈춰 쏜 누적 초(rules.pressRange)
   killer?: Unit // 마지막 한 발을 쏜 병사
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
@@ -68,15 +69,15 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   const pos = board.toScreen(ev.col, 0)
   const bar = scene.add.graphics()
   const view = scene.add.container(pos.x, pos.y).setDepth(UI.fx.enemyDepth).setAlpha(0)
-  const key = foeKey(scene, ev.type)
+  const { key, tint } = foeArt(scene, ev.type)
   if (key) {
     // 그림이 있는 종류만 스프라이트. 보스는 몸체 위에 포탑(회전 없음)
     const s = addSprite(scene, view, key, ev.type !== 'boss')
     if (isAir(ev.type)) s.y -= AIR.lift // 그림자는 땅에 남는다
     if (ev.type === 'boss' && hasArt(artKey('boss', 'apc', 'turret'))) view.add(scene.add.image(0, 0, artKey('boss', 'apc', 'turret')))
-    if (ev.type === 'dogPlus') {
-      s.setTint(ART.dogPlusTint)
-      view.setData('tint', ART.dogPlusTint) // 피격 틴트가 끝나면 이 색으로 돌아간다
+    if (tint !== undefined) {
+      s.setTint(tint)
+      view.setData('tint', tint) // 피격 틴트가 끝나면 이 색으로 돌아간다
     }
   } else {
     const body = scene.add.rectangle(0, 0, size, size, ENEMIES[ev.type].color)
@@ -112,8 +113,8 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
   view.setData('hasteMark', haste)
   view.add(bar)
   if (isAir(ev.type)) for (const o of [bar, mark, supp]) o.y -= AIR.lift
-  scene.tweens.add({ targets: view, alpha: 1, duration: UI.fx.spawnFadeMs })
-  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, held: 0, gone: false, view, bar }
+  scene.tweens.add({ targets: view, alpha: ev.type === 'infiltrator' ? HIDE.alpha : 1, duration: UI.fx.spawnFadeMs })
+  return { type: ev.type, col: ev.col, y: 0, hp, maxHp: hp, wave, target: null, ready: 0, stun: 0, burn: 0, poison: 0, vuln: 0, pushedAt: -Infinity, knockLeft: 0, knocked: false, dogMoved: false, shocked: false, supp: { gauge: 0, left: 0, immune: 0 }, aim: null, lane: null, plant: 0, planted: false, hidden: ev.type === 'infiltrator', held: 0, gone: false, view, bar }
 }
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
@@ -121,6 +122,7 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
 // by: 쏜 병사. 지뢰·K9·수류탄·지속 피해처럼 병사가 직접 쏘지 않은 것은 비워 둔다
 export function hurtEnemy(scene: Scene, e: Enemy, base: number, by?: Unit): void {
   if (base > 0 && e.hp > 0 && !e.gone) playAt(BATTLE_AUDIO.hit, e.col)
+  if (e.hidden && base > 0) reveal(scene, e) // 폭발은 숨은 적도 맞히고 드러낸다
   const dmg = enemyDirectDamage(e.type, base, e.vuln)
   if (by && e.hp > 0 && e.hp <= dmg) e.killer = by
   e.hp -= dmg
@@ -276,6 +278,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     if (e.hp <= 0) continue
     e.supp = suppressTick(e.supp, dt)
     ;(e.view.getData('suppMark') as GameObjects.Rectangle).setVisible(e.supp.left > 0)
+    if (e.hidden) hideStep(ctx, e)
     // 2. 밀려남(히트백): 미끄러지는 동안 걷지도 때리지도 않는다
     if (e.knockLeft > 0) {
       dropAim(e)
@@ -321,7 +324,7 @@ export function tickEnemies(ctx: Ctx, dt: number): Enemy[] {
     // v2: 잔해가 앞에 가까우면 쏘기보다 먼저 붙는다
     // 기관총조는 거치를 시작한 열만 노린다. 그 열이 비면 걷다가 다시 거치한다
     const lane = e.lane ?? (e.type === 'mgteam' ? e.aim?.col : undefined)
-    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), engageRange(e.type, e.held, lane !== undefined, e.aim?.held))
+    const foe = hugsCover(e.type, e, rubble(ctx.covers)) ? null : engageTarget(e, e.type === 'infiltrator' ? rearAllies(e, ctx.allies) : lane === undefined ? ctx.allies : ctx.allies.filter((a) => a.col === lane), engageRange(e.type, e.held, lane !== undefined, e.aim?.held))
     if (foe) {
       // 7. 교전 중이면 충격파(보스) 후 공격 준비
       if (e.type === 'boss') shockwave(ctx, e)

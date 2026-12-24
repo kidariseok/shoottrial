@@ -40,7 +40,7 @@ export const BATTLE_AUDIO = {
   gust: 'sfx_wind', // 눈보라가 불기 시작할 때
   enemy: {
     infantry: 'sfx_enemy_rifle', assault: 'sfx_enemy_rifle', shield: 'sfx_enemy_rifle', sapper: 'sfx_enemy_rifle', commander: 'sfx_enemy_rifle',
-    mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog', drone: 'sfx_wind',
+    mgteam: 'sfx_enemy_mg', marksman: 'sfx_sniper', rpg: 'sfx_rpg_fire', boss: 'sfx_mortar_fire', dog: 'sfx_dog', dogPlus: 'sfx_dog', drone: 'sfx_wind', infiltrator: 'sfx_enemy_rifle',
   },
   attack: {
     rifle: 'sfx_rifle', miner: 'sfx_rifle', chem: 'sfx_rifle', mg: 'sfx_mg', sniper: 'sfx_sniper', mortar: 'sfx_mortar_fire', antitank: 'sfx_at_fire',
@@ -50,7 +50,7 @@ export const BATTLE_AUDIO = {
   supportCall: 'sfx_radio', supportFall: 'sfx_support_whistle', supportBlast: 'sfx_support_blast',
   hit: 'sfx_hit', down: 'sfx_down', coverHit: 'sfx_cover_hit', coverBreak: 'sfx_cover_break', build: 'sfx_build',
   bossDown: 'sfx_boom', lastLine: 'sfx_mine', gasDrop: 'sfx_grenade', // 장갑차 파괴, 최후 저지선, 화학탄 낙하(AUDIO.gasGain만큼 작게)
-  aim: 'sfx_aim_warn', charge: 'sfx_charge', counter: 'sfx_counter', bossEnter: 'sfx_engine', waveStart: 'sfx_wave_start',
+  aim: 'sfx_aim_warn', charge: 'sfx_charge', counter: 'sfx_counter', bossEnter: 'sfx_engine', spotted: 'sfx_radio', waveStart: 'sfx_wave_start',
   merge: 'sfx_merge', buy: 'sfx_buy', order: 'sfx_order',
 } as const
 
@@ -447,7 +447,7 @@ export const FX = {
 // T-121: speed 칸/초, interval/firstShot 초, range/splash 칸, armor 직접 피격 배율. 모든 적은 자기 사거리로 교전한다.
 // pressAfter초 넘게 멈춰 쏜 적은 사거리가 초당 pressRate칸씩 줄어 앞으로 나온다(긴 사거리와 부상 복귀가 만드는 교착 방지)
 export const ENEMY_COMBAT = { damageGrowth: 0.1, pressAfter: 9, pressRate: 0.25 }
-export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone'] as const
+export const ENEMY_KEYS = ['infantry', 'dog', 'rpg', 'boss', 'dogPlus', 'assault', 'shield', 'marksman', 'mgteam', 'sapper', 'commander', 'drone', 'infiltrator'] as const
 export type EnemyType = (typeof ENEMY_KEYS)[number]
 export const ENEMIES: Record<
   EnemyType,
@@ -481,11 +481,12 @@ export const ENEMIES: Record<
   commander: { name: '지휘관', hp: 260, speed: 0.25, dmg: 12, interval: 1.5, knock: 1, range: 4, firstShot: 0.5, armor: 1, splash: 0, color: 0x5a4f78, size: 0.55 },
   // T-145. 드론은 쏘지 않고 AIM.drone초 겨눈 뒤 내리꽂힌다(battle/foes.ts). splash는 폭발 반지름
   drone: { name: '자폭 드론', hp: 45, speed: 0.9, dmg: 45, interval: 1, knock: 2, range: 1, firstShot: 1, armor: 1, splash: 0.8, color: 0x3f5a6b, size: 0.5, air: true },
+  infiltrator: { name: '침투조', hp: 160, speed: 0.5, dmg: 16, interval: 0.8, knock: 1, range: 1.2, firstShot: 0.5, armor: 1, splash: 0, color: 0x46584a, size: 0.55 },
 }
 
 // 정찰 보고: 준비하는 동안 줄마다 무엇이 몇 명 오는지 보여 준다. danger는 위험한 순서(앞이 더 위험)
 export const SCOUT = {
-  danger: ['boss', 'rpg', 'mgteam', 'marksman', 'commander', 'sapper', 'drone', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
+  danger: ['boss', 'rpg', 'mgteam', 'marksman', 'commander', 'infiltrator', 'sapper', 'drone', 'shield', 'dogPlus', 'assault', 'dog', 'infantry'] as readonly EnemyType[],
   none: '없음',
   // 논리 px. 상단 막대 바로 아래에 붙는다. 높이를 바꾸면 battle-v2.css의 --scout-h도 바꾼다
   strip: { h: 72, gap: 4, img: 92, bossImg: 68, imgX: -26, textX: 32, fontPx: 32, bg: 0x10161d, bgAlpha: 0.82, edge: 0x6f7a86, boss: 0xff7a2e, bossW: 5, bossText: '#ffb15a' },
@@ -522,6 +523,7 @@ export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; 
     marksman: { act: '아주 멀리서 한 명을 노려 쏜다.', tips: [{ text: AIM_TIP }] },
     dogPlus: { act: '군견보다 단단하고 덜 밀린다.', tips: [{ card: 'antitank', text: '대전차병이 먼저 노립니다.' }, { card: 'miner', text: '오는 줄에 지뢰를 묻으세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
     drone: { act: '모래주머니 위로 날아와 병사에게 내리꽂힌다.', tips: [{ card: 'mg', text: '기관총사수의 총에 약합니다.' }, { card: 'rifle', text: '소총수의 총에 약합니다. 고리가 뜨면 누르세요.' }, { card: 'blower', text: '제설병의 바람에 멀리 밀려납니다.' }, { text: '붉은 고리가 뜨면 누르세요. 그 자리에서 멈춥니다.' }] },
+    infiltrator: { act: '숨어서 앞줄을 지나 뒷줄을 노린다.', tips: [{ card: 'sniper', text: '저격수가 멀리서 찾아냅니다.' }, { card: 'signal', text: '통신병이 멀리서 찾아냅니다.' }, { text: '흐릿한 윤곽과 발자국을 누르면 드러납니다.' }, { text: '발자국 앞에 수류탄을 던지세요.' }] },
   },
 }
 
@@ -689,6 +691,8 @@ export const ART = {
     [8, 12, 16, 2, 0x2b3640], [7, 20, 18, 2, 0x2b3640], [11, 11, 10, 12, 0x1b232b], [12, 12, 8, 10, 0x54697a], [13, 13, 6, 3, 0x7d95a6],
     [14, 17, 4, 3, 0x10161c], [15, 18, 2, 1, 0x7fd4ff], [13, 23, 6, 6, 0x1b232b], [14, 23, 4, 5, 0xa8904a], [14, 25, 4, 1, 0x5f5130],
   ] },
+  // 그림이 들어오기 전에 빌려 쓰는 그림과 색
+  stand: { infiltrator: { key: 'enemy_sapper_walk', tint: 0x8fb39a } } as Partial<Record<string, { key: string; tint: number }>>,
   // 적 종류 -> 그림 이름과 걷기(달리기)·공격 상태 이름. 강화 군견은 군견 그림을 쓴다
   enemy: {
     infantry: { id: 'inf', move: 'walk', act: 'attack' },
@@ -702,6 +706,7 @@ export const ART = {
     sapper: { id: 'sapper', move: 'walk', act: 'attack' },
     commander: { id: 'commander', move: 'walk', act: 'attack' },
     drone: { id: 'drone', move: 'walk', act: 'attack' },
+    infiltrator: { id: 'infiltrator', move: 'walk', act: 'attack' },
   },
 } as const
 
@@ -745,6 +750,12 @@ export const COVER = {
 export const AIM: Partial<Record<EnemyType, number>> = { rpg: 1.6, marksman: 1.2, mgteam: 1.2, drone: 1 }
 // T-145 하늘을 나는 적. guns의 총은 mult배로 아프다. hover: 아군 위 이만큼(칸) 앞에서 멈춰 겨눈다, fall: 내리꽂는 초, lift: 땅에서 뜬 높이(px)
 export const AIR = { guns: ['rifle', 'mg'] as readonly CardKey[], mult: 1.5, hover: 1, fall: 0.15, lift: 30 }
+// 숨어서 오는 침투조. near: 아군이 이 칸 안이면 들킨다, spotters: 멀리서 찾아내는 병과와 그 거리(칸), side: 노리는 뒷줄 아군의 좌우 폭(칸)
+// alpha: 숨은 동안의 윤곽, step: 발자국 간격(칸), print: 발자국 그림
+export const HIDE = {
+  near: 2, spotters: { sniper: 4, signal: 4 } as Partial<Record<CardKey, number>>, side: 1,
+  alpha: 0.3, step: 0.28, print: { w: 9, h: 15, dx: 10, dy: 50, color: 0x0c131c, alpha: 0.5, ms: 5000 }, text: '발견!', textColor: '#ffe066',
+}
 // §6.2 위병소 묶음의 적. 거리는 칸, 시간은 초
 // 기관총조가 쏘는 열에서 모래주머니 뒤에 있지 않은 아군의 공격 간격 배율. resetSec: 압박(ENEMY_COMBAT)으로 자리를 옮길 때 이만큼 더 나아가서 거치한다(거치 예고가 깜빡이지 않게)
 export const PIN = { sec: 1, mult: 1.35, resetSec: 4 }

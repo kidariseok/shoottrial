@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { AIR, CARDS, ENEMIES, ENEMY_GUIDE, ENEMY_KEYS, type EnemyType } from '../src/data'
-import { droneTarget, gunMult, isAir, knockback, spawnPlan } from '../src/rules'
+import { droneTarget, gunMult, isAir, knockback, rearAllies, spawnPlan, spotted } from '../src/rules'
 import { createRng } from '../src/debug'
 import { NO_FOES } from '../src/stages'
 
@@ -32,8 +32,27 @@ describe('자폭 드론', () => {
   })
 })
 
+describe('침투조', () => {
+  const at = (card: 'rifle' | 'sniper' | 'signal', col: number, y: number, alive = true) => ({ card, col, y, alive })
+  it('아군 2칸 안이면 들킨다. 저격수와 통신병은 4칸에서 찾아낸다', () => {
+    const e = { col: 2, y: 2 }
+    expect(spotted(e, [at('rifle', 2, 4.5)])).toBe(false)
+    expect(spotted(e, [at('rifle', 2, 4)])).toBe(true)
+    expect(spotted(e, [at('sniper', 2, 5.5)])).toBe(true)
+    expect(spotted(e, [at('signal', 2, 6)])).toBe(true)
+    expect(spotted(e, [at('signal', 2, 6.5)])).toBe(false)
+    expect(spotted(e, [at('sniper', 2, 5.5, false)])).toBe(false)
+  })
+  it('앞줄을 지나쳐 가까운 열의 가장 뒷줄을 노린다', () => {
+    const front = ally(2, 4.5), rear = ally(1, 6.5), far = ally(4, 6.5)
+    expect(rearAllies({ col: 2, y: 3 }, [front, rear, far])).toEqual([rear])
+    expect(rearAllies({ col: 2, y: 3 }, [front, ally(1, 6.5, false)])).toEqual([front])
+    expect(rearAllies({ col: 0, y: 3 }, [front, far])).toEqual([])
+  })
+})
+
 // 사용자 결정: 새 적마다 평범한 카드로 풀 답이 둘 이상 있다
-const FRESH: EnemyType[] = ['drone']
+const FRESH: EnemyType[] = ['drone', 'infiltrator']
 it.each(FRESH)('%s의 안내에는 서로 다른 답이 둘 이상 있다', (k) => {
   const { tips } = ENEMY_GUIDE.text[k]
   expect(new Set(tips.map((t) => t.text)).size).toBeGreaterThanOrEqual(2)

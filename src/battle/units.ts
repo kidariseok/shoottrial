@@ -265,7 +265,8 @@ export const branchesOf = (allies: Ally[]) => activeBranches(allies.map((a) => a
 
 // 아군 한 틱. allies는 이번 틱에 한 번 모은 배열(ally.alive는 사본이라 combat.alive를 읽는다)
 export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; allies: Ally[]; defcon1: boolean; gas: number[][]; clock: number; wave?: number; covers: Covers; focus: Enemy | null; mods: Mods; rand: () => number; wind: Wind }, dt: number): void {
-  const { scene, enemies, allies, covers, focus, mods } = ctx
+  const { scene, allies, covers, focus, mods } = ctx
+  const enemies = ctx.enemies.filter((e) => !e.hidden) // 숨은 침투조는 겨누지 못한다
   const ground = enemies.filter((e) => !isAir(e.type)) // 박격포와 대전차탄은 하늘의 적에게 닿지 않는다
   const counts = synergyCounts(allies)
   const branches = branchesOf(allies)
@@ -344,7 +345,7 @@ export function tickAllies(ctx: { scene: Scene; board: Board; enemies: Enemy[]; 
     shell.left -= dt
     if (shell.left > COMBAT.tieEps) return true
     playAt(BATTLE_AUDIO.explosion, shell.col)
-    for (const e of mortarHits(shell, ground, shell.radius)) {
+    for (const e of mortarHits(shell, ctx.enemies.filter((o) => !isAir(o.type)), shell.radius)) {
       hurtEnemy(scene, e, shell.atk * (1 + mods.blast), shell.source)
       if (shell.vuln > 0) e.vuln = Math.max(e.vuln, shell.vuln)
     }

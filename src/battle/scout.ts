@@ -1,7 +1,7 @@
 import type { Scene, GameObjects } from 'phaser'
-import { ART, ENEMIES, FORECAST, LAYOUT, SCOUT, UI, type EnemyType } from '../data'
-import { artKey, scoutLanes, type SpawnEvent } from '../rules'
-import { hasArt } from './art'
+import { ENEMIES, FORECAST, LAYOUT, SCOUT, UI, type EnemyType } from '../data'
+import { scoutLanes, type SpawnEvent } from '../rules'
+import { foeArt } from './foes'
 
 // 상단 막대의 아래 끝(논리 px). 노치와 보스 체력 줄에 따라 높이가 달라 화면에서 잰다
 export function hudBottom(scene: Scene): number {
@@ -33,10 +33,10 @@ export function scoutStrip(scene: Scene, plan: readonly SpawnEvent[]): GameObjec
 }
 
 function face(scene: Scene, type: EnemyType, x: number, y: number, size: number): GameObjects.GameObject {
-  const key = type === 'boss' ? artKey('boss', 'apc', 'hull') : artKey('enemy', type, 'move')
-  if (!hasArt(key)) return scene.add.rectangle(x, y, size, size, ENEMIES[type].color)
+  const { key, tint } = foeArt(scene, type)
+  if (!key) return scene.add.rectangle(x, y, size, size, ENEMIES[type].color)
   const s = scene.add.sprite(x, y, key, 0)
-  if (type === 'dogPlus') s.setTint(ART.dogPlusTint)
+  if (tint !== undefined) s.setTint(tint)
   return s.setScale(size / Math.max(s.width, s.height))
 }
 

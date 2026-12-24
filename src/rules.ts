@@ -45,7 +45,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   SAPPER,
   SUPPRESS,
   type Mods,
-  ENEMY_KEYS, AIR } from './data'
+  ENEMY_KEYS, AIR, HIDE } from './data'
 import { FRONT_UNLOCKS } from './data-career'
 import { BLIZZARD, STAGE1, WAVES, type StageDef, type Wind } from './stages'
 
@@ -157,7 +157,8 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
     ...Array<EnemyType>(def.mgteam).fill('mgteam'),
     ...Array<EnemyType>(def.sapper).fill('sapper'),
     ...Array<EnemyType>(def.commander).fill('commander'),
-    ...Array<EnemyType>(def.drone).fill('drone'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
+    ...Array<EnemyType>(def.drone).fill('drone'),
+    ...Array<EnemyType>(def.infiltrator).fill('infiltrator'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -1112,6 +1113,17 @@ export function droneTarget<T extends Friend>(e: Pos, allies: T[]): T | null {
 }
 // 총 한 발의 배율: 드론은 소총과 기관총에 약하다
 export const gunMult = (card: CardKey, type: EnemyType): number => (isAir(type) && AIR.guns.includes(card) ? AIR.mult : 1)
+
+// 숨은 침투조를 찾아냈는가: 산 아군이 HIDE.near칸 안에 있거나, 저격수·통신병이 더 멀리서 본다
+export function spotted(e: Pos, allies: readonly (Pos & { alive: boolean; card: CardKey })[]): boolean {
+  return allies.some((a) => a.alive && dist(e, a) <= (HIDE.spotters[a.card] ?? HIDE.near) + COMBAT.tieEps)
+}
+// 침투조가 노리는 아군: 가까운 열(좌우 HIDE.side칸)에서 가장 뒷줄에 선 산 아군들. 앞줄은 지나친다
+export function rearAllies<T extends Friend>(e: Pos, allies: T[]): T[] {
+  const near = allies.filter((a) => a.alive && Math.abs(a.col - e.col) <= HIDE.side)
+  const rear = Math.max(...near.map((a) => a.y))
+  return near.filter((a) => a.y === rear)
+}
 
 // ---- 병과 연계(docs/V2-DESIGN.md §6.3) ----
 const BRANCH_KEYS = Object.keys(BRANCHES) as Branch[]

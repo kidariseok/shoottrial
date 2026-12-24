@@ -14,6 +14,7 @@ import { art, downMotion, loadArt, promoteMotion, setupArt, setupMotion, tickMot
 import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
+import { foeArt, reveal } from './foes'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
@@ -603,7 +604,9 @@ export class BattleScene extends Scene {
 
   focusEnemy(e: Enemy) {
     if (!this.may('counter') || (this.training && !e.aim)) return
-    if (this.inputBlocked() || this.phase !== 'fight' || this.focusCd > 0 || this.focus === e) return
+    if (this.inputBlocked() || this.phase !== 'fight') return
+    reveal(this, e) // 숨은 침투조는 누르면 드러난다. 집중 사격이 준비되지 않았어도 통한다
+    if ( this.focusCd > 0 || this.focus === e) return
     this.endFocus()
     this.focus = e
     this.focusLeft = COMMAND.focusSec
@@ -1321,7 +1324,7 @@ export class BattleScene extends Scene {
     }
     ui.enemyGuide(k ? [{
       id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
-      img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
+      img: foeArt(this, k).key ?? artKey('enemy', k, 'move'),
     }] : null, () => this.nextGuide())
   }
 

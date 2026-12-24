@@ -1,17 +1,20 @@
 // T-145 새 적의 움직임과 임시 그림. 수치는 data.ts(ENEMIES·AIM·AIR), 판정 계산은 rules.ts에 있다
 import type { Scene } from 'phaser'
-import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, type EnemyType } from '../data'
+import { AIM, AIR, ART, BATTLE_AUDIO, ENEMIES, GRID, HIDE, UI, type EnemyType } from '../data'
 import { playAt } from '../audio'
-import { artKey, droneTarget, enemyAttackDamage } from '../rules'
+import { artKey, droneTarget, enemyAttackDamage, spotted } from '../rules'
 import { hasArt, moveMotion } from './art'
+import { floatText } from './fx'
 import { rocket } from './fx-v2'
 import { startAim, tightenAim, type Ctx, type Enemy } from './enemies'
 
-// 이 적을 그릴 그림. 아직 그림이 없는 새 적은 코드로 그린 임시 그림을 쓴다. 파일이 들어오면 저절로 바뀐다
-export function foeKey(scene: Scene, type: EnemyType): string | null {
+// 이 적을 그릴 그림과 색. 아직 그림이 없는 새 적은 빌려 쓰거나 코드로 그린다. 파일이 들어오면 저절로 바뀐다
+export function foeArt(scene: Scene, type: EnemyType): { key: string | null; tint?: number } {
   const key = type === 'boss' ? artKey('boss', 'apc', 'hull') : artKey('enemy', type, 'move')
-  if (hasArt(key)) return key
-  return type === 'drone' ? drawDrone(scene) : null
+  if (hasArt(key)) return { key, tint: type === 'dogPlus' ? ART.dogPlusTint : undefined }
+  const stand = ART.stand[type]
+  if (stand && hasArt(stand.key)) return stand
+  return { key: type === 'drone' ? drawDrone(scene) : null }
 }
 
 // 임시 드론: 네 날개와 매단 폭약. 도트 한 칸이 2px이다
@@ -54,4 +57,26 @@ export function droneStep(ctx: Ctx, e: Enemy, walk: number, fire: number): boole
   e.planted = true // 스스로 터졌다. 처치로 세지 않는다
   e.gone = true
   return false
+}
+
+// 숨은 침투조 한 틱: 아군이 찾아내면 드러나고, 아니면 걸을 때마다 발자국을 남긴다
+export function hideStep(ctx: Ctx, e: Enemy): void {
+  if (spotted(e, ctx.allies.map((a) => ({ col: a.col, y: a.y, alive: a.combat.alive, card: a.unit.card })))) return reveal(ctx.scene, e)
+  const n = Math.floor(e.y / HIDE.step)
+  if (n === e.view.getData('step')) return
+  e.view.setData('step', n)
+  const { w, h, dx, dy, color, alpha, ms } = HIDE.print
+  const mark = ctx.scene.add.ellipse(e.view.x + (n % 2 ? dx : -dx), e.view.y + dy, w, h, color, alpha).setDepth(UI.fx.enemyDepth - 1)
+  ctx.scene.tweens.add({ targets: mark, alpha: 0, duration: ms, onComplete: () => mark.destroy() })
+}
+
+// 드러난다. 한번 드러나면 다시 숨지 못한다
+export function reveal(scene: Scene, e: Enemy): void {
+  if (!e.hidden) return
+  e.hidden = false
+  scene.tweens.killTweensOf(e.view)
+  e.view.setAlpha(1)
+  if (e.hp <= 0 || e.gone) return
+  floatText(scene, e.view.x, e.view.y - UI.fx.muzzleDy, HIDE.text, HIDE.textColor, UI.fx.fxDepth, UI.fx.popupRise, UI.fx.popupMs)
+  playAt(BATTLE_AUDIO.spotted, e.col)
 }
