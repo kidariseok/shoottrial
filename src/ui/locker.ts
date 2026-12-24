@@ -6,6 +6,7 @@ import { careerRank, careerTitle, dDay, daysLeft, frontsDone, hasMedal, servedRa
 import { freshMedals, howToGet, isItem, isMedal, ITEMS, ITEM_KEYS, lockerOf, markMedals, ownsItem, place, SLOTS, SLOT_KEYS, type ItemId, type SlotId } from '../data-locker'
 import { hapticSelection } from '../platform'
 import { closePanel, getLobbySave, openStage, updateSave } from './lobby'
+import { dischargeButton } from './ending'
 import { medalIcon } from './medal'
 import { rankBarRects, RANK_LOOKS, sanitizeRookieName, starPoints } from './helpers'
 
@@ -164,7 +165,7 @@ export function openLocker(): void {
     mark.innerHTML = rankSvg(done)
     const who = el('div', 'locker-who')
     who.append(el('strong', '', `${careerRank(s)} ${sanitizeRookieName(s.name)}`), el('span', '', careerTitle(s)))
-    head.replaceChildren(mark, who, button('mil-btn locker-close', '닫기', () => closePanel()))
+    head.replaceChildren(mark, who, ...dischargeButton(s), button('mil-btn locker-close', '닫기', () => closePanel()))
   }
 
   function paintStage(): void {

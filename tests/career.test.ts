@@ -108,7 +108,7 @@ describe('전역까지(V2-DESIGN §6.9)', () => {
   })
 
   it('성장 기록은 저장했다가 그대로 읽고, 틀린 값은 그 칸만 버린다', () => {
-    const s = at({ held: [10, 3, 0, 0, 0], front: 1, merit: 40, levels: { rifle: 2 }, medals: { gate: 800 }, badge: 'gate', elites: ['x'], elite: 'x', owned: ['cap'], locker: { a: 'gate' }, heard: ['p1'], discharged: 0 })
+    const s = at({ held: [10, 3, 0, 0, 0], front: 1, merit: 40, levels: { rifle: 2 }, medals: { gate: 800 }, badge: 'gate', elites: ['x'], elite: 'x', owned: ['cap'], locker: { a: 'gate' }, heard: ['p1'], discharged: 1, dischargedAt: 777 })
     expect(parseSave(JSON.stringify(s))).toEqual(s)
     const bad = parseSave(JSON.stringify({ ...s, held: ['x'], levels: { rifle: 'a', mg: 2 }, merit: -1, locker: [] }))
     expect(bad).toMatchObject({ bestWave: s.bestWave, levels: { mg: 2 }, medals: { gate: 800 } })

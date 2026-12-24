@@ -169,7 +169,7 @@ export function howitzer(scene: Scene, x: number, y: number, sec: number, from?:
 
 // rank: 병장 박격포탄은 크고 금빛을 두른다
 // 포물선으로 떨어지는 수류탄·포탄. 그림자는 땅을 따라가고, 높이 오를수록 물체는 커지고 그림자는 작아진다
-export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell', rank = 1): void {
+export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number, sec: number, kind: 'grenade' | 'shell', rank = 1): { peak: number; stop: () => void } {
   const c = FX2.lob
   if (rank >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const k = c[kind]
@@ -180,7 +180,7 @@ export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number
   const body = sprite(scene, 'big', k.frame, x0, y0)
   const smoke = k.trailPx > 0 ? trail(scene, k.trailPx) : null
   let [px, py] = [x0, y0]
-  fly(scene, sec, [shadow, glow, body], (t) => {
+  const stop = fly(scene, sec, [shadow, glow, body], (t) => {
     const high = arcHeight(t, 1)
     const x = x0 + (x1 - x0) * t
     const ground = y0 + (y1 - y0) * t
@@ -194,6 +194,7 @@ export function lob(scene: Scene, x0: number, y0: number, x1: number, y1: number
     smoke?.(x, y)
     ;[px, py] = [x, y]
   })
+  return { peak, stop }
 }
 
 // 땅에 남는 그을음. 상한을 넘으면 가장 오래된 것을 지우고, 오래된 것일수록 옅다. 가까운 곳이 또 터지면 있던 것을 새것으로 되살린다

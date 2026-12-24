@@ -76,6 +76,12 @@ async function run(o) {
     for (const c of colOrder) { if (front[c] === undefined || s.supply < 2) continue
       const have = s.covers.list.some((k) => k.kind === 'sandbag' && k.col === c && k.row <= front[c] && front[c] - k.row <= 1 && k.hp > 0)
       if (!have) s.build(c, front[c]) } }
+  const sidestep = () => { // 숙련 봇은 정찰 보고에서 전차가 오는 열을 보고 총 쏘는 병사를 옆 열로 옮긴다(정면은 총알이 튕긴다)
+    const bad = new Set(s.plan.filter((ev) => ev.type === 'tank').map((ev) => ev.col)); if (!smart || !bad.size) return
+    for (const d of units().filter((u) => u.zone === 'deploy' && ['rifle', 'mg', 'sniper'].includes(u.unit.card) && bad.has(u.i % C))) {
+      const r = Math.floor(d.i / C), c = d.i % C
+      const to = [0, 1, 2, 3, 4].filter((k) => !bad.has(k) && !units().some((u) => u.zone === 'deploy' && u.i === r * C + k)).sort((a, b) => Math.abs(a - c) - Math.abs(b - c))[0]
+      if (to !== undefined) s.board.move({ zone: 'deploy', i: d.i }, { zone: 'deploy', i: r * C + to }) } }
   const command = () => { // 전투 중 조작. 사람처럼 0.5초에 한 번만 판단한다
     if (o.noCommands || s.phase !== 'fight' || steps % 5) return
     if (!smart) { // 초행자: 평균 5초에 한 번, 켜져 있는 버튼 아무거나 누른다
@@ -85,8 +91,9 @@ async function run(o) {
       return }
     const live = s.enemies.filter((e) => e.hp > 0 && !e.gone)
     const aims = live.filter((e) => e.aim)
-    const threat = aims.find((e) => e.type === 'rpg') ?? aims[0] // 예고가 뜬 적을 찍어 끊는다
-    if (threat && s.focusCd <= 0) s.focusEnemy(threat)
+    const threat = aims.find((e) => e.type === 'rpg') ?? aims.find((e) => e.type === 'drone') ?? aims[0] // 예고가 뜬 적을 찍어 끊는다
+    const sneak = live.find((e) => e.hidden && e.y >= 1) // 숨은 침투조의 윤곽을 누른다. 집중 사격이 준비되지 않았어도 드러난다
+    if (threat && s.focusCd <= 0) s.focusEnemy(threat); else if (sneak) s.focusEnemy(sneak)
     let best = null, n = 0
     for (const e of live) { const k = live.filter((x) => Math.hypot(x.col - e.col, x.y - e.y) <= 1.3).reduce((m, x) => m + (x.type === 'rpg' ? 2 : 1), 0); if (k > n) { n = k; best = e } }
     if (best && n >= 4) { const before = s.command; s.throwGrenade(best.col, best.y); if (s.command < before) return }
@@ -101,6 +108,7 @@ async function run(o) {
     callElite()
     if (s.wave > 1) covers() // 카드를 사기 전에 무너진 엄폐부터 다시 세운다
     for (let k = 0; k < 20; k++) { const bought = buyAll(); merges(); place(); merges(); if (!bought) { if (o.mode === 'smart' && s.supply >= 3 && k < 12) { s.reroll(); continue } break } }
+    sidestep()
     covers()
     for (let r = 0; r < LAYOUT.mineRows; r++) for (const c of colOrder) if (s.board.tokens() > 0) s.board.bury(c, r)
     s.go() }
@@ -125,8 +133,8 @@ async function run(o) {
       btn[1].click(); continue }
     if (s.phase === 'prep') { if (cur) waves.push(cur); bags = new Map() /* 웨이브 사이 복구는 세지 않는다 */; prep(); cur = { w: s.wave, left0: left(), units: s.board.deployed().length, sec: 0 }; continue }
     if (o.support && s.phase === 'fight' && s.support > 0 && s.picking <= 0) { // 웨이브마다 K9 포격(T-136): 열 하나에 적이 쌓이면 쏘고, 더 모을 수 없거나 마지막 웨이브면 덜 쌓여도 쏜다. 장갑차가 나올 웨이브면 나올 때까지 아껴 장갑차 열에 쏜다
-      const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' ? 4 : 1
-      const boss = s.enemies.find((e) => e.type === 'boss' && e.hp > 0 && !e.gone), hold = !boss && s.plan.slice(s.nextIdx).some((ev) => ev.type === 'boss'), c = boss ? boss.col : by.indexOf(Math.max(...by)); if (!hold && by[c] >= (s.supportBase >= D.SUPPORT.max || s.wave === 10 ? 3 : 4)) { s.fireSupport(); s.pickColumn(c) } }
+      const by = [0, 0, 0, 0, 0]; for (const e of s.enemies) if (e.hp > 0) by[e.col] += e.type === 'boss' || e.type === 'tank' ? 4 : 1
+      const heavy = (t) => t === 'boss' || t === 'tank', boss = s.enemies.find((e) => heavy(e.type) && e.hp > 0 && !e.gone), hold = !boss && s.plan.slice(s.nextIdx).some((ev) => heavy(ev.type)), c = boss ? boss.col : by.indexOf(Math.max(...by)); if (!hold && by[c] >= (s.supportBase >= D.SUPPORT.max || s.wave === 10 ? 3 : 4)) { s.fireSupport(); s.pickColumn(c) } }
     const pre = s.phase === 'fight' ? s.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => [e, e.hp]) : []; s.update(0, 100); steps++; if (pre.length) trackAims([...new Set([...pre.map(([e]) => e), ...s.enemies])]); if (cur) for (const [e] of pre) if (e.gone && e.hp > 0) { cur.leak ??= {}; cur.leak[e.type] = (cur.leak[e.type] ?? 0) + 1; if (e.type === 'boss') (cur.boss ??= []).push([+e.y.toFixed(1), +(e.hp / e.maxHp).toFixed(2), +s.clock.toFixed(1)]) /* 장갑차가 나간 자리·남은 HP 비율·시각 */; if (e.y >= D.GRID.lineY) { cur.reach ??= {}; cur.reach[e.type] = (cur.reach[e.type] ?? 0) + 1 } }
     if (s.phase === 'fight') { cur.sec = +s.clock.toFixed(1); cur.left = left(); { const A = collectAllies(s.board); const n = A.length, al = A.filter((x) => x.combat.alive).length; if (n) { cur.n = n; cur.alive = al; if (cur.half === undefined && al <= n / 2) cur.half = +s.clock.toFixed(1); if (cur.wipe === undefined && al === 0) cur.wipe = +s.clock.toFixed(1) } cur.foes = s.enemies.filter((e) => e.hp > 0 && !e.gone).length } cur.lines = s.lineUsed.filter(Boolean).length }
     if (s.phase === 'fight') { for (const e of s.enemies) { if (e.supp.left > 0 && !e.__sup) { seen.supp++; if (e.type === 'shield') seen.shield++ } e.__sup = e.supp.left > 0; if (e.aim && !e.__aim) { seen.aim++; if (e.type === 'sapper') seen.plant++; if (e.type === 'mgteam') seen.setup++ } e.__aim = !!e.aim
@@ -151,11 +159,11 @@ const jobs = CASES.flatMap((c, ci) => Array.from({ length: +seedsN }, (_, i) => 
 // 페이지를 재사용한다: 저장소를 비우고 시드를 바꿔 씬만 다시 시작. 수치 변경(patch)은 판마다 원래 값으로 되돌린 뒤 적용
 const reset = async (o) => { const D = await import('/src/data.ts'); const dbg = (await import('/src/debug.ts')).debug
   const S = await import('/src/stages.ts')
-  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES', 'ELITE']
+  const KEEP = ['ECONOMY', 'ENEMY_COMBAT', 'ENEMIES', 'CARDS', 'COVER', 'AIM', 'ROCKET', 'SUPPRESS', 'DOWN', 'COMMAND', 'SUPPORT', 'BATTLE', 'GAS', 'PIN', 'SAPPER', 'COMMANDER', 'MG', 'ENGINEER', 'BRANCH_FX', 'SPECIALTIES', 'RANKS', 'NEW_CARDS', 'REWARD', 'ABILITY', 'MINES', 'AIR', 'HIDE', 'LOB', 'TANK', 'ELITE']
   window.__O ??= JSON.stringify(Object.fromEntries(KEEP.map((k) => [k, D[k]])))
   const back = (to, from) => { for (const k in from) if (from[k] && typeof from[k] === 'object' && !Array.isArray(from[k])) back(to[k], from[k]); else to[k] = from[k] }
   back(D, JSON.parse(window.__O))
-  window.__W ??= JSON.stringify(S.STAGES); JSON.parse(window.__W).forEach((st, i) => { st.waves.forEach((w, k) => Object.assign(S.STAGES[i].waves[k], w)); S.STAGES[i].rubble.splice(0, 99, ...st.rubble) })
+  window.__W ??= JSON.stringify(S.STAGES); JSON.parse(window.__W).forEach((st, i) => { S.STAGES[i].lanes = st.lanes; st.waves.forEach((w, k) => Object.assign(S.STAGES[i].waves[k], w)); S.STAGES[i].rubble.splice(0, 99, ...st.rubble) })
   dbg.orders = o.orders
   dbg.elite = o.elite ?? 'none' // 저장된 정예를 쓰지 않는다
   dbg.level = o.level // 없으면 저장된 레벨(매판 저장을 비우므로 1)

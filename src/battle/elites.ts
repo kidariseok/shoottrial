@@ -1,8 +1,8 @@
 import type { Scene } from 'phaser'
-import { BATTLE_AUDIO, CARDS, ELITE, ROCKET, UI } from '../data'
-import { ELITE_FX } from '../data-fx'
+import { BATTLE_AUDIO, CARDS, ELITE, UI } from '../data'
+import { arcHeight, ELITE_FX } from '../data-fx'
 import { playAt } from '../audio'
-import { artKey, busiestCol, dist, flashSpot, focusTarget, nextFlyer, nextRocket } from '../rules'
+import { artKey, busiestCol, dist, flashSpot, focusTarget, isAir, isHeavy, nextFlyer, nextRocket } from '../rules'
 import { bodyCard, playAct } from './art'
 import type { Board, Unit } from './board'
 import { dropAim, type Enemy, type Rocket } from './enemies'
@@ -38,7 +38,7 @@ export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: n
     skill(a.unit, ELITE.shingung.sam, dt, () => launch(ctx, a, atk))
     rifle(ctx, a, 'shingung', iv, atk, 1)
   } else if (a.combat.cd <= 0) {
-    const col = busiestCol(ctx.enemies)
+    const col = busiestCol(ctx.enemies.filter((e) => !isAir(e.type))) // 포탄은 하늘의 적에게 닿지 않는다
     if (col < 0) return
     ctx.strike(col, atk, a)
     a.combat.cd = iv
@@ -84,18 +84,18 @@ function launch(ctx: EliteCtx, a: Ally, atk: number): boolean {
   }
   const [r] = ctx.rockets.splice(i, 1)
   const end = ctx.board.toScreen(r!.col, r!.y)
-  const from = r!.from ?? end
+  const from = r!.shown ?? { ...end, sec: r!.left, peak: 0 }
   const sec = Math.min(flight, r!.left)
-  const t = 1 - (r!.left - sec) / ROCKET.flight
-  intercept(ctx.scene, x, y, from.x + (end.x - from.x) * t, from.y + (end.y - from.y) * t, sec)
+  const t = 1 - (r!.left - sec) / from.sec
+  intercept(ctx.scene, x, y, from.x + (end.x - from.x) * t, from.y + (end.y - from.y) * t - arcHeight(t, 1) * (from.peak ?? 0), sec)
   ctx.later(sec, () => {
-    r!.stop?.()
+    r!.shown?.stop()
     playAt(BATTLE_AUDIO.elite.intercept, r!.col)
   })
   return true
 }
 
-// 섬광탄: 조준을 모두 끊고 잠깐 멈춘다(보스는 조준만). 플레이어가 끊은 것이 아니므로 저지 횟수와 지휘력에는 넣지 않는다
+// 섬광탄: 조준을 모두 끊고 잠깐 멈춘다(장갑차와 전차는 조준만). 플레이어가 끊은 것이 아니므로 저지 횟수와 지휘력에는 넣지 않는다
 function throwFlash(ctx: EliteCtx, a: Ally): boolean {
   const at = flashSpot(a, ctx.enemies.map((e) => ({ col: e.col, y: e.y, hp: e.hp, gone: e.gone, aiming: !!e.aim })))
   if (!at) return false
@@ -109,7 +109,7 @@ function throwFlash(ctx: EliteCtx, a: Ally): boolean {
       if (e.hp <= 0 || e.gone || dist(at, e) > radius) continue
       if (e.aim) e.ready = 0
       dropAim(e)
-      if (e.type !== 'boss') e.stun = Math.max(e.stun, stun)
+      if (!isHeavy(e.type)) e.stun = Math.max(e.stun, stun)
     }
   })
   return true

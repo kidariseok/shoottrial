@@ -427,13 +427,29 @@ const HILL_SKY: SkyStages = [
   [0, 0xff9a3c, 0.5, 0.05],
 ]
 
+// 안개천: 흐린 새벽(푸른 잿빛) → 조금씩 걷히는 구름 → 맑은 아침
+const BRIDGE_SKY: SkyStages = [
+  [0.4, 0x3c5570, 0.06, 0, 0x0a1420],
+  [0.36, 0x3c5570, 0.1, 0.02, 0x0a1420],
+  [0.32, 0x46607a, 0.14, 0.04, 0x0a1420],
+  [0.28, 0x4c667e, 0.18, 0.06, 0x0e1a28],
+  [0.26, 0x546c82, 0.2, 0.08, 0x0e1a28],
+  [0.22, 0x5c7286, 0.22, 0.1, 0x122030],
+  [0.2, 0x64788a, 0.24, 0.1, 0x122030],
+  [0.16, 0x6e808e, 0.26, 0.12, 0x162434],
+  [0.13, 0x7c8890, 0.28, 0.12, 0x162434],
+  [0.1, 0x948e84, 0.3, 0.12, 0x1c2836],
+  [0, 0xf0c98a, 0.46, 0.22],
+]
+
 // 전선마다의 바닥(stages.ts StageDef.ground). bg 그림이 있으면 쓰고, 없으면 draw로 그린다(720×1560 한 장). grid는 칸 색
 // cover: 엄폐물에 얹는 눈. gate의 grid는 UI.colors 그대로다
-export type GroundId = 'gate' | 'hill'
+export type GroundId = 'gate' | 'hill' | 'bridge'
 export type CoverLook = { tint: number; snow: number; shade: number } | null
 export const GROUNDS: Record<GroundId, { bg: string; draw: boolean; sky: SkyStages; grid: { entry: number; mine: number; deployCell: number; bench: number }; alpha: number; label: string; cover: CoverLook }> = {
   gate: { bg: 'bg_gate', draw: false, sky: GATE_SKY, grid: { entry: UI.colors.entry, mine: UI.colors.mine, deployCell: UI.colors.deployCell, bench: UI.colors.bench }, alpha: ART.gridAlpha, label: UI.text.lineLabelColor, cover: null },
   hill: { bg: 'bg_hill', draw: true, sky: HILL_SKY, grid: { entry: 0x4a5f7c, mine: 0x55657e, deployCell: 0x40587a, bench: 0x26344a }, alpha: 0.28, label: '#fff1c2', cover: { tint: 0xd6e4f4, snow: 0xe9f3fd, shade: 0xa9c0d8 } },
+  bridge: { bg: 'bg_bridge', draw: true, sky: BRIDGE_SKY, grid: { entry: 0x4f6472, mine: 0x5a6a70, deployCell: 0x4a5a4c, bench: 0x28323a }, alpha: 0.2, label: '#f2ead0', cover: null },
 }
 
 // bg_hill 그림이 없을 때 코드로 그리는 눈마루 고지(battle/hill.ts). 절반 크기 좌표(360×780). 자리와 크기는 모두 여기 있다
@@ -463,4 +479,29 @@ export const HILL = {
     ['tent', 46, 566, 1], ['tent', 316, 574, 1], ['crate', 78, 584, 1], ['crate', 266, 592, 1], ['bags', 20, 610, 6], ['bags', 276, 618, 6],
     ['pine', 24, 706, 1.2], ['pine', 338, 712, 1.2], ['rock', 76, 716, 1], ['rock', 290, 730, 1.1], ['crate', 44, 756, 1], ['crate', 306, 764, 1],
   ] as readonly HillProp[],
+}
+
+// bg_bridge 그림이 없을 때 코드로 그리는 안개천 교량(battle/bridge.ts). 절반 크기 좌표(360×780). 열 하나는 64, 다리는 가운데 세 열(84~276)
+type BridgeProp = readonly ['reed' | 'rock' | 'bags' | 'tent' | 'crate' | 'tree', number, number, number]
+export const BRIDGE = {
+  w: 360, h: 780, seed: 11, far: 104, shore: 418, left: 84, right: 276, ripples: 420, seams: 26, puddles: 9, pebbles: 260, tufts: 150,
+  sky: [0x5d6f7e, 0x6a7c89, 0x778893, 0x86959d, 0x94a2a7],
+  hills: [{ y: 66, amp: 16, len: 41, phase: 0.4, color: 0x6d808b }, { y: 80, amp: 12, len: 29, phase: 2.1, color: 0x5a6d77 }, { y: 94, amp: 7, len: 19, phase: 4, color: 0x475a61 }],
+  c: {
+    deep: 0x2c4656, water: 0x37566a, wave: 0x4b7086, glint: 0x86a9b8, foam: 0xa9c3cc, shallow: 0x4d6e78,
+    deck: 0x6b7174, deckLit: 0x7d8486, deckDark: 0x565c60, seam: 0x43494d, line: 0xb9b189, rail: 0x8f979a, railDark: 0x3a4146, pier: 0x4c5357,
+    mud: 0x515a47, mudDark: 0x424a3b, mudLit: 0x616b52, path: 0x6a6550, pathDark: 0x575341, wet: 0x5d7480, grass: 0x55704a, grassDark: 0x3c5438, pebble: 0x7c8078,
+    outline: 0x182126, reed: 0x7c8455, reedDark: 0x515c3c, rock: 0x6a7276, rockDark: 0x4a5257, rockLit: 0x8b9497,
+    bag: 0x8d8058, bagDark: 0x675c40, tent: 0x4c5f42, tentDark: 0x384831, wood: 0x6d583c, woodDark: 0x4b3c2a, lamp: 0xffd58a, leaf: 0x3f5a44, leafDark: 0x2c4234, trunk: 0x3a3026,
+  },
+  cracks: [[120, 190], [236, 262], [152, 330], [208, 150], [250, 372], [104, 286]] as readonly (readonly [number, number])[],
+  props: [
+    ['tree', 20, 116, 1], ['tree', 50, 110, 0.8], ['tree', 312, 112, 0.9], ['tree', 344, 118, 1.1], ['reed', 68, 122, 1], ['reed', 292, 124, 1],
+    ['rock', 30, 196, 1], ['rock', 330, 236, 1.1], ['rock', 46, 312, 0.8], ['rock', 312, 350, 1], ['reed', 16, 262, 1.1], ['reed', 346, 300, 1.1], ['reed', 24, 378, 1], ['reed', 338, 392, 1],
+    ['reed', 44, 432, 1.2], ['reed', 74, 438, 0.9], ['reed', 290, 438, 1], ['reed', 320, 432, 1.2], ['rock', 18, 452, 1.2], ['rock', 344, 456, 1.1],
+    ['tent', 46, 574, 1], ['tent', 316, 582, 1], ['crate', 78, 590, 1], ['crate', 262, 598, 1], ['bags', 18, 622, 6], ['bags', 276, 630, 6],
+    ['tree', 24, 716, 1.3], ['tree', 338, 722, 1.3], ['rock', 84, 728, 0.9], ['crate', 288, 752, 1],
+  ] as readonly BridgeProp[],
+  // 물안개: 옆으로 천천히 흐르는 띠 [y(판 기준 비율), 높이 비율, 진하기, 한 바퀴 ms]
+  mist: { key: 'bridge_mist', size: 256, puffs: 26, bands: [[0.13, 0.12, 0.34, 60000], [0.3, 0.16, 0.2, 85000], [0.46, 0.1, 0.16, 70000]] as readonly (readonly [number, number, number, number])[] },
 }

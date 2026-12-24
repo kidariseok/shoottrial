@@ -1,9 +1,9 @@
 // T-144 병과 레벨과 정예 병과의 순수 계산
 import { describe, expect, it } from 'vitest'
 import { levelMult } from '../src/career'
-import { CARD_KEYS, CARDS, ELITE, isElite, type EliteKey } from '../src/data'
+import { CARD_KEYS, CARDS, ELITE, ENEMIES, isElite, type EliteKey } from '../src/data'
 import { LEVELS } from '../src/data-career'
-import { busiestCol, flashSpot, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, unitInfoRows } from '../src/rules'
+import { busiestCol, flashSpot, gunMult, nextFlyer, nextRocket, rankPerks, stats, suppressAmount, unitInfoRows, waveHp } from '../src/rules'
 
 describe('병과 레벨', () => {
   it('stats 한 곳에서 HP와 공격에 곱하고, 레벨 1은 지금과 완전히 같다', () => {
@@ -80,9 +80,15 @@ describe('신궁 사수의 표적', () => {
     expect(nextRocket([{ left: 0 }, { left: 0.05, coverDmg: 200 }])).toBe(-1)
     expect(nextRocket([])).toBe(-1)
   })
-  it('땅의 적은 날아다니는 적으로 치지 않는다', () => {
+  it('드론은 방어선에 가까운 것부터 노리고, 땅의 적은 날아다니는 적으로 치지 않는다', () => {
+    const at = (type: 'drone' | 'infantry', y: number, hp = 10) => ({ col: 1, y, hp, gone: false, type })
+    expect(nextFlyer([at('drone', 2), at('drone', 4), at('infantry', 6), at('drone', 5, 0)])?.y).toBe(4)
     expect(nextFlyer([{ col: 1, y: 3, hp: 10, gone: false, type: 'infantry' }])).toBeNull()
   })
+})
+
+it('유도탄 한 발은 마지막 웨이브의 드론도 떨어뜨린다', () => {
+  for (let wave = 1; wave <= 10; wave++) expect(stats('shingung', ELITE.rank, undefined, 1, wave).atk * ELITE.shingung.airMult * gunMult('shingung', 'drone')).toBeGreaterThan(waveHp(ENEMIES.drone.hp, wave))
 })
 
 describe('K9 자주포반의 표적', () => {

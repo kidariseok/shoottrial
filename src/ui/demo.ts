@@ -1,10 +1,13 @@
+import { AUTO, Game, Scale } from 'phaser'
 import { LAYOUT } from '../data'
 import { debug } from '../debug'
 import { CAREER, ELITES, MEDAL_KEYS, type EliteId } from '../data-career'
 import { proveElite, recordHeld } from '../career'
+import { calculateLogicalHeight } from '../device'
 import { medalsEarned, type RunFacts } from '../medals'
 import { defaultSave, recordWin, type Save } from '../save'
 import { frontMapBody } from './front-map'
+import { showEnding } from './ending'
 import { adoptSave, previewLobby } from './lobby'
 import { eliteIcon, medalIcon } from './medal'
 import {
@@ -22,6 +25,7 @@ import {
   type Offer,
   type OrderOffer,
 } from './screens'
+import { WalkScene } from './walk'
 
 const mockCtl: BattleCtl = {
   pause: () => console.log('[BattleCtl] pause()'),
@@ -119,7 +123,7 @@ const V2_STEPS: Record<string, () => void> = {
   'elite-squad': () => previewLobby(GROWN({}), 'squad'),
   'elite-few': () => previewLobby(GROWN({ unlocked: OPENED.slice(0, 4), squad: undefined, elites: ['commando'] }), 'squad'), // 고를 병과가 없어도 정예가 있으면 연다
   'elite-codex': () => previewLobby(GROWN({}), 'codex'),
-  'elite-walk': () => previewLobby(GROWN({})),
+  'elite-walk': walkDemo,
   'end-lose': () => ended({}, { wave: 5 }, { unlocked: 'mg' }), // 첫 판, 5웨이브 패배
   'end-first': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 2, fellBefore: true }), // 예전 저장으로 첫 승리
   'end-clean': () => ended({ bestWave: 7, unlocked: OPENED }, { wave: 10, win: true, lines: 5 }), // 저지선을 하나도 잃지 않았다
@@ -129,6 +133,12 @@ const V2_STEPS: Record<string, () => void> = {
   'end-hill': () => ended({ ...OLD_WIN, held: [10, 2, 0, 0, 0] }, { wave: 6, front: 1 }),
   'map-start': () => map({ bestWave: 5 }),
   map: () => map({ ...OLD_WIN, held: [10, 0, 0, 0, 0] }),
+  // 전쟁이 끝나는 날(T-148). -few: 기록이 적은 사람
+  ending: () => ending('cast', VETERAN),
+  'ending-report': () => ending('report', VETERAN),
+  'ending-report-few': () => ending('report', QUICK),
+  'ending-card': () => ending('card', VETERAN),
+  'ending-card-few': () => ending('card', QUICK),
   'map-far': () => map({ ...OLD_WIN, held: [10, 10, 10, 4, 0], elites: ['commando', 'k9'] }),
   fight: () => v2Fight({}),
   poor: () => v2Fight({ command: 20, focusCooldown: 4, support: 0 }),
@@ -201,6 +211,14 @@ function ended(before: Partial<Save>, run: Partial<RunFacts> & { wave: number },
   )
 }
 
+const VETERAN: Partial<Save> = { held: [10, 10, 10, 10, 10], runs: 87, wins: 41, wonWith: ['rifle', 'mg', 'cook', 'medic', 'signal', 'sniper', 'blower', 'mortar', 'antitank', 'engineer'], elites: ELITES.map((e) => e.id), medals: Object.fromEntries(MEDAL_KEYS.map((id) => [id, 0])) }
+const QUICK: Partial<Save> = { held: [10, 10, 10, 10, 10], runs: 6, wins: 5, medals: { gate: 800, hill: 600, bridge: 400, fence: 200, buffer: 0, first: 950 } }
+function ending(from: 'cast' | 'report' | 'card', over: Partial<Save>): void {
+  const save: Save = { ...defaultSave(), firstRun: false, training: 'done', ...over }
+  adoptSave(save)
+  showEnding(save, () => console.log('[ending] done()'), undefined, from)
+}
+
 // 생활관의 창과 같은 틀에 지도를 넣는다
 function map(before: Partial<Save>): void {
   document.querySelector('.demo-map')?.remove()
@@ -211,6 +229,14 @@ function map(before: Partial<Save>): void {
   card.append(frontMapBody({ ...defaultSave(), ...before }, (i) => console.log('[front-map] pick(%d)', i)))
   wrap.append(card)
   document.getElementById('ui')?.append(wrap)
+}
+
+// 생활관은 Phaser 화면이라 견본에서도 게임을 하나 띄운다. 진짜 저장에는 아무것도 적지 않는다
+function walkDemo(): void {
+  previewLobby(GROWN({}))
+  document.querySelector('.ui-demo-backdrop')?.remove()
+  const height = calculateLogicalHeight()
+  new Game({ type: AUTO, parent: 'game', pixelArt: true, backgroundColor: '#0b0d12', scale: { mode: Scale.FIT, autoCenter: Scale.CENTER_BOTH, width: 720, height }, scene: [WalkScene] })
 }
 
 const GROWN = (over: Partial<Save>): Save => ({

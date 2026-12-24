@@ -48,7 +48,7 @@ import { ENEMY_GUIDE, SCOUT, COACH, TRAINING,
   SAPPER,
   SUPPRESS,
   type Mods,
-  ENEMY_KEYS,
+  ENEMY_KEYS, AIR, HEAVY, HIDE, TANK,
 } from './data'
 import { levelMult } from './career'
 import { FRONT_UNLOCKS } from './data-career'
@@ -165,6 +165,9 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
     ...Array<EnemyType>(def.mgteam).fill('mgteam'),
     ...Array<EnemyType>(def.sapper).fill('sapper'),
     ...Array<EnemyType>(def.commander).fill('commander'),
+    ...Array<EnemyType>(def.drone).fill('drone'),
+    ...Array<EnemyType>(def.infiltrator).fill('infiltrator'),
+    ...Array<EnemyType>(def.mortarteam).fill('mortarteam'), // T-145 적은 늘 뒤에 붙인다: 없는 웨이브는 뽑는 순서가 그대로다
   ]
   // (2) Fisher-Yates로 섞는다
   for (let i = singles.length - 1; i > 0; i--) {
@@ -179,7 +182,7 @@ export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, wa
   const items: { type: EnemyType; convoy: boolean }[] = []
   for (let i = 0; i <= n; i++) {
     for (let k = 1; k <= def.convoys; k++) if (slot(def.convoys, k) === i) items.push({ type: 'infantry', convoy: true })
-    for (let k = 1; k <= def.boss; k++) if (slot(def.boss, k) === i) items.push({ type: 'boss', convoy: false })
+    for (const type of HEAVY) for (let k = 1; k <= def[type]; k++) if (slot(def[type], k) === i) items.push({ type, convoy: false })
     if (i < n) items.push({ type: singles[i] as EnemyType, convoy: false })
   }
   // (4) 항목마다 열을 한 번 뽑고(종대는 전체가 한 열), (5) 시각을 gap 간격으로 놓는다
@@ -298,7 +301,7 @@ export function enemyAttackDamage(type: EnemyType, wave: number): number {
 }
 
 export function armoredEnemy(type: EnemyType): boolean {
-  return type === 'boss' || type === 'dogPlus' || ENEMIES[type].armor < 1
+  return isHeavy(type) || type === 'dogPlus' || ENEMIES[type].armor < 1
 }
 
 // 방패는 직접 피격만 줄인다. 독/화상은 기존 지속 피해로 우회한다.
@@ -939,11 +942,11 @@ export function antitankDamage(atk: number, type: EnemyType, count = 1, spec?: S
 // 대전차병 병장(현궁)은 장갑차라면 사거리와 무관하게 노리고, 다른 장갑보다 먼저다
 export function hunterTarget<T extends Foe & { type: EnemyType }>(card: 'sniper' | 'antitank', rank: number, from: Pos, enemies: T[], focus: T | null): T | null {
   const missile = card === 'antitank' && rank >= NEW_CARDS.antitank.missileRank
-  const reach = enemies.filter((e) => e.hp > 0 && !e.gone && (dist(from, e) <= CARDS[card].range || (missile && e.type === 'boss')))
+  const reach = enemies.filter((e) => e.hp > 0 && !e.gone && (dist(from, e) <= CARDS[card].range || (missile && isHeavy(e.type))))
   if (focus && reach.includes(focus)) return focus
   const first = (want: (e: T) => boolean) => pickTarget(from, reach.filter(want), Infinity)
   if (card === 'sniper') return first((e) => e.type === 'commander') ?? first(() => true)
-  return (missile ? first((e) => e.type === 'boss') : null) ?? first((e) => armoredEnemy(e.type)) ?? first(() => true)
+  return (missile ? first((e) => isHeavy(e.type)) : null) ?? first((e) => armoredEnemy(e.type)) ?? first(() => true)
 }
 export function antitankStun(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.antitank.stunSec : 0 }
 export function signalReach(rank: number): number { return rank >= ABILITY.corporal ? NEW_CARDS.signal.corporalReach : NEW_CARDS.signal.reach }
@@ -1098,7 +1101,7 @@ export const sapperArrived = (goal: Pos, e: Pos): boolean => goal.y - e.y <= SAP
 
 // 지휘관의 범위 안인가(자기 자신과 보스는 빠진다)
 export function commanded<T extends Pos & { type: EnemyType }>(e: T, commander: T): boolean {
-  return e !== commander && e.type !== 'boss' && dist(e, commander) <= COMMANDER.radius + COMBAT.tieEps
+  return e !== commander && !isHeavy(e.type) && dist(e, commander) <= COMMANDER.radius + COMBAT.tieEps
 }
 // 특임대원의 섬광탄이 터질 자리. 던질 거리 안의 적 가운데, 둘레에 조준하는 적이 가장 많은 곳, 같으면 적이 가장 많은 곳
 // 조준하는 적이 없고 모인 적도 crowd보다 적으면 null(아껴 둔다)
@@ -1118,7 +1121,7 @@ export function nextRocket(rockets: readonly { left: number; coverDmg?: number }
 }
 // 날아다니는 적 가운데 방어선에 가장 가까운 적
 export const nextFlyer = <T extends Foe & { type: EnemyType }>(foes: readonly T[]): T | null =>
-  foes.filter((f) => ENEMIES[f.type].air && f.hp > 0 && !f.gone).sort((p, q) => q.y - p.y)[0] ?? null
+  foes.filter((f) => isAir(f.type) && f.hp > 0 && !f.gone).sort((p, q) => q.y - p.y)[0] ?? null
 // K9 자주포반이 쏠 열: 적이 가장 많은 열, 같으면 가장 앞선 적이 있는 열. 적이 없으면 -1
 export function busiestCol(foes: readonly Foe[]): number {
   let best = { col: -1, n: 0, y: 0 }
@@ -1153,6 +1156,37 @@ export function engineerTarget<T extends { col: number; row: number; hp: number;
   return sandbags.filter((b) => b.hp < b.maxHp && !busy.has(b) && withinReach(b.col - at.col, b.row - at.row, reach)).sort((p, q) => p.hp / p.maxHp - q.hp / q.maxHp)[0] ?? null
 }
 
+// ---- 새 적(T-145) ----
+
+export const isAir = (type: EnemyType): boolean => ENEMIES[type].air === true
+// 드론이 내리꽂을 아군: 자기 열에서 가장 먼저 만나는(위쪽) 산 아군
+export function droneTarget<T extends Friend>(e: Pos, allies: T[]): T | null {
+  return allies.filter((a) => a.alive && a.col === e.col).sort((p, q) => p.y - q.y)[0] ?? null
+}
+// 총 한 발의 배율: 드론은 소총과 기관총에 약하고, 전차는 같은 열(정면)에서 쏜 총을 튕겨 낸다
+export function gunMult(card: CardKey, type: EnemyType, sameCol = false): number {
+  if (isAir(type)) return AIR.guns.includes(card) ? AIR.mult : 1
+  return type === 'tank' && sameCol && TANK.guns.includes(card) ? TANK.front : 1
+}
+export const isHeavy = (type: EnemyType): boolean => HEAVY.includes(type)
+// "전차 2대 · 장갑차 1대". 없으면 빈 글
+export function heavyText(types: readonly EnemyType[]): string { // 이름과 수는 줄이 바뀌어도 붙어 다닌다(\u00a0)
+  return (['tank', 'boss'] as const).map((k) => ({ k, n: types.filter((t) => t === k).length })).filter(({ n }) => n > 0).map(({ k, n }) => `${ENEMIES[k].name}\u00a0${n}대`).join(' · ')
+}
+
+// 진입로에서 열마다 다른 걸음(도하). 배치 구역과 하늘에서는 그대로다
+export const laneWalk = (lanes: readonly number[], e: Pos & { type: EnemyType }): number => (e.y >= GRID.deployTop || isAir(e.type) ? 1 : lanes[e.col] ?? 1)
+// 숨은 침투조를 찾아냈는가: 산 아군이 HIDE.near칸 안에 있거나, 저격수·통신병이 더 멀리서 본다
+export function spotted(e: Pos, allies: readonly (Pos & { alive: boolean; card: CardKey })[]): boolean {
+  return allies.some((a) => a.alive && dist(e, a) <= (HIDE.spotters[a.card] ?? HIDE.near) + COMBAT.tieEps)
+}
+// 가까운 열(좌우 side칸)에서 가장 뒷줄에 선 산 아군들. 침투조와 박격포조가 노린다. 앞줄은 지나친다
+export function rearAllies<T extends Friend>(e: Pos, allies: T[], side: number = HIDE.side): T[] {
+  const near = allies.filter((a) => a.alive && Math.abs(a.col - e.col) <= side)
+  const rear = Math.max(...near.map((a) => a.y))
+  return near.filter((a) => a.y === rear)
+}
+
 // ---- 병과 연계(docs/V2-DESIGN.md §6.3) ----
 const BRANCH_KEYS = Object.keys(BRANCHES) as Branch[]
 export const branchOf = (card: SoldierKey): Branch => BRANCH_KEYS.find((b) => (BRANCHES[b].cards as readonly CardKey[]).includes(card))!
@@ -1168,9 +1202,9 @@ export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: nu
   return best ? { name: best.name ?? CARDS[best.card].name, card: best.card, kills: best.kills ?? 0 } : undefined
 }
 
-// 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
-export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; supply: number }): string =>
-  `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
+// 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, tanks: 전차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
+export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; tanks?: number; supply: number }): string =>
+  `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}${r.tanks ? ` · 전차 ${r.tanks > 1 ? `${r.tanks}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
 
 // 전투 중 끝 알림. downs: 배치한 병사와 복귀까지 남은 초(서 있으면 0), left: 다 나온 뒤 남은 적 수(아직 나오는 중이면 0)
 export function waveNotice(s: { downs: readonly { name: string; left: number }[]; left: number }): string {

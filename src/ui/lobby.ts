@@ -13,6 +13,7 @@ import { hapticImpact, hapticSelection } from '../platform'
 import { nextUnlock } from '../rules'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { eliteHow, eliteSlot, eliteStage, usableElites } from './elite'
+import { endingFirst } from './ending'
 import { frontMapBody } from './front-map'
 import { levelBadge, trainable, trainTo } from './growth'
 import { itemSvg } from './locker'
@@ -396,6 +397,7 @@ export async function showLobby(): Promise<void> {
     else if (step === 'map') openMap()
     else openPanel(step as PanelKind)
   }
+  endingFirst(() => playBgm('bgm_lobby')) // 전쟁을 끝낸 사람은 전역부터 한다
 }
 
 // 생활관 그림을 다 받은 뒤 WalkScene이 부른다. 받는 중에 훈련으로 넘어가면 같은 그림을 두 번 받는다
@@ -557,7 +559,7 @@ function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
   row.append(el('span', 'lobby-record-label', '최고 기록'), el('span', 'lobby-record-val', `웨이브 ${currentSave.bestWave}`))
-  const notice = el('p', 'lobby-panel-note', `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
+  const notice = el('p', 'lobby-panel-note', currentSave.discharged ? '[당직] 전쟁은 끝났다. 지난 전선은 훈련으로 다시 설 수 있다.' : `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
   const map = el('button', 'mil-btn action-go lobby-map-btn', '전선 지도') as HTMLButtonElement
   map.type = 'button'
   map.addEventListener('click', () => openMap())
@@ -650,7 +652,7 @@ function adminBody(): HTMLElement {
 // PX: 유공으로 관물대에 놓을 물건을 산다. 사고 나면 그 자리에서 다시 그린다
 function pxBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
-  const paint = (said = '관물대에 놓을 물건입니다. 싸우는 힘은 달라지지 않습니다.'): void => {
+  const paint = (said = '유공으로 물건을 사거나, 병과 도감에서 병사를 교육합니다. 물건은 싸우는 힘을 바꾸지 않습니다.'): void => {
     const merit = meritOf(currentSave)
     const purse = el('div', 'lobby-record-row')
     purse.append(el('span', 'lobby-record-label', '가진 유공'), el('span', 'lobby-record-val', String(merit)))

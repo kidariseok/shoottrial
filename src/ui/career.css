@@ -46,7 +46,7 @@
 .go .days-new { width: var(--to); }
 .days-foot { display: flex; align-items: center; justify-content: space-between; font-size: 13px; color: var(--text-cream); }
 .days-merit { padding: 2px 9px; border: 1px solid var(--gold); border-radius: 999px; background: #2a2413; color: var(--gold-bright); font-weight: 800; }
-.days-still { margin-top: 6px; font-size: 13px; line-height: 1.45; word-break: keep-all; color: #d6cfb9; }
+.days-still, .days-spend { margin-top: 6px; font-size: 13px; line-height: 1.45; word-break: keep-all; color: #d6cfb9; }
 
 /* ---- 처음 있는 일 한 장 ---- */
 .result-moment {
