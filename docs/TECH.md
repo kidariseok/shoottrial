@@ -136,6 +136,8 @@ type Save = {
 - 정지 트리거: 앱 백그라운드(`platform.onPause`), 광고 show 직전
 - 재개는 앱이 돌아오고 광고가 끝났을 때만 한다. 그 뒤 첫 `pointerdown`에서 `sound.context.resume()`를 한 번 더 부른다.
 - 효과음은 동시에 8개까지만 재생한다.
+- **아이폰 앱에서 `fetch`로 받은 소리 파일은 `status`가 0이고 `ok`가 거짓이다.** 내용은 온전하다(Capacitor 8.5.3 `WebViewAssetHandler.swift`가 소리·영상 확장자에만 HTTP 상태를 붙이지 않는다. iOS 27.2 시뮬레이터에서 확인). `res.ok`만 보지 말고 `audio.ts`의 `arrived()`를 쓴다.
+- Web Audio만 쓰는 화면은 iOS에서 주변음(Ambient)으로 분류되어 **무음 모드에서 꺼진다**(WebKit `MediaSessionManagerCocoa.mm`). `navigator.audioSession.type = 'playback'`이면 재생(Playback) 분류로 바뀌는 것을 시뮬레이터에서 확인했다. 지금은 쓰지 않는다.
 
 ## 7. 보상형 광고 흐름
 
