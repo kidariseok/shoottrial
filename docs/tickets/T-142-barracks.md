@@ -27,6 +27,7 @@
 - `tests/talk.test.ts`
 - `tests/locker.test.ts`
 - `tests/ui.test.ts`
+- `tests/ios.test.ts`
 
 ## 허용 의존성
 

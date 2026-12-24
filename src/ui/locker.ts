@@ -35,7 +35,7 @@ export const ITEM_ART: Record<ItemId, string> = {
 
 const svg = (w: number, h: number, body: string, cls = ''): string =>
   `<svg class="${cls}" viewBox="0 0 ${w} ${h}" aria-hidden="true" stroke="${INK}" stroke-width="2.500" stroke-linejoin="round" stroke-linecap="round" fill="none">${body}</svg>`
-const itemSvg = (id: ItemId): string => (ITEMS[id].kind === 'photo' ? svg(70, 84, ITEM_ART[id]) : svg(64, 64, ITEM_ART[id]))
+export const itemSvg = (id: ItemId): string => (ITEMS[id].kind === 'photo' ? svg(70, 84, ITEM_ART[id]) : svg(64, 64, ITEM_ART[id]))
 
 // 계급장. 상단(Phaser)과 같은 표(RANK_LOOKS)로 그린다
 function rankArt(done: number): string {

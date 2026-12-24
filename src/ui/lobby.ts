@@ -1,13 +1,18 @@
 import { fetchAvailableAssets } from '../assets'
+import { elitesOf, frontOf, frontOpen, meritOf } from '../career'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
-import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
+import { CARDS, ROOKIE, SQUAD, UNLOCK, type CardKey } from '../data'
+import { ELITES, FRONTS, FRONT_UNLOCKS, type EliteId } from '../data-career'
+import { buyItem, ITEMS, ITEM_KEYS, ownsItem, priceOf } from '../data-locker'
 import { debug } from '../debug'
 import { loadRuns } from '../battle/persist'
-import { clock, notWonWith, RESULT_NAMES } from '../goals'
+import { clock, josa, notWonWith, RESULT_NAMES } from '../goals'
 import { WAVES } from '../stages'
 import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
-import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
+import { hapticImpact, hapticSelection } from '../platform'
 import { isRecommended, RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
+import { frontMapBody } from './front-map'
+import { itemSvg } from './locker'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -301,8 +306,25 @@ export function updateSave(change: (s: Save) => Save): void {
 }
 export const isPanelOpen = (): boolean => panelOpen
 
-// 출전 준비: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
+// 출전 준비: 걷는 화면 어디서나 같은 동작. 갈 수 있는 전선이 둘 이상이면 지도에서 먼저 고른다
 export function deploy(): void {
+  if (FRONTS.filter((_, i) => frontOpen(currentSave, i)).length > 1) openMap()
+  else pickSquad()
+}
+
+// 전선 지도. 갈 수 있는 전선을 고르면 적어 두고 편성으로 넘어간다
+function openMap(): void {
+  showPanel('전선 지도', frontMapBody(currentSave, (front) => {
+    updateSave((s) => ({ ...s, front }))
+    closePanel()
+    pickSquad()
+  }))
+}
+// 이번에 나갈 전선. 단추·출입구·방송이 이것에 맞춘다
+export const nowFront = (): (typeof FRONTS)[number] => FRONTS[frontOf(currentSave)]!
+
+// 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
+function pickSquad(): void {
   const unlocked = squadUnlocked()
   if (unlocked.length > SQUAD.size) openSquad(unlocked)
   else void launch(squadPool(unlocked, currentSave.squad))
@@ -349,9 +371,12 @@ export async function showLobby(): Promise<void> {
     debug.uiStep = undefined
     showSoldier(card as CardKey)
   }
-  if (debug.uiStep === 'squad') {
+  const step = debug.uiStep
+  if (step === 'squad' || step === 'map' || (step && step in PANELS)) {
     debug.uiStep = undefined // 전투에서 돌아올 때 다시 뜨지 않게 한 번만 연다
-    deploy()
+    if (step === 'squad') pickSquad()
+    else if (step === 'map') openMap()
+    else openPanel(step as PanelKind)
   }
 }
 
@@ -405,6 +430,41 @@ function cardIcon(card: CardKey): HTMLElement {
 // 도감과 출전 편성이 여는 병사 소개
 const showSoldier = (card: CardKey): void => soldierCard(card, { name: card === 'rifle' ? currentSave.name : undefined })
 
+// 정예 병과: 실력으로만 얻는다. 얻기 전에는 실루엣과 얻는 법을 보여 준다
+// 실루엣은 48×56 칸의 SVG다. 정예 그림이 생기면 이 표를 그림으로 바꾼다
+const ELITE_ART: Record<EliteId, string> = {
+  commando: '<path d="M14 18q0-12 10-12t10 12v5H14z"/><path d="M16 24h16v5l9 5 3 22H4l3-22 9-5z"/><path d="M4 42l38-14 2 5L7 48z"/><path d="M15 17h18v5H15z" class="lit"/>',
+  shingung: '<path d="M10 16q14-16 28 0l6 5H4z"/><path d="M16 22h16v7l8 5 4 22H6l3-20 7-7z"/><path d="M2 38L44 14l2 4L6 43z"/><path d="M20 22l12-7 2 4-12 7z"/><circle cx="35" cy="17" r="2.500" class="lit"/>',
+  k9: '<path d="M22 18L46 4l2 4-20 15z"/><path d="M8 20h24l4 13H4z"/><path d="M2 33h42l3 9-6 9H7l-6-9z"/><g class="lit"><circle cx="10" cy="44" r="3"/><circle cx="19" cy="44" r="3"/><circle cx="28" cy="44" r="3"/><circle cx="37" cy="44" r="3"/></g>',
+  ugv: '<path d="M20 4h3v12h-3zM12 16h20v8H12z"/><path d="M30 17h17v4H30z"/><path d="M6 26h34l4 9H2z"/><path d="M2 36h42q4 7-4 15H6q-8-8-4-15z"/><circle cx="17" cy="20" r="2.500" class="lit"/><path d="M8 43h30" class="lit line"/>',
+  heli: '<path d="M2 10h42v3H2zM22 12h4v7h-4z"/><path d="M8 28q0-10 15-10 13 0 14 8l11 1v4l-12 3q-4 7-14 7Q8 41 8 28z"/><path d="M45 18h3v13h-3zM12 46h24v3H12zM17 40h2v7h-2zM28 39h2v8h-2z"/><path d="M12 27q1-5 8-6v7h-8z" class="lit"/>',
+}
+function eliteBox(): HTMLElement {
+  const box = el('section', 'elite-box')
+  const mine = elitesOf(currentSave)
+  const head = el('div', 'elite-head')
+  head.append(el('strong', '', '정예 병과'), el('span', '', `${mine.length} / ${ELITES.length}`))
+  box.append(head, el('p', 'elite-note', '실력으로만 얻습니다. 전선을 지키고 증명하세요.'))
+  ELITES.forEach((e, i) => {
+    const got = mine.includes(e.id)
+    const row = el('div', `elite-row${got ? ' got' : ''}`)
+    row.setAttribute('data-elite', e.id)
+    const pic = el('div', 'elite-pic')
+    pic.innerHTML = `<svg viewBox="0 0 48 56" aria-hidden="true">${ELITE_ART[e.id]}</svg>`
+    const text = el('div', 'elite-text')
+    text.append(el('strong', '', e.name), el('p', '', e.lure), el('small', '', got ? (e.ready ? '증명 완료 · 편성할 수 있음' : '증명 완료 · 합류 준비 중') : `${FRONTS[i]!.name}에서 저지선 ${e.lines}개 이상 남기고 승리`))
+    row.append(pic, text)
+    box.append(row)
+  })
+  return box
+}
+
+// 이 병과가 어느 전선에서 열리는가
+export function unlockText(card: CardKey): string {
+  const front = FRONTS[FRONT_UNLOCKS.findIndex((list) => list.includes(card))]
+  return front ? `${front.name} ${UNLOCK.atWave}웨이브에서 해금` : '아직 열리지 않음'
+}
+
 function codexBody(): HTMLElement {
   const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
   const grid = el('div', 'lobby-codex-grid')
@@ -420,11 +480,13 @@ function codexBody(): HTMLElement {
     item.append(
       icon,
       el('div', 'lobby-codex-name', getCardName(cardKey)),
-      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : '웨이브 5 도달로 해금')
+      el('div', 'lobby-codex-sub', on ? '병사 소개 보기' : unlockText(cardKey))
     )
     grid.appendChild(item)
   }
-  return grid
+  const box = el('div', 'lobby-panel-stack')
+  box.append(eliteBox(), el('strong', 'codex-title', `병과 ${unlocked.size} / ${ALL_CARDS.length}`), grid)
+  return box
 }
 
 // 최근 다섯 판, 새 판이 위. 훈련은 판 기록에 남지 않는다
@@ -448,7 +510,10 @@ function boardBody(): HTMLElement {
   const box = el('div', 'lobby-panel-stack')
   const row = el('div', 'lobby-record-row')
   row.append(el('span', 'lobby-record-label', '최고 기록'), el('span', 'lobby-record-val', `웨이브 ${currentSave.bestWave}`))
-  const notice = el('p', 'lobby-panel-note', '[당직] 위병소에 적 침투 징후. 전 장병은 전투 투입 준비.')
+  const notice = el('p', 'lobby-panel-note', `[당직] ${nowFront().name}에 적 침투 징후. 전 장병은 전투 투입 준비.`)
+  const map = el('button', 'mil-btn action-go lobby-map-btn', '전선 지도') as HTMLButtonElement
+  map.type = 'button'
+  map.addEventListener('click', openMap)
   const rebrief = el('button', 'mil-btn lobby-rebrief-btn', '브리핑 다시 보기') as HTMLButtonElement
   rebrief.type = 'button'
   rebrief.addEventListener('click', () => {
@@ -458,7 +523,7 @@ function boardBody(): HTMLElement {
   const retrain = el('button', 'mil-btn lobby-rebrief-btn lobby-retrain-btn', '훈련 다시 하기') as HTMLButtonElement
   retrain.type = 'button'
   retrain.addEventListener('click', startTraining)
-  box.append(row, recentRuns(), notice, rebrief, retrain)
+  box.append(row, map, recentRuns(), notice, rebrief, retrain)
   return box
 }
 
@@ -535,39 +600,47 @@ function adminBody(): HTMLElement {
   return box
 }
 
-// ponytail: PX는 자리만. 광고 보고 카드 해금은 T-108이 이 패널의 버튼에 `watchAd`를 연결한다
+// PX: 유공으로 관물대에 놓을 물건을 산다. 사고 나면 그 자리에서 다시 그린다
 function pxBody(): HTMLElement {
-  const unlocked = new Set(mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw()))
-  const locked = ALL_CARDS.filter((c) => !unlocked.has(c))
   const box = el('div', 'lobby-panel-stack')
-  box.appendChild(
-    el(
-      'p',
-      'lobby-panel-note',
-      locked.length > 0 ? `아직 못 쓰는 병과: ${locked.map(getCardName).join(', ')}` : '모든 병과를 쓸 수 있다. 수고했다.'
-    )
-  )
-  if (!hasAds()) {
-    box.appendChild(
-      el(
-        'p',
-        'lobby-panel-note',
-        isNative()
-          ? '일반 플레이에서 웨이브 5에 도달하면 다음 병과를 해금합니다.'
-          : '웹 체험판은 일반 플레이에서 웨이브 5에 도달하면 다음 병과를 해금합니다.'
-      )
-    )
-  } else {
-    const btn = el('button', 'mil-btn action-go lobby-px-btn', '광고 보고 해금 (준비 중)') as HTMLButtonElement
-    btn.type = 'button'
-    btn.disabled = true
-    box.appendChild(btn)
+  const paint = (said = '관물대에 놓을 물건입니다. 싸우는 힘은 달라지지 않습니다.'): void => {
+    const merit = meritOf(currentSave)
+    const purse = el('div', 'lobby-record-row')
+    purse.append(el('span', 'lobby-record-label', '가진 유공'), el('span', 'lobby-record-val', String(merit)))
+    const shelf = el('div', 'px-shelf')
+    const goods = ITEM_KEYS.filter((id) => priceOf(id) !== null).sort((a, b) => priceOf(a)! - priceOf(b)!)
+    for (const id of goods) {
+      const price = priceOf(id)!
+      const mine = ownsItem(currentSave, id)
+      const row = el('div', 'px-row')
+      const pic = el('div', 'px-pic')
+      pic.innerHTML = itemSvg(id)
+      const text = el('div', 'px-text')
+      text.append(el('strong', '', ITEMS[id].name), el('p', '', ITEMS[id].about))
+      const buy = el('button', 'mil-btn px-buy', mine ? '가짐' : `유공 ${price}`) as HTMLButtonElement
+      buy.type = 'button'
+      buy.setAttribute('data-buy', id)
+      buy.disabled = mine || merit < price
+      buy.classList.toggle('action-go', !buy.disabled)
+      buy.addEventListener('click', () => {
+        updateSave((s) => buyItem(s, id))
+        playSfx('sfx_buy')
+        if (currentSave.settings.haptic) void hapticSelection()
+        paint(`${josa(ITEMS[id].name, '을', '를')} 샀습니다. 내 관물대에서 놓아 보세요.`)
+      })
+      row.append(pic, text, buy)
+      shelf.append(row)
+    }
+    const note = el('p', 'lobby-panel-note', said)
+    note.setAttribute('role', 'status')
+    box.replaceChildren(purse, note, shelf, el('p', 'lobby-panel-note px-how', '유공은 웨이브를 막아 내면 얻습니다. 처음 막은 웨이브에서 많이 받습니다.'))
   }
+  paint()
   return box
 }
 
 const PANELS: Record<PanelKind, { title: string; body: () => HTMLElement }> = {
-  codex: { title: '관물대 · 병과 도감', body: codexBody },
+  codex: { title: '병과 도감', body: codexBody },
   board: { title: '게시판', body: boardBody },
   admin: { title: '행정반 · 설정', body: adminBody },
   px: { title: 'PX', body: pxBody },

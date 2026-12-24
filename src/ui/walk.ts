@@ -14,7 +14,7 @@ import { goalLabel, nextGoal } from '../goals'
 import { openLocker } from './locker'
 import { hearLine, pickTalk, storyCount } from '../talk'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, nowFront, openPanel, squadUnlocked, updateSave, type PanelKind } from './lobby'
 import {
   loadAlarmFx,
   moveStep,
@@ -80,16 +80,16 @@ const L = {
     { x: 0.83, y: 0.84, w: 0.14, h: 0.12 }, // 출입구 오른쪽 청소 도구
   ] as Rect[],
   spots: [
-    { id: 'board', x: 0.44, y: 0.255, r: 95, marker: { x: 0.24, y: 0.14 }, title: '게시판', desc: '최고 기록·브리핑', kind: 'panel', panel: 'board' },
+    { id: 'board', x: 0.44, y: 0.255, r: 95, marker: { x: 0.24, y: 0.14 }, title: '게시판', desc: '전선 지도·전적·브리핑', kind: 'panel', panel: 'board' },
     { id: 'admin', x: 0.59, y: 0.255, r: 95, marker: { x: 0.57, y: 0.19 }, title: '행정반', desc: '설정·크레딧', kind: 'panel', panel: 'admin' },
     { id: 'codex', x: 0.15, y: 0.390, r: 62, marker: { x: 0.15, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-right', x: 0.84, y: 0.390, r: 62, marker: { x: 0.84, y: 0.390 }, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-left-mid', x: 0.15, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-right-mid', x: 0.84, y: 0.532, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'locker', x: 0.15, y: 0.687, r: 74, title: '내 관물대', desc: '훈장과 물건을 걸고 꾸미기', kind: 'locker' }, // 신병 침상 옆
+    { id: 'locker', x: 0.15, y: 0.687, r: 105, title: '내 관물대', desc: '훈장과 물건을 걸고 꾸미기', kind: 'locker' }, // 신병 침상 옆
     { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
-    { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '광고 보고 병과 해금', kind: 'panel', panel: 'px' },
-    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 출전 준비', kind: 'deploy' },
+    { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '유공으로 물건 사기', kind: 'panel', panel: 'px' },
+    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '', kind: 'deploy' },
     {
       id: 'lee',
       x: 206 / W,
@@ -114,11 +114,10 @@ const L = {
 }
 
 // 비상 방송(사용자 확정 문구). 6초마다 다음 줄
-const BROADCAST = [
-  '전 장병은 전투 투입하라. 위병소 방면 북방연합군 침투.',
-  '비상 소집. 전 장병은 즉시 방어 위치로.',
-  '현 시간부로 데프콘 2 발령. 위병소를 사수하라.',
-] as const
+const broadcast = (): readonly string[] => {
+  const { name, order } = nowFront()
+  return [`전 장병은 전투 투입하라. ${name} 방면 북방연합군 침투.`, '비상 소집. 전 장병은 즉시 방어 위치로.', `현 시간부로 데프콘 2 발령. ${order}.`]
+}
 const BROADCAST_MS = 6000
 const PULSE_MS = 2400 // 붉은 비상등 한 주기(광과민: 번쩍이지 않고 천천히)
 const PULSE_MAX = 0.16
@@ -345,7 +344,7 @@ export class WalkScene extends Scene {
       if (z.spot.kind === 'npc') continue
       const marker = z.spot.marker
       const x = marker ? marker.x * W : z.x
-      const y = Math.min(signMax, marker ? marker.y * MAP_H + this.offY : z.y)
+      const y = Math.min(signMax, Math.max(this.hudBottom + 76, marker ? marker.y * MAP_H + this.offY : z.y)) // 방송 띠에 가리지 않는다
       this.add.text(x, y, z.spot.title, { fontFamily: FONT, fontSize: '20px', color: '#f5dda0', backgroundColor: '#12191eee', padding: { x: 10, y: 5 } }).setOrigin(0.5).setDepth(20)
     }
   }
@@ -522,7 +521,7 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const pad = 22
     this.bubbleTitle.setText(talker?.name ?? s.title)
     this.bubbleRole.setText(talker?.role ?? '')
-    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.desc)
+    this.bubbleDesc.setWordWrapWidth(w - pad * 2, true).setText(talker ? this.lines[s.id as Talker]?.text ?? '' : s.kind === 'deploy' ? `${nowFront().name} 방면 · 출전 준비` : s.desc)
     this.bubbleFoot.setText(talker ? '눌러서 더 듣기' : '눌러서 열기')
     const heard = storyCount(getLobbySave(), 'park')
     this.bubbleCount.setText(s.id !== 'park' ? '' : heard < MEDAL_RULE.stories ? `들은 이야기 ${heard} / ${MEDAL_RULE.stories}` : `들은 이야기 ${heard}`)
@@ -562,7 +561,7 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const go = this.add.container(W - 110, bottomBase - 56).setDepth(960)
     go.add(this.add.rectangle(0, 0, 190, 84, 0x4a5a22).setStrokeStyle(4, 0xc9a24a))
     go.add(this.add.text(0, -12, '출전 준비', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
-    go.add(this.add.text(0, 22, '위병소 방어선으로', { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
+    go.add(this.add.text(0, 22, `${nowFront().name} 방면`, { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
     go.setSize(190, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && deploy())
   }
 
@@ -693,7 +692,7 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     const bar = this.add.container(0, this.hudBottom + barGap).setDepth(920)
     bar.add(this.add.rectangle(0, 0, W, 44, 0x10151a, 0.88).setOrigin(0, 0))
     bar.add(this.add.rectangle(0, 0, 6, 44, 0xe0412f).setOrigin(0, 0))
-    this.bcastText = this.add.text(20, 22, BROADCAST[0], { fontFamily: FONT, fontSize: '21px', color: '#ffb3a6' }).setOrigin(0, 0.5)
+    this.bcastText = this.add.text(20, 22, broadcast()[0]!, { fontFamily: FONT, fontSize: '21px', color: '#ffb3a6' }).setOrigin(0, 0.5)
     bar.add(this.bcastText)
     this.bcastIdx = 0
     this.bcastAt = 0
@@ -706,13 +705,13 @@ const name = this.add.text(12, -103, sanitizeRookieName(getLobbySave().name), { 
     if (this.bcastAt === 0) this.bcastAt = time
     if (time - this.bcastAt < BROADCAST_MS) return
     this.bcastAt = time
-    this.bcastIdx = nextLine(this.bcastIdx, BROADCAST)
+    this.bcastIdx = nextLine(this.bcastIdx, broadcast())
     this.tweens.add({
       targets: this.bcastText,
       alpha: 0,
       duration: 200,
       yoyo: true,
-      onYoyo: () => this.bcastText.setText(BROADCAST[this.bcastIdx] ?? ''),
+      onYoyo: () => this.bcastText.setText(broadcast()[this.bcastIdx] ?? ''),
     })
     playSfx('sfx_radio')
   }
