@@ -598,7 +598,7 @@ export type RunResult = 'win' | 'lose' | 'quit'
 export type LogEvent =
   | { e: 'run_start'; run: number }
   | { e: 'wave_clear'; wave: number; lines?: number; base_hp?: number; supply: number } // lines: 남은 저지선. base_hp는 저지선 규칙 전의 기록에만 있다
-  | { e: 'line_lost'; wave: number; col: number } // 저지선 하나를 잃음. col은 적이 뚫은 열(0부터). T-139 전의 기록에는 없다
+  | { e: 'line_lost'; wave: number; col: number; type?: EnemyType } // type: 뚫은 적. 저지선 하나를 잃음. col은 적이 뚫은 열(0부터). T-139 전의 기록에는 없다
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }
@@ -1102,3 +1102,22 @@ export function activeBranches(deployed: readonly CardKey[]): Branch[] {
   return BRANCH_KEYS.filter((b) => BRANCHES[b].cards.filter((c) => deployed.includes(c)).length >= BRANCH_MIN)
 }
 export const branchInterval = (card: CardKey, on: readonly Branch[]): number => (branchOf(card) === 'artillery' && on.includes('artillery') ? BRANCH_FX.interval : 1)
+
+// 가장 많이 쓰러뜨린 병사. 같으면 먼저 쓰러뜨리기 시작한 쪽
+export function aceOf(units: Iterable<{ name?: string; card: CardKey; kills?: number }>): { name: string; card: CardKey; kills: number } | undefined {
+  const best = [...units].reduce<{ name?: string; card: CardKey; kills?: number } | null>((a, u) => ((u.kills ?? 0) > (a?.kills ?? 0) ? u : a), null)
+  return best ? { name: best.name ?? CARDS[best.card].name, card: best.card, kills: best.kills ?? 0 } : undefined
+}
+
+// 웨이브를 막아 낸 뒤 배너 두 줄. bosses: 그 웨이브에 격파한 장갑차 수, lost: 그 웨이브에 잃은 저지선 수, supply: 정산으로 받은 보급
+export const waveReport = (r: { wave: number; kills: number; lost: number; bosses: number; supply: number }): string =>
+  `${r.wave}웨이브 사수${r.bosses > 0 ? ` · 장갑차 ${r.bosses > 1 ? `${r.bosses}대 ` : ''}격파` : ''}\n${r.kills}명 격퇴 · ${r.lost > 0 ? `저지선 ${r.lost}개 잃음` : '저지선 그대로'} · 보급 +${r.supply}`
+
+// 전투 중 끝 알림. downs: 배치한 병사와 복귀까지 남은 초(서 있으면 0), left: 다 나온 뒤 남은 적 수(아직 나오는 중이면 0)
+export function waveNotice(s: { downs: readonly { name: string; left: number }[]; left: number }): string {
+  if (s.downs.length > 0 && s.downs.every((d) => d.left > 0)) {
+    const first = s.downs.reduce((a, d) => (d.left < a.left ? d : a))
+    return `모두 부상 · ${Math.ceil(first.left)}초 뒤 ${first.name} 복귀`
+  }
+  return s.left > 0 ? `남은 적 ${s.left}명` : ''
+}

@@ -2,12 +2,13 @@ import { Scene, GameObjects, type Input, type Time } from 'phaser'
 import { ART, BATTLE_AUDIO, CARDS, CARD_KEYS, GRID, LAYOUT, RANKS, SPRITE_SCALE, UI, type CardKey } from '../data'
 import { playAt } from '../audio'
 import { debug, type DeckItem } from '../debug'
+import { createSky, type Sky } from './sky'
 import { addSprite, applyRankArt, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
 import { artKey, canDrag, copiesLeft, copiesOf, stackText, dropAllowed, dropOutcome, merge, mergeSpecialty, motionPhase, nearestEmpty, sellValue, squashY, unsquashY, type FlowPhase, type Spot } from '../rules'
 
 // rules.Unit 확장. 인물 이름은 이동·합성 때 그대로 물려받는다
-export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number }
+export type Unit = { card: CardKey; rank: number; name?: string; spec?: 'A' | 'B'; copies?: number; kills?: number } // kills: 이번 판에 쓰러뜨린 적. 겹치면 합친다
 export type MineToken = { anti: boolean; stun: boolean }
 export type Zone = 'deploy' | 'bench' | 'sell'
 export type BoardUnit = Spot & { unit: Unit }
@@ -35,6 +36,7 @@ export type Board = {
   toCell(x: number, y: number): { col: number; y: number }
   // LAYOUT 기준 y -> 월드 y(화면 내림 포함)
   worldY(baseY: number): number
+  sky: Sky // 웨이브마다 바뀌는 하늘빛
   // 배치 구역에 놓인 카드(대기석 제외)
   deployed(): { unit: Unit; col: number; row: number; view: GameObjects.Container }[]
   setPhase(phase: FlowPhase): void
@@ -76,6 +78,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
   const bg = hasArt('bg_gate')
   if (bg) scene.add.image(0, 0, 'bg_gate').setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  const sky = createSky(scene)
   const layer = scene.add.container(0, dy)
   const gfx = scene.add.graphics().setAlpha(bg ? ART.gridAlpha : 1)
   layer.add(gfx)
@@ -229,7 +232,9 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     if (!next) return done?.()
     const spec = mergeSpecialty(add, unit)
     const name = unit.name ?? add.name
-    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec }, done)
+    const kills = (unit.kills ?? 0) + (add.kills ?? 0)
+    if (next.rank > unit.rank) return promoteTo(target, { ...unit, ...next, name, spec, kills }, done)
+    unit.kills = kills
     unit.copies = next.copies
     unit.spec ??= spec
     popupAt(target, stackText(next.copies))
@@ -547,6 +552,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     move,
     dealDeck,
     toScreen,
+    sky,
     toCell,
     worldY,
     deployed,
@@ -559,6 +565,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
         const slot = active.getData('slot') as Slot
         scene.tweens.killTweensOf(active)
         active.setPosition(slot.x, slot.y).setDepth(0)
+        syncPlate(active) // 멈춘 동안에는 매 프레임 맞추지 않는다
       }
       active = null
       hover = null

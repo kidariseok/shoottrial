@@ -293,8 +293,10 @@ export const UI = {
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
     },
     bannerFlag: '대규모 적 접근!',
+    bannerFinal: '최종 방어전 · 장갑차', // 뒤에 대수가 붙는다
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
+    bannerBossDown: '장갑차 격파',
     bannerRevive: '긴급 부활 — 저지선 3개 복구',
     // ?scene=log 기록 화면(GDD §11). 열마다 쓰는 짧은 말은 별도 키로 둔다
     logTitle: '판 기록',
@@ -332,7 +334,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
+  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, warnLineW: 5, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
@@ -354,6 +356,8 @@ export const FX = {
   textPoolMax: 30, // 숨겨 둔 글자 전체 상한(글자마다 텍스처라 무한정 쌓지 않는다)
   autoLowFps: 40, // 이 프레임 속도 아래가 autoLowSec 이어지면 연출을 절반으로 낮춘다(세션 동안 유지)
   autoLowSec: 2,
+  noticeEverySec: 1, // 남은 적·모두 부상 배너를 다시 띄우는 간격(배너는 1.5초 뒤 꺼진다)
+  noticeHoldSec: 1.5, // 장갑차 격파 배너를 덮지 않는 시간
   autoLowGraceSec: 3, // 판 시작 직후 로딩 끊김은 세지 않는다
   lowScale: 0.5, // ?fx=low 일 때 개수 배율
   lowValue: 'low',
@@ -489,7 +493,7 @@ export const AIM_TIP = '조준하면 바로 누르세요. 공격이 끊깁니다
 // tips는 앞에서부터 보고 card가 이번 판 편성에 있는 첫 줄을 보여 준다(rules.guideTip). 마지막은 card 없이 명령만으로 할 수 있는 것이다
 export type GuideTip = { card?: CardKey; text: string }
 export const ENEMY_GUIDE: { sec: number; text: Record<EnemyType, { act: string; tips: readonly GuideTip[] }> } = {
-  sec: 12,
+  sec: 8, // 한 종류마다. 여럿이면 차례로 보여 준다
   text: {
     infantry: { act: '걸어오며 총을 쏜다.', tips: [{ card: 'rifle', text: '모래주머니 뒤에 소총수를 세우세요.' }, { text: '뭉쳐서 오면 수류탄을 던지세요.' }] },
     dog: { act: '빠르게 달려와 문다.', tips: [{ card: 'blower', text: '제설병을 맨 앞줄에 세워 밀어내세요.' }, { card: 'rifle', text: '소총수를 앞줄에 세우세요.' }, { text: '달려올 때 눌러서 집중 사격하세요.' }] },
@@ -530,6 +534,7 @@ export const BATTLE = {
   prepFirst: 30,
   prepNext: 20,
   settleSec: 1.5,
+  winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
   defcon1From: 7,
   defcon1AllyInterval: 0.8,
   defcon1SpawnGap: 0.7,

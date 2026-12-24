@@ -1,9 +1,9 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
 import { hudBottom, scoutStrip } from './scout'
-import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -20,7 +20,7 @@ import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
-import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies } from './units'
+import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, startWave, tickAllies, type Ally } from './units'
 
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
@@ -68,6 +68,7 @@ export class BattleScene extends Scene {
   public command = 0 // 지휘력(소수)
   public coaching: CoachId | null = null // 떠 있는 첫 판 안내
   private guideLeft = 0 // 처음 만나는 적 안내가 떠 있을 남은 실제 초
+  private guideQueue: EnemyType[] = [] // 아직 보여 주지 않은 종류
   private guideWave = 0 // 안내를 이미 살핀 웨이브
   private coachSlow = 0 // 안내 때문에 시간을 더 늦출 수 있는 실제 초
   // 훈련 한 판(V2-DESIGN §6.7). 단계는 TRAINING.steps의 번호이고, 넘어가는 조건은 rules.nextTraining이 정한다
@@ -95,6 +96,13 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  private showWin: (() => void) | null = null // 이긴 전장을 잠깐 보여 준 뒤 결과 창을 연다
+  private winLeft = 0
+  private noticeAt = 0 // 이 시각(전투 초)부터 끝 알림을 다시 띄운다
+  private noticeText = ''
+  private killsBefore = 0 // 이 웨이브가 시작될 때의 처치 수
+  private bossDowns = 0 // 이 웨이브에 격파한 장갑차. 저지선을 뚫고 사라진 것은 세지 않는다
+  private killers = new Set<Unit>() // 적을 쓰러뜨린 병사(판 것도 남긴다)
   private killTimes: number[] = [] // 연속 처치 연출용
   public selecting = false
   public buying = false
@@ -153,6 +161,8 @@ export class BattleScene extends Scene {
     this.trainMarks = null
     this.markClock = 0
     this.kills = 0
+    this.killers = new Set()
+    this.showWin = null
     this.result = null
     this.enemies = []
     this.plan = []
@@ -173,6 +183,7 @@ export class BattleScene extends Scene {
     this.command = COMMAND.start
     this.coaching = null
     this.guideLeft = 0
+    this.guideQueue = []
     this.guideWave = 0
     this.coachSlow = COACH.slowSec
     this.countered = false
@@ -475,6 +486,7 @@ export class BattleScene extends Scene {
     // 지뢰설치병 수·계급·시너지로 이번 준비 단계 토큰이 정해진다(MINE-01)
     this.waveRewarded = false
     this.dealMines()
+    this.board.sky.set(this.wave)
     this.prepLeft = this.wave === 1 ? BATTLE.prepFirst : BATTLE.prepNext
     if (this.training) {
       this.store.offers = [...TRAINING.offers]
@@ -760,12 +772,16 @@ export class BattleScene extends Scene {
     this.spawned = []
     this.clock = 0
     this.nextIdx = 0
+    this.killsBefore = this.kills
+    this.noticeAt = 0
+    this.noticeText = ''
+    this.bossDowns = 0
     if (this.wave === BATTLE.defcon1From && !WAVES[this.wave - 1]?.flag) {
       ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
       shake(this, 'heavy')
     } else {
       playSfx(BATTLE_AUDIO.waveStart)
-      if (WAVES[this.wave - 1]?.flag) ui.banner(UI.text.bannerFlag, 'flag')
+      if (WAVES[this.wave - 1]?.flag) ui.banner(this.wave === WAVES.length ? `${UI.text.bannerFinal} ${this.plan.filter((ev) => ev.type === 'boss').length}대` : UI.text.bannerFlag, 'flag')
     }
     this.syncShop()
   }
@@ -939,6 +955,7 @@ export class BattleScene extends Scene {
   }
 
   startSettle() {
+    const before = this.supply
     clearAlliedActions(this)
     this.clearWave()
     this.endSupport()
@@ -951,6 +968,8 @@ export class BattleScene extends Scene {
     this.settleLeft = BATTLE.settleSec
     // 이자는 정산 시점 보급 기준. 마지막 웨이브 승리는 이 함수를 거치지 않는다
     this.supply += income({ supply: this.supply, flag: WAVES[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
+    const lost = this.runEvents.filter((ev) => ev.e === 'line_lost' && ev.wave === this.wave).length
+    if (!this.training) ui.banner(waveReport({ wave: this.wave, kills: this.kills - this.killsBefore, lost, bosses: this.bossDowns, supply: this.supply - before }), 'info')
     this.syncShop()
   }
 
@@ -977,6 +996,10 @@ export class BattleScene extends Scene {
         promoteMotion(view, slot.unit.rank)
       }
       tickMotion(view, dt)
+    }
+    if (this.showWin && (this.winLeft -= real) <= 0) {
+      this.showWin()
+      this.showWin = null
     }
     if (this.result) return // 마지막 처치의 쓰러짐·페이드는 결과 화면에서도 끝낸다
     this.wallSec += real
@@ -1028,7 +1051,8 @@ export class BattleScene extends Scene {
     tickRockets(foes, dt)
     this.rockets = foes.rockets
     if (this.training && this.trainingId !== 'line') for (const e of reached) e.gone = true // 저지선은 그 단계에서만 쓴다
-    for (const { col, line } of breachLines(this.lineUsed, reached.filter((e) => !e.gone && e.hp > 0).map((e) => e.col))) this.sweepLine(col, line)
+    const through = reached.filter((e) => !e.gone && e.hp > 0)
+    for (const { col, line } of breachLines(this.lineUsed, through.map((e) => e.col))) this.sweepLine(col, line, through.find((e) => e.col === col)?.type)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
     tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
@@ -1043,6 +1067,10 @@ export class BattleScene extends Scene {
       }
       if (e.hp <= 0) {
         this.kills += 1
+        if (e.killer) {
+          e.killer.kills = (e.killer.kills ?? 0) + 1
+          this.killers.add(e.killer)
+        }
         this.command = gainCommand(this.command, 0, 1, this.mods)
         this.killTimes = [...this.killTimes.filter((s) => this.clock - s <= FX.streakSec), this.clock]
         if (this.killTimes.length >= FX.streakMin) streak(this, this.killTimes.length)
@@ -1051,6 +1079,11 @@ export class BattleScene extends Scene {
         if (e.vuln > 0) this.vulnKills += 1
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
         if (e.type === 'boss') {
+          this.bossDowns += 1
+          const of = this.plan.filter((ev) => ev.type === 'boss').length
+          this.noticeAt = this.clock + FX.noticeHoldSec
+          this.noticeText = '' // 다음 알림을 그때까지 미룬다
+          ui.banner(of > 1 ? `${UI.text.bannerBossDown} ${this.bossDowns}/${of}` : UI.text.bannerBossDown, 'info')
           playAt(BATTLE_AUDIO.bossDown, e.col)
           explosion(this, e.view.x, e.view.y) // 보스 처치: 큰 폭발 + 흔들림 + 히트스톱
           shake(this, 'heavy')
@@ -1070,11 +1103,24 @@ export class BattleScene extends Scene {
         this.clearWave()
         this.finish(true)
       } else this.startSettle()
-    }
+    } else this.tickNotice(allies)
+  }
+
+  // 웨이브의 끝: 모두 부상이면 가장 빠른 복귀까지 남은 초, 적이 다 나온 뒤에는 남은 적 수. 바뀌면 바로, 그대로면 배너가 꺼지기 전에 다시 띄운다
+  private tickNotice(allies: Ally[]) {
+    const text = waveNotice({
+      downs: allies.map((a) => ({ name: a.unit.name ?? CARDS[a.unit.card].name, left: a.combat.alive ? 0 : a.combat.downLeft })),
+      left: this.nextIdx >= this.plan.length ? this.enemies.length : 0,
+    })
+    if (this.clock < this.noticeAt && (text === this.noticeText || !this.noticeText)) return
+    this.noticeText = text
+    if (!text) return
+    this.noticeAt = this.clock + FX.noticeEverySec
+    ui.banner(text, 'info')
   }
 
   // 저지선 하나가 터져 col 열의 적을 모두 쓸어낸다. line은 쓴 저지선의 열(rules.breachLines)
-  private sweepLine(col: number, line: number) {
+  private sweepLine(col: number, line: number, type?: EnemyType) {
     for (const o of this.enemies) {
       if (o.col !== col || o.gone || o.hp <= 0) continue
       o.gone = true
@@ -1087,7 +1133,7 @@ export class BattleScene extends Scene {
     shake(this, 'heavy')
     if (debug.god) return
     this.lineUsed[line] = true
-    this.log({ e: 'line_lost', wave: this.wave, col })
+    this.log({ e: 'line_lost', wave: this.wave, col, type })
     // 방어선 띠 위, 쓴 저지선의 열 칸을 끈다
     const x = this.board.toScreen(line, 0).x
     const cy = lineY + LAYOUT.lineH / 2
@@ -1139,6 +1185,7 @@ export class BattleScene extends Scene {
     clearAlliedActions(this)
     this.cancelSelection()
     this.result = win ? 'win' : 'lose'
+    if (win) this.board.sky.set(WAVES.length + 1)
     this.syncLock()
     this.flushVulnKills() // 지는 웨이브의 취약 처치도 남긴다(이긴 판은 clearWave가 이미 비웠다)
     this.endSupport()
@@ -1158,14 +1205,17 @@ export class BattleScene extends Scene {
     this.syncShop()
     this.syncHud()
     ui.bindBattle(null)
-    ui.result(
-      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp },
+    const show = () => ui.result(
+      { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf(this.killers) },
       () => this.scene.restart(),
       () => {
         this.scene.stop()
         ui.lobby()
       },
     )
+    if (!win) return show()
+    this.winLeft = BATTLE.winHoldSec
+    this.showWin = show
   }
 
   // 첫 판 안내(훈련을 건너뛴 사람). 조준 끊기를 처음 가르치는 동안에만 시간을 늦춘다
@@ -1184,22 +1234,31 @@ export class BattleScene extends Scene {
   // 처음 만나는 적 안내(V2-DESIGN §6.6). 작전 카드 창이 떠 있으면 update가 멈춰 있어 고른 뒤에 뜬다
   private tickGuide(real: number) {
     if (this.training || this.inputBlocked()) return
-    if (this.phase === 'prep' && this.guideWave !== this.wave) {
+    // 첫 판 말풍선이 떠 있는 준비에서는 미룬다: 작은 화면에서는 둘이 함께 뜨면 앞줄 병사를 가린다. 본 것으로 적지 않아 다음 준비에 나온다
+    if (this.phase === 'prep' && this.guideWave !== this.wave && !this.coaching) {
       this.guideWave = this.wave
       const forced = new URLSearchParams(location.search).get('guide') === '1' // ?guide=1: 이미 본 적도 다시 안내한다
       const fresh = newEnemies(this.wave, forced ? [] : this.sv.seen)
       if (fresh.length === 0) return
-      this.guideLeft = ENEMY_GUIDE.sec
-      ui.enemyGuide(fresh.map((k) => ({
-        id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
-        img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
-      })), () => { this.guideLeft = 0 })
+      this.guideQueue = [...fresh]
+      this.nextGuide()
       this.sv.seen = [...new Set([...(this.sv.seen ?? []), ...fresh])]
       void save(this.sv).catch(() => {})
     }
     if (this.guideLeft <= 0) return
-    this.guideLeft = this.phase === 'prep' ? this.guideLeft - real : 0
-    if (this.guideLeft <= 0) ui.enemyGuide(null)
+    this.guideLeft -= real
+    if (this.phase !== 'prep') this.guideQueue = []
+    if (this.phase !== 'prep' || this.guideLeft <= 0) this.nextGuide()
+  }
+
+  // 한 종류씩 보여 준다. 누르면 다음 종류로 넘어가고, 남은 것이 없으면 닫는다
+  private nextGuide() {
+    const k = this.guideQueue.shift()
+    this.guideLeft = k ? ENEMY_GUIDE.sec : 0
+    ui.enemyGuide(k ? [{
+      id: k, name: ENEMIES[k].name, act: ENEMY_GUIDE.text[k].act, tip: guideTip(k, this.squad),
+      img: k === 'boss' ? 'boss_apc_hull' : artKey('enemy', k, 'move'),
+    }] : null, () => this.nextGuide())
   }
 
   // 조준 끊기를 가르치는 동안 시간을 늦춘다. 훈련은 시킨 일을 할 때까지 계속 늦춘다
@@ -1404,6 +1463,7 @@ export class BattleScene extends Scene {
       training: this.training ? { no: TRAINING.steps[this.step]?.no ?? 0, of: TRAINING.steps.at(-1)!.no } : undefined,
       orders: this.orders.map((id) => ({ id, name: ORDERS[id]?.name ?? id, tier: ORDERS[id]?.tier ?? 1 })),
       boss: this.bossHud(),
+      bosses: this.enemies.filter((e) => e.type === 'boss' && e.hp > 0 && !e.gone).map((e) => ({ col: e.col, hp: Math.ceil(e.hp), maxHp: e.maxHp })),
     }
     const key = JSON.stringify(h)
     if (key === this.hudKey) return

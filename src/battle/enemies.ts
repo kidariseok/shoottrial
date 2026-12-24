@@ -5,7 +5,7 @@ import { AUDIO } from '../data-audio'
 import { behindSandbag, blastThrough, commanded, commandHaste, engageRange, sapperArrived, sapperGoal, type Pos, rocketShare, aimStarts, coverFor, dist, hugsCover, suppressHit, suppressTick, type Suppression, enemyAttackStep, enemyAttackDamage, enemyDirectDamage, dotTick, motionPhase, artKey, engageTarget, inBlast, mineDamage, mineTriggered, pickDogLane, pushMult, waveHp, type LogEvent, type SpawnEvent } from '../rules'
 import { debug } from '../debug'
 import { addSprite, setupMotion, moveMotion, leanMotion, hasArt, hitSprite, playAct, anticipateMotion } from './art'
-import type { Board } from './board'
+import type { Board, Unit } from './board'
 import { comboText, dmgText, floatText, explosion, hitFlash, hitStop, laneFlash, shake, muzzle, snipeLine } from './fx'
 import { damageAlly, type Ally } from './units'
 import { absorb, blastCovers, rubble, sandbags, type Covers } from './cover'
@@ -36,6 +36,7 @@ export type Enemy = {
   plant: number // 폭파조가 폭약을 설치한 누적 초
   planted: boolean // 폭약을 이미 썼다(한 번뿐)
   held: number // 이번 출현에서 멈춰 쏜 누적 초(rules.pressRange)
+  killer?: Unit // 마지막 한 발을 쏜 병사
   gone: boolean // 저지선·방어선으로 제거됨(처치로 세지 않는다)
   view: GameObjects.Container
   bar: GameObjects.Graphics
@@ -113,9 +114,11 @@ export function spawnEnemy(scene: Scene, board: Board, ev: SpawnEvent, wave: num
 
 // 제거 판정은 호출한 쪽이 hp <= 0으로 거른다
 // 취약 중이면 피해가 커진다(damageTaken). 숫자도 늘어난 값을 보여 준다
-export function hurtEnemy(scene: Scene, e: Enemy, base: number): void {
+// by: 쏜 병사. 지뢰·K9·수류탄·지속 피해처럼 병사가 직접 쏘지 않은 것은 비워 둔다
+export function hurtEnemy(scene: Scene, e: Enemy, base: number, by?: Unit): void {
   if (base > 0 && e.hp > 0 && !e.gone) playAt(BATTLE_AUDIO.hit, e.col)
   const dmg = enemyDirectDamage(e.type, base, e.vuln)
+  if (by && e.hp > 0 && e.hp <= dmg) e.killer = by
   e.hp -= dmg
   if (!hitSprite(e.view)) hitFlash(scene, e.view.x, e.view.y, bodySize(e.type), bodySize(e.type))
   dmgText(scene, e.view.x, e.view.y, dmg)

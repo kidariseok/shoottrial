@@ -58,7 +58,8 @@ function showWarn(g: Gas, scene: Scene, board: Board, d: GasDrop): void {
   const r = scene.add
     .rectangle((a.x + b.x) / 2, (a.y + b.y) / 2, side, side, UI.colors.gasWarn, UI.gas.warnAlpha)
     .setDepth(UI.fx.fxDepth)
-  scene.tweens.add({ targets: r, alpha: 0, duration: UI.gas.blinkMs, yoyo: true, repeat: -1 })
+  r.setStrokeStyle(UI.gas.warnLineW, UI.colors.gasWarn, 1)
+  scene.tweens.add({ targets: r, fillAlpha: 0, duration: UI.gas.blinkMs, yoyo: true, repeat: -1 })
   g.warns.push(r)
 }
 
