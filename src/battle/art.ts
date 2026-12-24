@@ -110,9 +110,9 @@ export function tickHit(view: GameObjects.Container, dt: number): void {
 }
 
 // 이펙트 그림 1회(반복 키면 계속) 재생. 그림이 없으면 false를 돌려 도형 경로가 이어지게 한다
-export function playFx(scene: Scene, key: string, x: number, y: number, scale = 1): boolean {
+export function playFx(scene: Scene, key: string, x: number, y: number, scale = 1, alpha = 1): boolean {
   if (!hasArt(key)) return false
-  const s = scene.add.sprite(x, y, key, 0).setDepth(UI.fx.fxDepth).setScale(scale)
+  const s = scene.add.sprite(x, y, key, 0).setDepth(UI.fx.fxDepth).setScale(scale).setAlpha(alpha)
   s.play(key)
   if (!artLoops(key)) s.once('animationcomplete', () => s.destroy())
   return true
@@ -223,7 +223,16 @@ export function restoreMotion(view: GameObjects.Container): void {
   view.setAlpha(1)
 }
 
+// 이름표를 카드 자리에 맞춘다. 끄는 동안에는 끌리는 카드보다도 위다. 투명도는 따르지 않는다(부상 중에도 글자가 읽힌다)
+export function syncPlate(view: GameObjects.Container): void {
+  const plate = view.data?.get('plate') as GameObjects.Container | undefined
+  plate?.setPosition(view.x, view.y).setScale(view.scaleX).setDepth(Math.max(UI.fx.labelDepth, view.depth + 0.5))
+}
+// 이름표에 붙일 것을 넣는 곳. 이름표가 없는 카드면 카드 자신
+export const plateOf = (view: GameObjects.Container) => (view.data?.get('plate') as GameObjects.Container | undefined) ?? view
+
 export function tickMotion(view: GameObjects.Container, dt: number): void {
+  syncPlate(view)
   tickHit(view, dt)
   const quoteLeft = (view.getData('quoteLeft') as number | undefined) ?? 0
   if (quoteLeft > 0) {
@@ -337,7 +346,7 @@ export function applyRankArt(view: GameObjects.Container, card: string, rank: nu
     const title = view.scene.add.text(t.x, t.y, p.veteran, {
       fontFamily: UI.text.fontFamily, fontSize: `${t.fontPx}px`, fontStyle: 'bold', color: t.color, stroke: t.stroke, strokeThickness: t.strokeW,
     }).setOrigin(0.5)
-    view.add(title)
+    plateOf(view).add(title)
     view.setData('rankTitle', title)
   }
 }

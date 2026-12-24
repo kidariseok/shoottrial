@@ -3,7 +3,7 @@ import { COMMAND, COVER, CRIT_MULT, DOWN, ENGINEER, MG, PIN, V2_FX, type Mods, A
 import { playAt } from '../audio'
 import { activeBranches, behindSandbag, branchInterval, engineerReach, engineerRebuildSec, engineerRepair, engineerTarget, mgDamage, suppressAmount, coverFor, focusTarget, hunterTarget, downSec, orderMods, medicTreatment, medicReviveHp, medicUses, medicProtection, medicDamageMult, mortarRadius, mortarDelay, mortarShotOffsets, mortarTarget, mortarHits, antitankDamage, antitankStun, signalIntervalMult, attackRange, rifleDamage, sniperWidth, blowerTaunt, blowerVuln, cookHealing, allyDamageTaken, allyY, artKey, blowerCone, blowerRange, chemDamageMult, cookReach, dist, gasHits, interval, knockback, onRay, pickTarget, sniperDamage, stats, synergyTier, withinReach, type Chem } from '../rules'
 import type { Board, Unit } from './board'
-import { anticipateMotion, downMotion, hitSprite, playAct, restoreMotion } from './art'
+import { anticipateMotion, plateOf, downMotion, hitSprite, playAct, restoreMotion } from './art'
 import { hurtEnemy, suppress, type Enemy } from './enemies'
 import { absorb, blastCovers, rebuildCover, repairCover, rubble, sandbags, type Cover, type Covers } from './cover'
 import { bullet, critText, lob, missile, scorch } from './fx-v2'
@@ -75,7 +75,7 @@ function drawBar(ally: Ally): void {
   let bar = ally.view.getData('bar') as GameObjects.Graphics | undefined
   if (!bar) {
     bar = ally.view.scene.add.graphics()
-    ally.view.add(bar)
+    plateOf(ally.view).add(bar)
     ally.view.setData('bar', bar)
   }
   const { hp, maxHp } = ally.combat
@@ -96,11 +96,11 @@ function drawDown(ally: Ally): void {
     ally.view.setData('downText', undefined)
     return
   }
-  const { color, fontPx, dy } = V2_FX.down
-  const str = String(Math.ceil(ally.combat.downLeft))
+  const { text, unit, color, background, padding, fontPx, dy } = V2_FX.down
+  const str = `${text} ${Math.ceil(ally.combat.downLeft)}${unit}`
   if (!label) {
-    label = ally.view.scene.add.text(0, dy, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color }).setOrigin(0.5)
-    ally.view.add(label)
+    label = ally.view.scene.add.text(0, dy, str, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, backgroundColor: background, padding }).setOrigin(0.5)
+    plateOf(ally.view).add(label)
     ally.view.setData('downText', label)
   } else if (label.text !== str) label.setText(str)
 }
@@ -113,7 +113,7 @@ function drawPinned(ally: Ally): void {
     if (!on) return
     const { text, color, fontPx, dy } = V2_FX.pinned
     label = ally.view.scene.add.text(0, dy, text, { fontFamily: UI.text.fontFamily, fontSize: `${fontPx}px`, color, backgroundColor: RANK_VISUAL.bubble.background }).setOrigin(0.5)
-    ally.view.add(label)
+    plateOf(ally.view).add(label)
     ally.view.setData('pinText', label)
   }
   label.setVisible(on)

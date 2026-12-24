@@ -510,6 +510,17 @@ export function laneFlash(scene: Scene, x: number, topY: number, bottomY: number
   scene.tweens.add({ targets: r, alpha: 0, duration: UI.fx.laneFlashMs, onComplete: () => r.destroy() })
 }
 
+// 저지선을 잃은 순간: 뚫린 열의 방어선 칸이 한 번 빛난다. 다른 열의 저지선을 대신 썼으면 두 칸을 잇는 선이 잠깐 남는다
+export function lineBreach(scene: Scene, x: number, lineX: number, y: number): void {
+  const { ms, alpha, linkMs, linkH, dot } = UI.fx.lineBreach
+  const color = UI.colors.lineBreach
+  const fade = (o: GameObjects.Shape, duration: number) => scene.tweens.add({ targets: o.setDepth(UI.fx.fxDepth).setAlpha(alpha), alpha: 0, duration, ease: 'Quad.easeIn', onComplete: () => o.destroy() })
+  fade(scene.add.rectangle(x, y, LAYOUT.cell, LAYOUT.lineH, color), ms)
+  if (lineX === x) return
+  fade(scene.add.rectangle((x + lineX) / 2, y, Math.abs(lineX - x), linkH, color), linkMs)
+  fade(scene.add.circle(lineX, y, dot, color), linkMs)
+}
+
 export function shake(scene: Scene, kind: 'light' | 'heavy'): void {
   const { ms, intensity } = UI.shake[kind]
   scene.cameras.main.shake(ms, intensity)
@@ -650,8 +661,8 @@ export function reviveFlash(scene: Scene, x: number, y: number, w: number, h: nu
 
 // 폭발(지뢰·K9 포격·RPG): 중심 번쩍임 + 충격파 고리 + 불꽃·파편·연기. 그림 이펙트가 있으면 그 위에 얹는다. 피 표현 없음
 // scale: 파티클 배율(한꺼번에 여러 곳이 터질 때 줄인다). art: 그림 폭발을 얹을지(여럿이 터질 땐 일부만)
-export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true): void {
-  if (art) playFx(scene, 'fx_explosion', x, y)
+export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true, alpha = 1): void {
+  if (art) playFx(scene, 'fx_explosion', x, y, 1, alpha)
   const flash = flashOk(scene)
   if (flash) glowFlash(scene, x, y, FX.ring.flash)
   ring(scene, x, y, FX.ring.blast)

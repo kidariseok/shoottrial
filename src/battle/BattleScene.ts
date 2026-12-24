@@ -2,7 +2,7 @@ import { Scene, type GameObjects, type Input } from 'phaser'
 import { TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -14,7 +14,7 @@ import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, su
 import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, howitzer, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
-import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
+import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
@@ -348,8 +348,7 @@ export class BattleScene extends Scene {
     this.input.on('pointerdown', (p: Input.Pointer) => {
       if (this.inputBlocked()) return
       if (this.picking > 0) return this.pickColumn(colAt(p.worldX))
-      const top = this.board.toScreen(0, 0)
-      const at = { col: (p.worldX - top.x) / LAYOUT.cell, y: (p.worldY - top.y) / LAYOUT.cell }
+      const at = this.board.toCell(p.worldX, p.worldY)
       if (this.aiming === 'grenade') return this.throwGrenade(at.col, at.y)
       if (this.aiming === 'build') return this.build(Math.round(at.col), Math.floor(at.y - GRID.deployTop))
       if (this.phase === 'fight') this.focusAt(at.col, at.y)
@@ -529,10 +528,11 @@ export class BattleScene extends Scene {
     return true
   }
 
-  // 누른 자리에서 가장 가까운 적을 집중 사격 표적으로 삼는다
+  // 누른 자리의 적을 집중 사격 표적으로 삼는다. 붉은 고리(조준 중)가 먼저다
   focusAt(col: number, y: number) {
-    const near = this.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => ({ e, d: dist({ col, y }, e) })).filter((x) => x.d <= COMMAND.focusPick).sort((p, q) => p.d - q.d)[0]
-    if (near) this.focusEnemy(near.e)
+    const foes = this.enemies.filter((e) => e.hp > 0 && !e.gone)
+    const i = pickFocus({ col, y }, foes.map((e) => ({ col: e.col, y: e.y, aiming: !!e.aim })), COMMAND.focusPick)
+    if (i !== null) this.focusEnemy(foes[i]!)
   }
 
   focusEnemy(e: Enemy) {
@@ -1009,13 +1009,17 @@ export class BattleScene extends Scene {
     shake(this, 'heavy')
     if (debug.god) return
     this.lineUsed[line] = true
-    // 방어선 띠 위, 쓴 저지선의 열 칸에 소진 표시
+    this.log({ e: 'line_lost', wave: this.wave, col })
+    // 방어선 띠 위, 쓴 저지선의 열 칸을 끈다
     const x = this.board.toScreen(line, 0).x
     const cy = lineY + LAYOUT.lineH / 2
+    const { r, w } = UI.fx.lineCross
     this.lineMarks[line] = [
       this.add.rectangle(x, cy, LAYOUT.cell - UI.fx.lineUsedInset * 2, LAYOUT.lineH, UI.colors.lineUsed),
-      this.add.text(x, cy, UI.text.lineUsed, { fontFamily: UI.text.fontFamily, fontSize: `${UI.fx.lineUsedPx}px`, color: UI.text.color }).setOrigin(0.5),
+      this.add.graphics({ x, y: cy }).lineStyle(w, UI.colors.lineCross).lineBetween(-r, -r, r, r).lineBetween(-r, r, r, -r),
     ]
+    this.board.showLineLabel(false)
+    lineBreach(this, top.x, x, cy)
   }
 
   // 저지선을 모두 씀: 판당 한 번 부활을 묻는다. 묻는 동안 전투와 트윈이 멈춘다
@@ -1044,6 +1048,7 @@ export class BattleScene extends Scene {
       for (const o of this.lineMarks[col] ?? []) o.destroy()
       this.lineMarks[col] = []
     }
+    this.board.showLineLabel(!this.lineUsed.some(Boolean))
     this.modal = false
     this.tweens.resumeAll()
     this.syncLock()

@@ -187,6 +187,7 @@ export const ROOKIE: { card: CardKey; name: string; col: number; row: number } =
 
 // board.ts가 쓰는 화면 상수. 숫자 색은 Graphics·카메라 배경용, 글자 색은 CSS 문자열이다
 export const UI = {
+  entryLift: 128, // 짧은 화면에서 진입로 맨 위(y 0)를 내려 그리는 논리 px. 화면이 그만큼 길면 0이 된다
   shopScroll: 250, // 준비 단계에 상점이 대기석을 가리지 않게 카메라를 올리는 한도(논리 px)
   colors: {
     bg: 0x141c26,
@@ -202,7 +203,9 @@ export const UI = {
     hlHover: 0xffffff, // 손가락 아래 칸 윤곽
     hitFlash: 0xffffff, // 피격 번쩍임(붉은색 금지)
     laneFlash: 0xbfe6ff, // 최후 저지선 열 섬광(밝은 청백색)
-    lineUsed: 0x5a5a4a, // 쓴 최후 저지선 표시(방어선 띠 위, 노란 띠보다 어두운 회황색)
+    lineUsed: 0x1b2026, // 꺼진 저지선(방어선 띠 위의 어두운 칸)
+    lineCross: 0x8d8f86, // 꺼진 저지선의 ×
+    lineBreach: 0xfff3c4, // 방금 뚫린 열과, 저지선을 대신 내준 열까지 잇는 표시
     tracer: 0xffe066, // 아군 탄 궤적
     snipe: 0xffffff, // 저격 흰 선
     wind: 0xbfe6ff, // 송풍 파동(청백색)
@@ -238,11 +241,14 @@ export const UI = {
     fallSink: 12, // 쓰러지며 가라앉는 높이
     laneFlashMs: 200,
     laneFlashAlpha: 0.7,
+    allyBlastAlpha: 0.6, // 우리 칸에 떨어진 폭발 그림(크기·흔들림·빛은 그대로)
     fallenAlpha: 0.35, // 쓰러진 아군 카드 알파
+    labelDepth: 60, // 아군 이름·체력·계급. 폭발·불·가스·조준 원(최대 51)보다 위, 큰 글자(FX2.depth.text 61)보다 아래
     enemyDepth: 10, // 카드(0)보다 위, fx(fxDepth)보다 아래
     spawnFadeMs: 300, // 적이 나타날 때 알파 0 -> 1
-    lineUsedPx: 22, // 소진 표시 글자 크기
-    lineUsedInset: 8, // 소진 표시 사각형 좌우 여백(한쪽)
+    lineUsedInset: 4, // 꺼진 칸의 좌우 여백(한쪽)
+    lineCross: { r: 11, w: 5 }, // 꺼진 칸 가운데 ×의 반지름과 굵기
+    lineBreach: { ms: 900, alpha: 0.95, linkMs: 1300, linkH: 10, dot: 13 }, // 뚫린 칸이 한 번 빛나고, 대신 쓴 칸까지 선이 이어졌다 사라진다
     msPerSec: 1000, // 초 -> 밀리초(연출 시차 변환)
     muzzleDy: 56, // 총구 위치: 카드 중심에서 위로
     tracerW: 4, // 탄 궤적 굵기
@@ -274,7 +280,6 @@ export const UI = {
     healColor: '#66ff99', // 회복 숫자(초록)
     labelColor: '#cfd8dc',
     lineLabelColor: '#2b2b2b', // 노란 방어선 띠 위 라벨(밝은 라벨색은 안 읽힌다)
-    lineUsed: '저지선 소진',
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
     bannerIntro: '적 침투 — 병력을 배치하라',
@@ -315,7 +320,7 @@ export const UI = {
     logTimes: '회',
   },
   // 카드 도형 치수. LAYOUT.cell 기준 좌표이며 카드 중심이 원점이다. rank는 계급 작대기 묶음
-  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
+  card: { inset: 10, initialPx: 64, namePx: 22, nameY: 44, nameStroke: '#141c26', nameStrokeW: 5, rankX: 40, rankY: -40, rankW: 28, rankH: 6, rankGap: 4 },
   // 카드 위 체력바. 카드 중심 기준 좌표, lowRatio 이하면 low 색
   bar: { w: 80, h: 10, y: -56, bg: 0x141c26, ok: 0x66ff99, low: 0xffe066, lowRatio: 0.4 },
   // 카메라 흔들림(ms, 세기)
@@ -327,7 +332,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
+  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
@@ -804,15 +809,15 @@ export const TRAINING = {
 }
 
 export const V2_FX = {
-  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
+  aim: { color: 0xff5a3c, fill: 0.06, line: 1, lineW: 5, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },
   rubble: { color: 0x6d6a66, edge: 0x3a3836, w: 104, h: 34, dy: 0 },
   bar: { w: 72, h: 5, gap: 22 },
   rebuild: { color: 0x9fe0ff, alpha: 0.7 }, // 공병이 다시 세우는 모래주머니의 진행 막대
-  down: { color: '#ffb4a0', fontPx: 22, dy: -6 },
+  down: { text: '복귀', unit: '초', color: '#ffe9a8', background: '#141c26', padding: { x: 6, y: 3 }, fontPx: 24, dy: -4 },
   suppressed: { color: 0x7fd4ff, w: 18, gap: 26 },
-  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 26 }, // 기관총조에 사격이 늦춰진 아군
+  pinned: { text: '묶임', color: '#ffc46b', fontPx: 22, dy: 14 }, // 기관총조에 사격이 늦춰진 아군
   command: { color: 0xb79cff, fill: 0.07, line: 0.6, lineW: 3, markW: 18, markH: 12, dy: 10, text: '지휘 공백!', textColor: '#d9c8ff' }, // 지휘관의 범위와 빨라진 적
 }
