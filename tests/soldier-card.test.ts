@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ABILITY, CARD_KEYS, CARDS, LAYOUT, NEW_CARDS, SOLDIER_INTRO } from '../src/data'
-import { rankPerks, reachCells, unitInfoRows } from '../src/rules'
+import { rankPerks, reachCells, supportGrant, unitInfoRows } from '../src/rules'
 
 const on = (cells: boolean[][]) => cells.flat().filter(Boolean).length
 
@@ -11,7 +11,7 @@ describe('병사 소개(V2-DESIGN §6.7)', () => {
       const { does, good, spot, row } = SOLDIER_INTRO[card]
       for (const text of [does, good, spot]) {
         expect(text.length).toBeGreaterThan(0)
-        expect(text).not.toMatch(/\d/)
+        expect(text).not.toMatch(/(?<!K)\d/)
       }
       expect(row).toBeGreaterThanOrEqual(0)
       expect(row).toBeLessThan(LAYOUT.deployRows)
@@ -48,5 +48,16 @@ describe('병사 소개(V2-DESIGN §6.7)', () => {
       expect(rankPerks(card).sergeant).not.toMatch(/undefined|NaN/)
     }
     expect(rankPerks('chem').sergeant).toBe('인접 아군 직접 공격 +15%')
+  })
+})
+
+describe('소개에 적은 규칙이 실제 값과 같다 (T-140)', () => {
+  it('박격포병의 두 칸, 통신병의 판에 한 번 K9 포격', () => {
+    expect(SOLDIER_INTRO.mortar.does).toContain('두 칸보다 가까운 적은 못 쏩니다')
+    expect(NEW_CARDS.mortar.minRange).toBe(2)
+    const signal = [{ rank: 1, col: 0, row: 0 }]
+    const first = supportGrant([], signal)
+    expect(first.bonus).toBe(1)
+    expect(supportGrant(first.sources, signal).bonus).toBe(0)
   })
 })

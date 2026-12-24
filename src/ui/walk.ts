@@ -80,7 +80,7 @@ const L = {
     { id: 'codex-left-low', x: 0.15, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'codex-right-low', x: 0.84, y: 0.687, r: 62, title: '관물대', desc: '병과 도감', kind: 'panel', panel: 'codex' },
     { id: 'px', x: 0.61, y: 0.81, r: 80, marker: { x: 0.87, y: 0.77 }, title: 'PX', desc: '광고 보고 병과 해금', kind: 'panel', panel: 'px' },
-    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 전투 투입', kind: 'deploy' },
+    { id: 'door', x: 0.5, y: 0.94, r: 90, title: '출입구', desc: '위병소 방면 · 출전 준비', kind: 'deploy' },
     {
       id: 'lee',
       x: 206 / W,
@@ -446,7 +446,7 @@ export class WalkScene extends Scene {
     bg.setInteractive({ useHandCursor: true }).on('pointerup', () => this.activate())
   }
 
-  // 오른쪽 아래: "열기" 원 버튼(구역 앞에서만) + "전투 투입" 큰 버튼(어디서나, Safe Area 준수)
+  // 오른쪽 아래: "열기" 원 버튼(구역 앞에서만) + "출전 준비" 큰 버튼(어디서나, Safe Area 준수)
   private makeButtons(): void {
     const H = this.scale.height
     const bottomBase = H - this.safeBottom
@@ -466,12 +466,12 @@ export class WalkScene extends Scene {
 
     const go = this.add.container(W - 110, bottomBase - 56).setDepth(960)
     go.add(this.add.rectangle(0, 0, 190, 84, 0x4a5a22).setStrokeStyle(4, 0xc9a24a))
-    go.add(this.add.text(0, -12, '전투 투입', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
+    go.add(this.add.text(0, -12, '출전 준비', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
     go.add(this.add.text(0, 22, '위병소 방어선으로', { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
     go.setSize(190, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && deploy())
   }
 
-  // 왼쪽 아래: 다음 목표 하나와 진행 막대. "전투 투입" 버튼과 같은 높이다
+  // 왼쪽 아래: 다음 목표 하나와 진행 막대. "출전 준비" 버튼과 같은 높이다
   private makeGoal(bottomBase: number): void {
     const goal = nextGoal(getLobbySave(), squadUnlocked())
     const x = 16, w = 480, h = 84, pad = 14

@@ -2,7 +2,7 @@ import { Scene, type GameObjects, type Input } from 'phaser'
 import { TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -11,10 +11,11 @@ import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
-import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, settleCovers, type Covers } from './cover'
+import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { bossIntro, commandFx, finalBlow, howitzer, lob, scorch, streak } from './fx-v2'
 import { lowFpsStreak } from './budget'
 import { colBand, explosion, fall, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
+import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
 import { shopPool, squadPool } from '../squad'
@@ -495,7 +496,9 @@ export class BattleScene extends Scene {
 
   private showOrders() {
     const generation = this.runGeneration
-    ui.chooseOrder(this.orderOffers.map((id) => ({ id, ...ORDERS[id]! })), (id) => {
+    const units = collectAllies(this.board).map((a) => ({ ...a.unit, backRow: a.row === LAYOUT.deployRows - 1, covered: behindSandbag(sandbags(this.covers), a) }))
+    const now = { units, mods: this.mods, wave: this.wave, support: this.support, sandbags: sandbags(this.covers).length, branches: activeBranches(units.map((u) => u.card)) }
+    ui.chooseOrder(this.orderOffers.map((id) => ({ id, ...ORDERS[id]!, now: orderNow(id, now) ?? undefined })), (id) => {
       if (generation === this.runGeneration && !this.paused && !this.result) this.pickOrder(id)
     })
   }

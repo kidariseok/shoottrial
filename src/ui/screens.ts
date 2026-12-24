@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, CARD_KEYS, ECONOMY, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
+import { CARDS, CARD_KEYS, ECONOMY, ORDERS, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -145,6 +145,7 @@ interface UiRefs {
   bossVal: HTMLElement
   synergyRail: HTMLElement
   ordersEl: HTMLElement
+  orderTip: HTMLElement
   statusEl: HTMLElement
   gaugeEl: HTMLElement
   gaugeFill: HTMLElement
@@ -258,11 +259,16 @@ function ensureRefs(): UiRefs | null {
   const bossVal = el('span', '')
   bossEl.append(bossName, bossTrack, bossVal)
   const synergyRail = el('div', 'ui-synergy-rail')
-  const ordersEl = el('div', 'hud-orders')
+  const ordersEl = el('button', 'hud-orders')
+  ordersEl.type = 'button'
+  ordersEl.setAttribute('aria-label', '고른 작전 카드 보기')
+  const orderTip = el('div', 'order-tip hidden')
+  orderTip.setAttribute('role', 'status')
+  ordersEl.addEventListener('click', () => showOrderTip(orderTip.classList.contains('hidden')))
   const infoRow = el('div', 'hud-row-info hidden')
   infoRow.append(bossEl, synergyRail, ordersEl)
 
-  hudEl.append(rowTop, infoRow)
+  hudEl.append(rowTop, infoRow, orderTip)
 
   // 하단 상점 패널 (T-126: 2단 분리형 카드 데크 — 1단 조작바 + 2단 5장 카드 풀폭)
   const shopEl = document.createElement('div')
@@ -288,7 +294,9 @@ function ensureRefs(): UiRefs | null {
   const freeRerollBtn = document.createElement('button')
   freeRerollBtn.type = 'button'
   freeRerollBtn.className = 'mil-btn brass shop-btn-free-reroll'
-  freeRerollBtn.textContent = hasAds() ? '📺 무료' : isNative() ? '지원 무료' : '체험 무료'
+  const freeText = el('span', 'cmd-text')
+  freeText.append(el('span', 'cmd-label', '리롤'), el('span', 'cmd-sub', hasAds() ? '광고·무료' : '무료'))
+  freeRerollBtn.append(freeText)
   freeRerollBtn.addEventListener('click', () => {
     if (!currentCtl || freeRerollBtn.disabled) return
     freeRerollBtn.disabled = true
@@ -313,7 +321,7 @@ function ensureRefs(): UiRefs | null {
   const goBtn = document.createElement('button')
   goBtn.type = 'button'
   goBtn.className = 'mil-btn action-go shop-btn-go'
-  goBtn.textContent = '전투 투입!'
+  goBtn.textContent = '교전 시작'
 
   shopActions.append(shopActionsLeft, goBtn)
 
@@ -423,6 +431,7 @@ function ensureRefs(): UiRefs | null {
     bossVal,
     synergyRail,
     ordersEl,
+    orderTip,
     statusEl,
     gaugeEl,
     gaugeFill,
@@ -643,12 +652,33 @@ export function hud(h: Hud): void {
     r.synergyRail.append(chip)
   }
   r.ordersEl.replaceChildren()
+  r.ordersEl.classList.toggle('hidden', orders.length === 0)
+  showOrderTip(false)
   for (const o of orders) {
     const chip = el('span', `order-chip tier-${o.tier}`, o.name.slice(0, 1))
     chip.setAttribute('role', 'img')
     chip.setAttribute('aria-label', `작전 카드 ${o.name}`)
     r.ordersEl.append(chip)
   }
+}
+
+// 고른 작전 카드의 이름과 효과. 판을 멈추지 않고 잠깐 떴다가 사라진다. 전장을 누르는 데 방해되지 않는다
+const ORDER_TIP_MS = 6000
+let orderTipTimer: ReturnType<typeof setTimeout> | undefined
+function showOrderTip(open: boolean): void {
+  const tip = refs?.orderTip
+  if (!tip) return
+  clearTimeout(orderTipTimer)
+  tip.classList.toggle('hidden', !open)
+  if (!open) return
+  tip.classList.toggle('fight', lastHud?.phase === 'fight') // 전투 중에는 적이 나오는 위쪽 대신 비어 있는 대기석 자리에 띄운다
+  tip.replaceChildren()
+  for (const o of lastHud?.orders ?? []) {
+    const line = el('div', `order-tip-line tier-${o.tier}`)
+    line.append(el('strong', '', o.name), el('span', '', ORDERS[o.id]?.desc ?? ''))
+    tip.append(line)
+  }
+  orderTipTimer = setTimeout(() => showOrderTip(false), ORDER_TIP_MS)
 }
 
 export function shop(
@@ -1129,7 +1159,7 @@ export type BattleCtl = {
 }
 
 // v2 작전 카드 3장 중 1장 고르기. null이면 닫고 콜백을 버린다. 고르는 동안 게임시간은 A가 멈춘다
-export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3 }
+export type OrderOffer = { id: string; name: string; desc: string; style: string; tier: 1 | 2 | 3; now?: string } // now: 지금 편성에 얼마나 듣는지
 export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) => void): void {
   orderPick = undefined
   const r = ensureRefs()
@@ -1155,6 +1185,7 @@ export function chooseOrder(offers: OrderOffer[] | null, onPick?: (id: string) =
       el('span', 'order-tier', `${o.style} · ${ORDER_TIER_NAMES[o.tier]}`),
       el('span', 'order-desc', o.desc)
     )
+    if (o.now) btn.append(el('span', 'order-now', o.now))
     btn.addEventListener('click', () => {
       // 한 번만 처리한다. 이미 고른 창, 일시정지 중, 끝난 판의 버튼은 무시한다
       if (!onPick || orderPick !== onPick || !r.pauseBackdrop.classList.contains('hidden')) return

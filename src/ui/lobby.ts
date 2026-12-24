@@ -293,7 +293,7 @@ export async function afterBattle(change: (s: Save) => Save): Promise<void> {
 }
 export const isPanelOpen = (): boolean => panelOpen
 
-// 전투 투입: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
+// 출전 준비: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
 export function deploy(): void {
   const unlocked = squadUnlocked()
   if (unlocked.length > SQUAD.size) openSquad(unlocked)

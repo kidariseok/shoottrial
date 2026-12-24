@@ -322,6 +322,20 @@ describe('전투 화면 동작', () => {
     expect(hidden('ui-coach')).toBe(true)
   })
 
+  it('고른 작전 카드를 누르면 이름과 효과가 뜨고 다시 누르면 닫힌다', () => {
+    screens.bindBattle(v2())
+    screens.hud(FIGHT)
+    expect(hidden('hud-orders')).toBe(true)
+    screens.hud({ ...FIGHT, orders: [{ id: 'ap', name: '철갑탄 지급', tier: 1 }] })
+    expect([hidden('hud-orders'), hidden('order-tip')]).toEqual([false, true])
+    ui.one('hud-orders').click()
+    expect(hidden('order-tip')).toBe(false)
+    expect(ui.one('order-tip').textContent).toContain('철갑탄 지급')
+    expect(ui.one('order-tip').textContent).toContain('피해 +30%')
+    ui.one('hud-orders').click()
+    expect(hidden('order-tip')).toBe(true)
+  })
+
   it('결과 화면에 도달 웨이브·처치·활약이 나오고, 포기하면 활약을 말하지 않는다', () => {
     screens.bindBattle(v2())
     screens.hud(FIGHT)
