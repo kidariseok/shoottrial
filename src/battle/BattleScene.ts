@@ -1,6 +1,6 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
 import { hudBottom, scoutStrip } from './scout'
-import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
 import { aceOf, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
@@ -68,7 +68,7 @@ export class BattleScene extends Scene {
   public command = 0 // 지휘력(소수)
   public coaching: CoachId | null = null // 떠 있는 첫 판 안내
   private guideLeft = 0 // 처음 만나는 적 안내가 떠 있을 남은 실제 초
-  private guideQueue: ReturnType<typeof newEnemies> = [] // 아직 보여 주지 않은 종류
+  private guideQueue: EnemyType[] = [] // 아직 보여 주지 않은 종류
   private guideWave = 0 // 안내를 이미 살핀 웨이브
   private coachSlow = 0 // 안내 때문에 시간을 더 늦출 수 있는 실제 초
   // 훈련 한 판(V2-DESIGN §6.7). 단계는 TRAINING.steps의 번호이고, 넘어가는 조건은 rules.nextTraining이 정한다
@@ -1040,7 +1040,8 @@ export class BattleScene extends Scene {
     tickRockets(foes, dt)
     this.rockets = foes.rockets
     if (this.training && this.trainingId !== 'line') for (const e of reached) e.gone = true // 저지선은 그 단계에서만 쓴다
-    for (const { col, line } of breachLines(this.lineUsed, reached.filter((e) => !e.gone && e.hp > 0).map((e) => e.col))) this.sweepLine(col, line)
+    const through = reached.filter((e) => !e.gone && e.hp > 0)
+    for (const { col, line } of breachLines(this.lineUsed, through.map((e) => e.col))) this.sweepLine(col, line, through.find((e) => e.col === col)?.type)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
     tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand }, dt)
@@ -1091,7 +1092,7 @@ export class BattleScene extends Scene {
   }
 
   // 저지선 하나가 터져 col 열의 적을 모두 쓸어낸다. line은 쓴 저지선의 열(rules.breachLines)
-  private sweepLine(col: number, line: number) {
+  private sweepLine(col: number, line: number, type?: EnemyType) {
     for (const o of this.enemies) {
       if (o.col !== col || o.gone || o.hp <= 0) continue
       o.gone = true
@@ -1104,7 +1105,7 @@ export class BattleScene extends Scene {
     shake(this, 'heavy')
     if (debug.god) return
     this.lineUsed[line] = true
-    this.log({ e: 'line_lost', wave: this.wave, col })
+    this.log({ e: 'line_lost', wave: this.wave, col, type })
     // 방어선 띠 위, 쓴 저지선의 열 칸을 끈다
     const x = this.board.toScreen(line, 0).x
     const cy = lineY + LAYOUT.lineH / 2

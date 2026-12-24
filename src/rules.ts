@@ -598,7 +598,7 @@ export type RunResult = 'win' | 'lose' | 'quit'
 export type LogEvent =
   | { e: 'run_start'; run: number }
   | { e: 'wave_clear'; wave: number; lines?: number; base_hp?: number; supply: number } // lines: 남은 저지선. base_hp는 저지선 규칙 전의 기록에만 있다
-  | { e: 'line_lost'; wave: number; col: number } // 저지선 하나를 잃음. col은 적이 뚫은 열(0부터). T-139 전의 기록에는 없다
+  | { e: 'line_lost'; wave: number; col: number; type?: EnemyType } // type: 뚫은 적. 저지선 하나를 잃음. col은 적이 뚫은 열(0부터). T-139 전의 기록에는 없다
   | { e: 'run_end'; result: RunResult; wave: number; sec: number }
   | { e: 'card_buy'; card: CardKey; rank: number }
   | { e: 'merge'; card: CardKey; rank: number }
