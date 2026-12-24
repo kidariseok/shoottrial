@@ -279,7 +279,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 150, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth
+  gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
@@ -324,7 +324,7 @@ export const FX = {
     flash: { color: 0xffe9b0, from: 1.5, to: 4, ms: 200, alpha: 0.9 }, // 폭발 중심 번쩍임(부드러운 원)
   },
   // 취약 표식: 적 머리 위 붉은 아래 화살표. 남은 취약 시간이 blinkHz 단위로 켜졌다 꺼진다
-  vuln: { w: 24, h: 20, color: 0xd23c3c, blinkHz: 6, gap: 6 },
+  vuln: { w: 24, h: 20, color: 0xd23c3c, blinkHz: 3, gap: 6 }, // 켜짐·꺼짐 한 쌍이 2/3초라 2배속에서도 1초 3번
   // 도발 고리: 제설병 발밑 금색 고리가 천천히 맥동한다(카드 중심 기준 좌표)
   taunt: { y: 52, w: 96, h: 24, lineW: 4, color: 0xffe066, alpha: 0.9, scale: 1.25, ms: 700 },
   // 가스 칸 연기: 가스가 있는 칸마다 puffSec 초에 한 번 피어오른다
