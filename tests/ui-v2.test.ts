@@ -76,8 +76,8 @@ describe('병과 연계와 시너지 칩', () => {
     expect(chips[0]).toMatchObject({ kind: 'branch', on: true, title: '병과 연계 보병: 제압량 +20%' })
   })
   it('칩이 많아지면 시너지 이름을 줄이고, 병과가 없으면 예전과 같다', () => {
-    expect(hudChips({ synergies: syn(4) })[0].text).toBe('×2')
-    expect(hudChips({ synergies: syn(3) })[0].text).toBe('저격수 ×2')
+    expect(hudChips({ synergies: syn(4) })[0]?.text).toBe('×2')
+    expect(hudChips({ synergies: syn(3) })[0]?.text).toBe('저격수 ×2')
     expect(hudChips({ synergies: [] })).toEqual([])
   })
 })
