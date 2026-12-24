@@ -6,7 +6,7 @@ import { artKey, busiestCol, dist, flashSpot, focusTarget, nextFlyer, nextRocket
 import { bodyCard, playAct } from './art'
 import type { Board, Unit } from './board'
 import { dropAim, type Enemy, type Rocket } from './enemies'
-import { bullet, flashbang, intercept, lob } from './fx-v2'
+import { bullet, eliteMuzzle, flashbang, intercept, lob } from './fx-v2'
 import { muzzle } from './fx'
 import type { Ally } from './units'
 
@@ -33,10 +33,10 @@ function skill(u: Unit, every: number, dt: number, use: () => boolean): void {
 export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: number): void {
   if (a.unit.card === 'commando') {
     skill(a.unit, ELITE.commando.flash, dt, () => throwFlash(ctx, a))
-    rifle(ctx, a, iv, atk, ELITE.commando.burst)
+    rifle(ctx, a, 'commando', iv, atk, ELITE.commando.burst)
   } else if (a.unit.card === 'shingung') {
     skill(a.unit, ELITE.shingung.sam, dt, () => launch(ctx, a, atk))
-    rifle(ctx, a, iv, atk, 1)
+    rifle(ctx, a, 'shingung', iv, atk, 1)
   } else if (a.combat.cd <= 0) {
     const col = busiestCol(ctx.enemies)
     if (col < 0) return
@@ -46,18 +46,19 @@ export function tickElite(ctx: EliteCtx, a: Ally, iv: number, atk: number, dt: n
 }
 
 // 소총 사격: 한 번에 shots발
-function rifle(ctx: EliteCtx, a: Ally, iv: number, atk: number, shots: number): void {
+function rifle(ctx: EliteCtx, a: Ally, kind: 'commando' | 'shingung', iv: number, atk: number, shots: number): void {
   const { card, rank } = a.unit
   if (a.combat.cd > 0) return
   const target = focusTarget(a, ctx.enemies, CARDS[card].range, ctx.focus)
   if (!target) return
   const [x, y] = [a.view.x, a.view.y - UI.fx.muzzleDy]
-  playAt(BATTLE_AUDIO.elite[card === 'commando' ? 'commando' : 'shingung'], a.col)
+  playAt(BATTLE_AUDIO.elite[kind], a.col)
   muzzle(ctx.scene, x, y, rank)
+  eliteMuzzle(ctx.scene, x, y, ELITE_FX.shot[kind])
   playAct(a.view, artKey('ally', bodyCard(card), 'attack'), iv)
   for (let i = 0; i < shots && target.hp > 0; i++) {
     ctx.shoot(a, target, atk, { crit: true, small: true, block: true })
-    bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ELITE_FX.burstGap, rank })
+    bullet(ctx.scene, x, y, target.view.x, target.view.y, { side: 'ally', kind: 'rifle', delaySec: i * ELITE_FX.burstGap, rank, color: ELITE_FX.shot[kind] })
   }
   a.combat.cd = iv
 }

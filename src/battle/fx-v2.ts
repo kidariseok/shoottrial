@@ -14,8 +14,8 @@ const ms = (sec: number) => sec * UI.fx.msPerSec
 
 // 날아가 맞는 탄. 아군 금색, 적 붉은색. mg는 가늘고 흩어지며, heavy는 굵고 맞은 자리에 고리가 퍼진다
 // rank는 아군만 쓴다. 병장은 rifle이면 연속 예광탄, mg면 굵은 탄줄기, heavy면 굵은 빛과 큰 고리
-export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number; rank?: number }): void {
-  shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec, o.rank)
+export function bullet(scene: Scene, x0: number, y0: number, x1: number, y1: number, o: { side: Side; kind: 'rifle' | 'mg' | 'heavy'; delaySec?: number; rank?: number; color?: number }): void {
+  shot(scene, x0, y0, x1, y1, o.side, o.kind, o.delaySec, o.rank, o.color)
 }
 
 // 섬광탄: 하얀 빛이 한 번 퍼지고 고리가 닿는 범위를 그린다. 넓은 번쩍임은 다른 폭발과 합쳐 1초 3번까지
@@ -454,6 +454,13 @@ function coverOrder(scene: Scene, x: number, y: number): void {
     scene.tweens.add({ targets: o, alpha: 1, y, delay, duration: c.inMs, ease: 'Quad.easeOut' })
     scene.tweens.add({ targets: o, alpha: 0, delay: delay + c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
   }
+}
+
+// 정예의 총구: 보통 화염 위에 십자 불꽃과 작은 고리. 넓은 번쩍임이 아니라 화면이 깜빡이지 않는다
+export function eliteMuzzle(scene: Scene, x: number, y: number, color: number): void {
+  const at = gunTip(scene, x, y)
+  pulse(scene, 'shots', 'star', at.x, at.y, { ...ELITE_FX.muzzle.star, color })
+  pulse(scene, 'shots', 'ring', at.x, at.y, { ...ELITE_FX.muzzle.ring, color })
 }
 
 // 신궁의 유도탄: 연기 꼬리를 남기며 sec초 만에 닿는다. 닿으면 공중에서 터진다

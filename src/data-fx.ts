@@ -358,6 +358,9 @@ export const ELITE_FX = {
     { y: 50, w: 118, h: 30, line: 3, color: 0xfff3c4, alpha: 1 },
   ],
   bodyMax: 192, // 이 폭(px)의 그림(차량)은 계급만큼 키우지 않는다
+  // 총구와 탄 색: 특임대원 청백, 신궁 연두(붉은색은 적의 공격에만 쓴다)
+  shot: { commando: 0xa8f0ff, shingung: 0xc8ffb0 },
+  muzzle: { star: { from: 40, to: 104, ms: 110, alpha: 0.95 }, ring: { from: 16, to: 70, ms: 170, alpha: 0.8 } },
   // 공중 격추: 꼬리 연기를 남기는 유도탄과 맞은 자리의 흰 고리
   sam: { scale: 1.1, tint: 0xeafff4, glowPx: 90, glowColor: 0xbfffe0, trailPx: 9, ring: { from: 30, to: 210, ms: 360, alpha: 0.95, color: 0xe8fff2 }, sparks: 12, blast: 0.7, text: '격추!', textDy: -70, textColor: '#d8ffe8' },
   // 자주포가 쏠 때: 포구(몸 중심에서)와 흙먼지, 내 포격과 헷갈리지 않게 옅은 예고선

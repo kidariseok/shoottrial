@@ -40,7 +40,7 @@ import { dDay, proveElite, recordHeld, servedRatio, type Gain } from '../career'
 import { CAREER, CAREER_RANKS, ELITES, FRONTS, MEDALS, type EliteId, type MedalId } from '../data-career'
 import { stageOf } from '../stages'
 import { eliteAt } from './elite'
-import { elitePortrait, medalIcon } from './medal'
+import { eliteFigure, elitePortrait, medalIcon } from './medal'
 import { frontScene } from './front-map'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
@@ -1119,7 +1119,13 @@ export function result(
       face.className = 'result-ace'
       face.alt = ''
       face.src = `/assets/card_${ace.card}.png`
-      face.addEventListener('error', () => face.remove(), { once: true })
+      const { card } = ace
+      face.addEventListener('error', () => {
+        if (!isElite(card)) return face.remove()
+        const figure = eliteFigure(card)
+        figure.classList.add('result-ace')
+        face.replaceWith(figure)
+      }, { once: true })
       line.classList.add('with-ace')
       line.append(face)
     }

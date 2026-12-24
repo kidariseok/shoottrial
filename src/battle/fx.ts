@@ -543,14 +543,14 @@ export function muzzle(scene: Scene, x: number, y: number, rank = 1): void {
 // 날아가는 탄 하나: 빛줄기가 늘어나며 날아가 닿은 자리에 불꽃이 튄다. 아군 금색, 적 붉은색
 // 피해는 부르는 쪽이 이미 끝냈다. 자리가 없으면 맞은 자리 불꽃만 낸다
 // rank: 쏘는 아군의 계급. 적은 늘 이등병 모양이다. 병장은 탄 종류마다 전용 덧붙임이 있다(여유가 있을 때만)
-export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: number, side: 'ally' | 'enemy', kind: 'rifle' | 'mg' | 'heavy', delaySec = 0, rank = 1): void {
+export function shot(scene: Scene, x0: number, y0: number, x1: number, y1: number, side: 'ally' | 'enemy', kind: 'rifle' | 'mg' | 'heavy', delaySec = 0, rank = 1, color?: number): void { // color: 정예의 탄 색
   const b = FX2.bullet
   const k = b[kind]
   const c = FX2.side[side]
   const level = side === 'ally' ? rank : 1
   if (level >= FX2.vetRank) ({ x: x0, y: y0 } = gunTip(scene, x0, y0))
   const r = byRank(FX2.rankBullet, level)
-  const tint = r.tint || c.tint
+  const tint = color ?? (r.tint || c.tint)
   const vet = level >= FX2.vetRank && extraOk(scene) ? FX2.vetBullet[kind] : null
   const tx = x1 + (Math.random() * 2 - 1) * k.spread
   const ty = y1 + (Math.random() * 2 - 1) * k.spread

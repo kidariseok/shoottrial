@@ -90,3 +90,4 @@
 .ui-shop.has-elite .shop-card-info-btn { top: -15px; right: -12px; font-size: 14px; }
 .ui-shop.has-elite .shop-card-info-btn::before { inset: 12px; }
 .ui-shop.has-elite .shop-card:has(.shop-card-up) .shop-card-role { display: none; }
+.result-ace.elite-figure { width: 44px; }
