@@ -1,6 +1,6 @@
 # T-140 다시 할 이유 만들기 (1바퀴)
 
-상태: 2바퀴 끝, 총괄 확인 대기
+상태: 끝. 2026-12-25에 `kidariseok/v2-battle`에 합쳤다
 담당: Claude Code (오르카 별도 세션), 브랜치 `kidariseok/t-140`(시작점 `kidariseok/t-138`)
 
 ## 목표

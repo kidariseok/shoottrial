@@ -109,14 +109,24 @@ type Save = {
   unlocked: string[]           // 해금된 카드 id
   bestWave: number
   runs: number
-  firstRun: boolean
+  firstRun: boolean            // 이름 화면을 띄울지에만 쓴다
+  // v2에서 더한 선택 필드. 없는 예전 저장도 그대로 읽는다
+  squad?: string[]             // 지난 출전 편성
+  seen?: string[]              // 안내를 실제로 띄운 적 종류
+  met?: string[]               // 소개한 병사
+  training?: Training          // 훈련을 권했는지·건너뛰었는지·끝냈는지. 없으면 아직 권하지 않았다
+  wins?: number                // 10웨이브를 막아 낸 횟수
+  bestLines?: number           // 이긴 판에서 남긴 저지선의 최고치
+  wonWith?: string[]           // 이긴 판에 데려간 병과
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 ```
 
 - 키는 `d2_save_v1` 하나이고 값은 `JSON.stringify`다.
 - **저장 위치(2026-10-23, 06-02)**: 해금·최고 기록·판 수·신병 이름은 `save.ts`(`d2_save_v1`, Capacitor Preferences)에 둔다. 예전 `localStorage` `d2_unlocked`는 전투가 처음 열릴 때 한 번 합쳐 옮기고 지운다. `d2_playlog`(판 기록, GDD §11)는 측정용이라 `src/battle/persist.ts`가 localStorage에 그대로 쓴다.
-- 저장 시점은 판 종료, 해금, 설정 변경, 이름 입력뿐이다. **전투 중에는 저장하지 않는다.**
+- 저장 시점은 판 종료, 해금, 설정 변경, 이름 입력, 편성 확정, 훈련의 시작과 끝, 적 안내와 병사 소개를 띄운 때다. **전투의 진행 상태(배치·보급·웨이브)는 저장하지 않는다.**
+- **이긴 기록은 결과 화면이 아니라 이긴 순간에 저장한다**(`BattleScene.finish` → `recordWin`). `wins`가 없는 예전 저장은 읽을 때 `d2_playlog`의 이긴 판으로 채운다(`fillWins`).
+- 일부만 바꿀 때는 `patchSave((s) => …)`를 쓴다. 저장은 한 줄로 서서 차례로 되고, 아직 끝나지 않은 `patchSave`의 변경은 그 사이에 부른 `save()`에도 얹힌다(`tests/save-queue.test.ts`).
 - 파싱에 실패하면 기본값 + `log('save_corrupt')`. 앱이 멈추면 안 된다.
 - `v`가 바뀌면 `migrate(old)` 함수 하나를 추가한다(그때 만든다).
 
@@ -176,6 +186,20 @@ export function bindBattle(ctl: BattleCtl | null): void
 export function lobby(): void  // M3: A가 결과 화면 "생활관"에서 battle 씬을 멈춘 뒤 부른다. B가 로비를 그리고, 전투 투입하면 B가 battle 씬을 다시 시작한다(T-105)
 ```
 
+v2에서 더한 것(2026-12-25 기준, **정확한 모양은 `src/ui/screens.ts`가 기준이다**)
+
+| 이름 | 쓰임 |
+|---|---|
+| `Hud`의 `command`·`focusCooldown`·`grenadeCost`·`coverCost`·`buildCost`·`aiming`·`orders`·`branches` | 지휘력과 명령, 작전 카드, 켜진 병과 연계 |
+| `Hud.bosses` | 살아 있는 장갑차마다 `{ col, hp, maxHp }`. 없으면 `boss` 하나로 그린다 |
+| `Hud.training` | 훈련 중이면 웨이브 대신 `{ no, of }`를 보여 준다 |
+| `BattleCtl`의 `grenade`·`takeCover`·`buildCover`·`skip` | 명령 버튼과 훈련 건너뛰기. 없으면 버튼을 그리지 않는다 |
+| `chooseOrder(offers, onPick)` | 작전 카드 고르기. `OrderOffer.now`는 지금 편성에 얼마나 듣는지 |
+| `coach(step)`, `trainingEnd(onClose)` | 말풍선(첫 판·훈련)과 훈련 마무리 화면 |
+| `soldierCard(card, opts)` | 병사 소개 카드. 첫 구매·도감·편성·상점 `i`가 함께 쓴다 |
+| `enemyGuide(items, onClose)` | 처음 만나는 적 안내 |
+| `result`의 `ace` | 가장 많이 막은 병사 |
+
 - 대기석·판매 칸·배치 구역·지뢰 토큰은 **캔버스(A)**다. 드래그가 한 좌표계 안에서 끝나야 하기 때문이다.
 - HUD 버튼·모달·상점 패널은 **DOM(B)**이다. 전투로 가는 입력은 `onBuy`·`onReroll`·`onGo` 콜백과 `bindBattle`의 `ctl`뿐이다.
 - 상점 카드를 누르면 `onBuy(i)` → A가 보급을 차감하고 대기석에 넣는다.
@@ -210,7 +234,14 @@ export function lobby(): void  // M3: A가 결과 화면 "생활관"에서 battl
 | `?safe=1` | Safe Area 표시 | B |
 | `?guide=1` | 처음 만나는 적 안내를 이미 본 적도 다시 띄운다(`&wave=6&unlock=all`처럼 새 적이 나오는 웨이브와 함께) | A(T-136) |
 | `?support=9` | K9 포격 횟수를 정해 시작한다. 웨이브마다 채우지 않는다 | A |
-| `?rank=4` | `?deck=`로 주는 카드의 계급(1 이등병~4 병장) | A |
+| `?rank=4` / `?spec=A` | `?deck=`로 주는 카드의 계급(1 이등병~4 병장)과 특기 | A |
+| `?training=1` / `&step=5` | `?scene=battle`과 함께: 훈련을 연다. `step`은 1~10단계 | A(T-138) |
+| `?coach=1` / `?coach=0` | 첫 판 말풍선을 늘 켠다 / 말풍선·훈련·병사 소개를 끈다 | A(T-130) |
+| `?orders=ap,he` | 작전 카드를 가진 채 시작 | A(T-130) |
+| `?squad=rifle,mg` | 저장된 편성 대신 이 편성으로 시작(저장은 바뀌지 않는다) | B(T-134) |
+| `?uiStep=squad` / `?uiStep=card:mortar` | `?scene=walk&unlock=all`과 함께: 편성 화면 / 그 병사의 소개 카드 | B(T-134·T-138) |
+| `?scene=lobby&brief=1` | 브리핑을 바로 연다 | B |
+| `?scene=sound` | 모든 소리를 하나씩 듣는다 | B(T-135) |
 
 새 기능을 만들면 볼 수 있는 파라미터를 함께 추가하고 이 표가 아니라 **티켓**에 적는다. 게이트 때 Claude가 이 표로 옮긴다.
 
