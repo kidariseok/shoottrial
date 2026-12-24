@@ -100,8 +100,8 @@ describe('다음 목표', () => {
   const old: Save = { ...defaultSave(), unlocked: ALL, bestWave: 7, runs: 1, firstRun: false }
 
   it('갓 시작했거나 5웨이브에서 지면 다음 해금을 알려 준다', () => {
-    expect(nextGoal(defaultSave(), UNLOCK.base)).toEqual({ text: '5웨이브에 도달하면 기관총사수', unit: '해금한 병과', now: 3, of: 12 })
-    expect(nextGoal({ ...defaultSave(), bestWave: 5 }, [...UNLOCK.base, 'mg'])).toMatchObject({ text: '5웨이브에 도달하면 대전차병', now: 4 })
+    expect(nextGoal(defaultSave(), UNLOCK.base)).toEqual({ text: '5웨이브에 도달하면 박격포병', unit: '해금한 병과', now: 3, of: 12 })
+    expect(nextGoal({ ...defaultSave(), bestWave: 5 }, [...UNLOCK.base, 'mortar'])).toMatchObject({ text: '5웨이브에 도달하면 대전차병', now: 4 })
   })
 
   it('다 해금한 예전 저장은 완주가 목표다. 10웨이브에서 진 것은 막아 낸 것이 아니다', () => {

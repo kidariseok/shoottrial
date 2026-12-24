@@ -56,22 +56,22 @@ describe('buyOutcome', () => {
 })
 
 describe('nextUnlock', () => {
-  it('위병소에서는 기관총사수, 대전차병, 취사병 순으로 열리고 거기서 멈춘다', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower'])).toBe('mg')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg'])).toBe('antitank')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank'])).toBe('cook')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook'])).toBeNull()
+  it('위병소에서는 박격포병, 대전차병, 공병 순으로 열리고 거기서 멈춘다', () => {
+    expect(nextUnlock(['rifle', 'sniper', 'blower'])).toBe('mortar')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar'])).toBe('antitank')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar', 'antitank'])).toBe('engineer')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar', 'antitank', 'engineer'])).toBeNull()
   })
   it('다음 전선에서 이어서 열린다. 앞 전선에서 못 연 것이 먼저다', () => {
-    expect(nextUnlock(['cook', 'mg', 'antitank', 'blower', 'rifle', 'sniper'], 1)).toBe('engineer')
-    expect(nextUnlock(['cook', 'mg', 'blower', 'rifle', 'sniper'], 1)).toBe('antitank')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mg', 'antitank', 'cook', 'engineer', 'chem', 'medic'], 2)).toBe('signal')
+    expect(nextUnlock(['engineer', 'mortar', 'antitank', 'blower', 'rifle', 'sniper'], 1)).toBe('chem')
+    expect(nextUnlock(['engineer', 'mortar', 'blower', 'rifle', 'sniper'], 1)).toBe('antitank')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar', 'antitank', 'engineer', 'chem', 'miner', 'mg'], 2)).toBe('signal')
   })
   it('모두 해금이면 null', () => {
     expect(nextUnlock([...CARD_KEYS])).toBeNull()
   })
   it('예전 저장에 지뢰설치병까지 열려 있으면 새 카드가 먼저 열린다', () => {
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'cook', 'miner'])).toBe('mg')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'cook', 'miner'])).toBe('mortar')
   })
 })
 
