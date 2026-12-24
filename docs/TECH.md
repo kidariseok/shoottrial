@@ -118,6 +118,12 @@ type Save = {
   wins?: number                // 10웨이브를 막아 낸 횟수
   bestLines?: number           // 이긴 판에서 남긴 저지선의 최고치
   wonWith?: string[]           // 이긴 판에 데려간 병과
+  // 전역까지의 성장(V2-DESIGN §6.9). 직접 읽지 말고 career.ts의 함수로 읽는다
+  held?: number[]              // 전선마다 막아 낸 웨이브의 최고치. 없으면 bestWave·wins에서 계산
+  front?: number; merit?: number; levels?: Record<string, number>   // 고른 전선, 유공, 병과 레벨
+  medals?: Record<string, number>; badge?: string                   // 받은 훈장 → 받은 날의 남은 날수, 호칭으로 단 훈장
+  elites?: string[]; elite?: string                                 // 증명한 정예, 이번에 데려갈 정예('' = 두고 간다)
+  owned?: string[]; locker?: Record<string, string>; heard?: string[]; discharged?: number // 관물대 물건, 자리, 들은 이야기, 전역 횟수
   settings: { bgm: boolean; sfx: boolean; haptic: boolean; dmgNumbers: boolean }
 }
 ```
@@ -126,6 +132,7 @@ type Save = {
 - **저장 위치(2026-10-23, 06-02)**: 해금·최고 기록·판 수·신병 이름은 `save.ts`(`d2_save_v1`, Capacitor Preferences)에 둔다. 예전 `localStorage` `d2_unlocked`는 전투가 처음 열릴 때 한 번 합쳐 옮기고 지운다. `d2_playlog`(판 기록, GDD §11)는 측정용이라 `src/battle/persist.ts`가 localStorage에 그대로 쓴다.
 - 저장 시점은 판 종료, 해금, 설정 변경, 이름 입력, 편성 확정(출전할 때), 훈련을 권한 때와 끝내거나 건너뛴 때, 적 안내와 병사 소개를 띄운 때다. **전투의 진행 상태(배치·보급·웨이브)는 저장하지 않는다.**
 - **이긴 기록은 결과 화면이 아니라 이긴 순간에 저장한다**(`BattleScene.finish` → `recordWin`). `wins`가 없는 예전 저장은 읽을 때 `d2_playlog`의 이긴 판으로 채운다(`fillWins`).
+- 판이 끝나면 `recordHeld` → `proveElite` → `recordWin` → `awardMedals` 순서로 고쳐 한 번에 적는다(`BattleScene.finish`). 막아 낸 웨이브를 최고 웨이브보다 먼저 적어야 남은 날이 줄어든다.
 - 일부만 바꿀 때는 `patchSave((s) => …)`를 쓴다. 저장은 한 줄로 서서 차례로 되고, 아직 끝나지 않은 `patchSave`의 변경은 그 사이에 부른 `save()`에도 얹힌다(`tests/save-queue.test.ts`).
 - 파싱에 실패하면 기본값 + `log('save_corrupt')`. 앱이 멈추면 안 된다.
 - `v`가 바뀌면 `migrate(old)` 함수 하나를 추가한다(그때 만든다).
@@ -242,6 +249,12 @@ v2에서 더한 것(2026-12-25 기준, **정확한 모양은 `src/ui/screens.ts`
 | `?orders=ap,he` | 작전 카드를 가진 채 시작 | A(T-130) |
 | `?squad=rifle,mg` | 저장된 편성 대신 이 편성으로 시작(저장은 바뀌지 않는다) | B(T-134) |
 | `?uiStep=squad` / `?uiStep=card:mortar` | `?scene=walk&unlock=all`과 함께: 편성 화면 / 그 병사의 소개 카드 | B(T-134·T-138) |
+| `?uiStep=locker` / `codex` / `px` / `board` / `map` | `?scene=walk`와 함께: 내 관물대·도감·PX·게시판·전선 지도 | B(T-142·T-143) |
+| `?held=10,3` | 전선마다 막아 낸 웨이브를 정해 연다. 값마다 따로 저장하므로 보통 기록은 바뀌지 않는다 | 총괄(6차) |
+| `?front=hill` | 그 전선에서 싸운다(열리지 않았어도) | A(T-141) |
+| `?elite=commando` / `?elite=none` | 저장과 상관없이 그 정예를 데려간다 / 데려가지 않는다 | A(T-144) |
+| `?level=3` | 모든 병과를 그 레벨로 본다 | A(T-144) |
+| `?scene=ui&uiStep=medals` | 화면 견본. 결과 화면은 `end-first`·`end-lose`·`end-clean`·`end-quit`·`end-again`·`end-none`·`end-hill`, 지도는 `map`·`map-start`·`map-far` | B(T-143) |
 | `?scene=lobby&brief=1` | 브리핑을 바로 연다 | B |
 | `?scene=sound` | 모든 소리를 하나씩 듣는다 | B(T-135) |
 
