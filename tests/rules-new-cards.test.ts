@@ -187,11 +187,11 @@ describe('통신 오라와 판당 지원 출처', () => {
 })
 
 describe('해금 저장·균등 상점·정보창', () => {
-  it('구6종 저장은 박격포→대전차→공병→기관총→통신→의무로 이어지고, 기본3종과 웨이브5 유지다', () => {
+  it('구6종 저장은 박격포→대전차→공병→통신→기관총→의무로 이어지고, 기본3종과 웨이브5 유지다', () => {
     const unlocked: CardKey[] = [...CARD_KEYS.slice(0, 6)]
     expect(UNLOCK.base).toEqual(['rifle', 'blower', 'sniper'])
     expect(UNLOCK.atWave).toBe(5)
-    for (const next of ['mortar', 'antitank', 'engineer', 'mg', 'signal', 'medic'] as const) {
+    for (const next of ['mortar', 'antitank', 'engineer', 'signal', 'mg', 'medic'] as const) {
       expect(nextUnlock(unlocked, 4)).toBe(next); unlocked.push(next)
     }
     expect(nextUnlock(unlocked, 4)).toBeNull()

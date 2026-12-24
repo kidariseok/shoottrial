@@ -65,7 +65,7 @@ describe('nextUnlock', () => {
   it('다음 전선에서 이어서 열린다. 앞 전선에서 못 연 것이 먼저다', () => {
     expect(nextUnlock(['engineer', 'mortar', 'antitank', 'blower', 'rifle', 'sniper'], 1)).toBe('chem')
     expect(nextUnlock(['engineer', 'mortar', 'blower', 'rifle', 'sniper'], 1)).toBe('antitank')
-    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar', 'antitank', 'engineer', 'chem', 'miner', 'mg'], 2)).toBe('signal')
+    expect(nextUnlock(['rifle', 'sniper', 'blower', 'mortar', 'antitank', 'engineer', 'chem', 'signal', 'mg'], 2)).toBe('miner')
   })
   it('모두 해금이면 null', () => {
     expect(nextUnlock([...CARD_KEYS])).toBeNull()

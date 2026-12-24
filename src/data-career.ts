@@ -69,8 +69,8 @@ export const LEVELS = { max: 5, perLevel: 0.05, cost: [20, 40, 70, 110] as reado
 // 병과가 열리는 전선. 그 전선의 5웨이브에 닿을 때마다 순서대로 하나씩 열린다. 앞 전선의 것이 모두 열려야 다음으로 간다
 export const FRONT_UNLOCKS: readonly (readonly CardKey[])[] = [
   ['mortar', 'antitank', 'engineer'],
-  ['chem', 'miner', 'mg'],
-  ['signal', 'medic', 'cook'],
+  ['chem', 'signal', 'mg'],
+  ['miner', 'medic', 'cook'],
   [],
   [],
 ]
