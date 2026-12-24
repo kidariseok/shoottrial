@@ -96,6 +96,8 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  private showWin: (() => void) | null = null // 이긴 전장을 잠깐 보여 준 뒤 결과 창을 연다
+  private winLeft = 0
   private noticeAt = 0 // 이 시각(전투 초)부터 끝 알림을 다시 띄운다
   private noticeText = ''
   private killsBefore = 0 // 이 웨이브가 시작될 때의 처치 수
@@ -160,6 +162,7 @@ export class BattleScene extends Scene {
     this.markClock = 0
     this.kills = 0
     this.killers = new Set()
+    this.showWin = null
     this.result = null
     this.enemies = []
     this.plan = []
@@ -778,7 +781,7 @@ export class BattleScene extends Scene {
       shake(this, 'heavy')
     } else {
       playSfx(BATTLE_AUDIO.waveStart)
-      if (WAVES[this.wave - 1]?.flag) ui.banner(UI.text.bannerFlag, 'flag')
+      if (WAVES[this.wave - 1]?.flag) ui.banner(this.wave === WAVES.length ? `${UI.text.bannerFinal} ${this.plan.filter((ev) => ev.type === 'boss').length}대` : UI.text.bannerFlag, 'flag')
     }
     this.syncShop()
   }
@@ -994,6 +997,10 @@ export class BattleScene extends Scene {
       }
       tickMotion(view, dt)
     }
+    if (this.showWin && (this.winLeft -= real) <= 0) {
+      this.showWin()
+      this.showWin = null
+    }
     if (this.result) return // 마지막 처치의 쓰러짐·페이드는 결과 화면에서도 끝낸다
     this.wallSec += real
     // 프레임 속도가 오래 낮으면 연출을 절반으로 낮춘다(휴대폰 대비). 시작 직후의 로딩 끊김은 세지 않는다
@@ -1198,7 +1205,7 @@ export class BattleScene extends Scene {
     this.syncShop()
     this.syncHud()
     ui.bindBattle(null)
-    ui.result(
+    const show = () => ui.result(
       { win, wave: this.wave, kills: this.kills, unlocked: this.newUnlock ?? undefined, gaveUp: this.gaveUp, ace: aceOf(this.killers) },
       () => this.scene.restart(),
       () => {
@@ -1206,6 +1213,9 @@ export class BattleScene extends Scene {
         ui.lobby()
       },
     )
+    if (!win) return show()
+    this.winLeft = BATTLE.winHoldSec
+    this.showWin = show
   }
 
   // 첫 판 안내(훈련을 건너뛴 사람). 조준 끊기를 처음 가르치는 동안에만 시간을 늦춘다

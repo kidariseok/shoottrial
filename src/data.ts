@@ -293,6 +293,7 @@ export const UI = {
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
     },
     bannerFlag: '대규모 적 접근!',
+    bannerFinal: '최종 방어전 · 장갑차', // 뒤에 대수가 붙는다
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
     bannerBossDown: '장갑차 격파',
@@ -533,6 +534,7 @@ export const BATTLE = {
   prepFirst: 30,
   prepNext: 20,
   settleSec: 1.5,
+  winHoldSec: 1.5, // 이긴 뒤 결과 창이 열리기까지
   defcon1From: 7,
   defcon1AllyInterval: 0.8,
   defcon1SpawnGap: 0.7,
