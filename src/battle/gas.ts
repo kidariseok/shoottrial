@@ -25,7 +25,7 @@ export function createGas(scene: Scene, board: Board): Gas {
     rowCells.map((_, col) => {
       const p = board.toScreen(col, allyY(row))
       // 가스 그림이 있으면 칸 크기로 맞춘 반복 애니메이션, 없으면 반투명 사각형
-      if (hasArt('fx_gas')) return scene.add.sprite(p.x, p.y, 'fx_gas', 0).setDisplaySize(LAYOUT.cell, LAYOUT.cell).setDepth(UI.gas.depth).setVisible(false).play('fx_gas')
+      if (hasArt('fx_gas')) return scene.add.sprite(p.x, p.y, 'fx_gas', 0).setDisplaySize(LAYOUT.cell, LAYOUT.cell).setAlpha(UI.gas.artAlpha).setDepth(UI.gas.depth).setVisible(false).play('fx_gas')
       return scene.add.rectangle(p.x, p.y, LAYOUT.cell, LAYOUT.cell, UI.colors.gas, UI.gas.alpha).setDepth(UI.gas.depth).setVisible(false)
     }),
   )

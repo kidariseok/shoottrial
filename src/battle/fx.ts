@@ -650,8 +650,8 @@ export function reviveFlash(scene: Scene, x: number, y: number, w: number, h: nu
 
 // 폭발(지뢰·K9 포격·RPG): 중심 번쩍임 + 충격파 고리 + 불꽃·파편·연기. 그림 이펙트가 있으면 그 위에 얹는다. 피 표현 없음
 // scale: 파티클 배율(한꺼번에 여러 곳이 터질 때 줄인다). art: 그림 폭발을 얹을지(여럿이 터질 땐 일부만)
-export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true): void {
-  if (art) playFx(scene, 'fx_explosion', x, y)
+export function explosion(scene: Scene, x: number, y: number, scale = 1, art = true, alpha = 1): void {
+  if (art) playFx(scene, 'fx_explosion', x, y, 1, alpha)
   const flash = flashOk(scene)
   if (flash) glowFlash(scene, x, y, FX.ring.flash)
   ring(scene, x, y, FX.ring.blast)

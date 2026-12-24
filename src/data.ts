@@ -238,6 +238,7 @@ export const UI = {
     fallSink: 12, // 쓰러지며 가라앉는 높이
     laneFlashMs: 200,
     laneFlashAlpha: 0.7,
+    allyBlastAlpha: 0.6, // 우리 칸에 떨어진 폭발 그림(크기·흔들림·빛은 그대로)
     fallenAlpha: 0.35, // 쓰러진 아군 카드 알파
     labelDepth: 60, // 아군 이름·체력·계급. 폭발·불·가스·조준 원(최대 51)보다 위, 큰 글자(FX2.depth.text 61)보다 아래
     enemyDepth: 10, // 카드(0)보다 위, fx(fxDepth)보다 아래
@@ -328,7 +329,7 @@ export const UI = {
   // 적 체력바: 몸통 위쪽에 놓는다. 색은 UI.bar를 쓴다
   enemyBar: { h: 8, gap: 6 },
   enemyStroke: 2, // 강화 군견 흰 테두리 px
-  gas: { alpha: 0.45, warnAlpha: 0.55, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
+  gas: { alpha: 0.3, artAlpha: 0.5, warnAlpha: 0.35, blinkMs: 340, depth: 5 }, // 가스 칸 depth는 카드(0)와 적(enemyDepth) 사이, 예고는 fxDepth. blinkMs는 2배속에서도 1초 3번을 넘지 않게 둔다(광과민 기준)
   // 지뢰 토큰 더미: 적 진입 구역 아래쪽 왼쪽 열(논리 좌표, trayY는 칸 단위 y 중심). 준비 단계에는 적이 없어 비어 있다
   mine: { trayCol: 0, trayY: 1.5, tokenR: 36, buriedR: 40, alpha: 0.5, countPx: 36 },
   // ?scene=log 배치. 23줄 안팎(카드 6종): 제목 1 + 요약 4 + 카드 머리·5 + 최근 머리·10 + 블록 사이 간격 2
@@ -805,7 +806,7 @@ export const TRAINING = {
 }
 
 export const V2_FX = {
-  aim: { color: 0xff5a3c, fill: 0.16, line: 0.9, lineW: 3, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
+  aim: { color: 0xff5a3c, fill: 0.06, line: 1, lineW: 5, sniperW: 2, alphaFrom: 0.55, alphaTo: 1, ringR: 46, ringFrom: 1.6 }, // ring: 조준하는 적을 두르고 쏠 때까지 조여 든다
   focus: { color: 0xffd54a, r: 44, lineW: 4 },
   pick: { color: 0xffd54a, alpha: 0.18 },
   sandbag: { color: 0x9c8a5e, edge: 0x5d5136, w: 104, h: 26, dy: 4 },

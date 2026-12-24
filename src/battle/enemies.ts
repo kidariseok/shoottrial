@@ -220,7 +220,7 @@ export function tickRockets(ctx: Ctx, dt: number): void {
     r.left -= dt
     if (r.left > 0) return true
     const p = ctx.board.toScreen(r.col, r.y)
-    explosion(ctx.scene, p.x, p.y)
+    explosion(ctx.scene, p.x, p.y, 1, true, UI.fx.allyBlastAlpha)
     scorch(ctx.scene, p.x, p.y, r.radius * LAYOUT.cell)
     shake(ctx.scene, 'light')
     playAt(BATTLE_AUDIO.explosion, r.col)
