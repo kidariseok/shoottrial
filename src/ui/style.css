@@ -1600,7 +1600,6 @@ body { height: 100dvh; }
 }
 
 .squad-go {
-  grid-column: 1 / -1;
   min-height: 52px;
   font-size: 16px;
 }
@@ -1635,3 +1634,17 @@ body { height: 100dvh; }
 .specialty-option strong { color: var(--accent-brass); }
 .specialty-option span { font-size: 12px; line-height: 1.6; font-weight: 400; }
 .ui-card-sheet { max-height: 100%; overflow-y: auto; }
+
+/* T-140 결과 화면: 기록 갱신과 다음 목표 */
+.result-record { text-align: center; font-size: 14px; font-weight: 800; color: var(--gold-bright); }
+.goal-text { font-size: 15px; font-weight: 800; color: var(--text-cream); }
+.goal-bar { display: flex; gap: 3px; margin: 6px 0 4px; }
+.goal-bar span { flex: 1; height: 6px; border-radius: 2px; background: #2b333b; }
+.goal-bar span.on { background: var(--gold-bright); }
+
+/* T-140 출전 편성 도움 */
+.squad-advice { grid-column: 1 / -1; font-size: 12px; line-height: 18px; color: var(--text-cream); }
+.squad-advice p { margin: 0; }
+.squad-gap.warn { color: var(--gold-bright); font-weight: 700; }
+.squad-rec { min-height: 52px; padding: 0 12px; font-size: 14px; white-space: nowrap; }
+.modal-header { word-break: keep-all; }

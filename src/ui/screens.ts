@@ -3,7 +3,7 @@ import { watchAd } from '../ads'
 import { fetchAvailableAssets } from '../assets'
 import { playSfx } from '../audio'
 import { hapticImpact, hapticNotification, hasAds, isNative } from '../platform'
-import { CARDS, ECONOMY, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
+import { CARDS, CARD_KEYS, ECONOMY, REWARD, SPECIALTIES, TRAINING, type CardKey } from '../data'
 import {
   ORDER_TIER_NAMES,
   cloneHud,
@@ -24,7 +24,12 @@ import {
   type CommandView,
 } from './helpers'
 import { soldierSheet } from './soldier-card'
-import { closePanel, getLobbySave, showLobby } from './lobby'
+import { loadRuns } from '../battle/persist'
+import { debug } from '../debug'
+import { recordWin, type Save } from '../save'
+import { lossText, nextGoal, recordText, waveAdvice, worstWave } from '../goals'
+import { squadPool } from '../squad'
+import { afterBattle, closePanel, getLobbySave, showLobby, squadUnlocked } from './lobby'
 import './battle-v2.css'
 
 // T-110: 카드 그림이 실제로 있는 키(assets/index.json). 없으면 글자 상자로 폴백한다
@@ -990,8 +995,32 @@ export function result(
     line.append(el('div', 'result-cap', '새 해금 카드'), el('div', 'result-best', getCardName(r.unlocked)))
     body.append(line)
   }
-  const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
-  if (tip) body.append(el('div', 'result-line result-tip', tip))
+  // 방금 끝난 판의 기록. 쓰기에 실패했거나 화면만 연 데모면 없다
+  const last = loadRuns().at(-1)
+  const run = last && last.wave === r.wave && last.result === (r.gaveUp ? 'quit' : r.win ? 'win' : 'lose') ? last : null
+  const before = getLobbySave()
+  const unlocked = squadUnlocked()
+  const squad = squadPool(unlocked, debug.squad ?? before.squad)
+  const loss = r.win || r.gaveUp || !run ? null : worstWave(run.events)
+  if (loss) {
+    const advice = waveAdvice(loss.wave, unlocked, squad)
+    body.append(el('div', 'result-line result-tip result-why', [lossText(loss), advice].filter(Boolean).join(' ')))
+  } else {
+    const tip = r.win || r.gaveUp ? null : resultTip(lastHud)
+    if (tip) body.append(el('div', 'result-line result-tip', tip))
+  }
+  const record = recordText(before.bestWave, r.wave)
+  if (record) steps.after(el('div', 'result-record', record))
+  // 이긴 기록은 진짜 판이 끝났을 때만 한 번 적는다
+  const left = lastHud?.lines.filter(Boolean).length ?? 0
+  const won = (s: Save): Save => (run && r.win ? recordWin(s, left, squad) : s)
+  if (run) void afterBattle(won).catch(() => {})
+  const goal = nextGoal(won({ ...before, bestWave: Math.max(before.bestWave, r.wave) }), CARD_KEYS.filter((c) => unlocked.includes(c) || c === r.unlocked))
+  const goalBox = el('div', 'result-line goal')
+  const bar = el('div', 'goal-bar')
+  for (let i = 0; i < goal.of; i++) bar.append(el('span', i < goal.now ? 'on' : ''))
+  goalBox.append(el('div', 'result-cap', '다음 목표'), el('div', 'goal-text', goal.text), bar, el('div', 'result-cap', `${goal.unit} ${goal.now} / ${goal.of}`))
+  body.append(goalBox)
 
   const actions = document.createElement('div')
   actions.className = 'modal-actions'

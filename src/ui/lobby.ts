@@ -2,9 +2,9 @@ import { fetchAvailableAssets } from '../assets'
 import { playBgm, playSfx, setSettings, type SfxKey } from '../audio'
 import { CARDS, ROOKIE, SQUAD, type CardKey } from '../data'
 import { debug } from '../debug'
-import { defaultSave, load, offersTraining, save, type Save } from '../save'
+import { defaultSave, load, offersTraining, patchSave, save, type Save } from '../save'
 import { hapticImpact, hapticSelection, hasAds, isNative } from '../platform'
-import { squadPool } from '../squad'
+import { RECOMMENDED, squadBranches, squadGap, squadPool } from '../squad'
 import { cardInfo, soldierCard } from './screens'
 import {
   ALL_CARDS,
@@ -285,6 +285,12 @@ export function bindWalk(onWalk: () => void): void {
 }
 
 export const getLobbySave = (): Save => currentSave
+// 주소로 화면을 바로 열어도(?scene=battle) 결과 화면이 저장된 기록을 본다
+export const adoptSave = (s: Save): void => { currentSave = s }
+// 판이 끝나면 전투가 저장한 값(최고 기록·해금) 위에 고칠 것만 얹는다. 이어서 다시 투입해도 지난 기록이 맞는다
+export async function afterBattle(change: (s: Save) => Save): Promise<void> {
+  currentSave = await patchSave(change)
+}
 export const isPanelOpen = (): boolean => panelOpen
 
 // 전투 투입: 걷는 화면 어디서나 같은 동작. 데려갈 카드를 골라야 할 만큼 해금했으면 편성 화면을 먼저 연다
@@ -294,7 +300,7 @@ export function deploy(): void {
   else void launch(squadPool(unlocked, currentSave.squad))
 }
 
-const squadUnlocked = (): CardKey[] => {
+export const squadUnlocked = (): CardKey[] => {
   const keys = mergeUnlockedCards(currentSave.unlocked, readLocalUnlockedRaw())
   return ALL_CARDS.filter((c) => debug.unlock === 'all' || keys.includes(c))
 }
@@ -575,6 +581,21 @@ function openSquad(unlocked: CardKey[]): void {
   const count = el('strong', 'squad-count')
   const note = el('p', 'squad-note')
   note.setAttribute('role', 'status')
+  const gap = el('p', 'squad-gap')
+  const branches = el('p', 'squad-branches')
+  const advice = el('div', 'squad-advice')
+  advice.append(gap, branches)
+  const items = new Map<CardKey, HTMLElement>()
+  // 누르면 화면의 선택만 바뀐다. 저장은 "이대로 출전"에서 한다
+  const rec = el('button', 'mil-btn squad-rec', '추천 편성') as HTMLButtonElement
+  rec.type = 'button'
+  rec.addEventListener('click', () => {
+    picked.clear()
+    for (const c of squadPool(unlocked, RECOMMENDED)) picked.add(c)
+    for (const [c, item] of items) item.setAttribute('aria-pressed', String(picked.has(c)))
+    if (currentSave.settings.haptic) void hapticSelection()
+    paint()
+  })
   const go = el('button', 'mil-btn action-go squad-go', '이대로 출전') as HTMLButtonElement
   go.type = 'button'
   go.addEventListener('click', () => void launch(squadPool(unlocked, [...picked])))
@@ -585,6 +606,11 @@ function openSquad(unlocked: CardKey[]): void {
     note.textContent = warning ?? (left > 0 ? `${left}종을 더 고르세요.` : '상점에는 고른 병과만 나옵니다.')
     note.classList.toggle('warn', warning !== undefined)
     go.disabled = left > 0
+    const lack = squadGap([...picked])
+    gap.textContent = lack ?? '장갑차 상대·치료·앞줄 병과가 모두 있습니다.'
+    gap.classList.toggle('warn', lack !== null)
+    const on = squadBranches([...picked])
+    branches.textContent = on.length > 0 ? `함께 세우면 켜지는 연계: ${on.join(' · ')}` : '함께 세워 켤 수 있는 연계가 없습니다.'
   }
 
   for (const card of unlocked) {
@@ -593,6 +619,7 @@ function openSquad(unlocked: CardKey[]): void {
     const item = el('button', 'lobby-codex-card unlocked squad-card') as HTMLButtonElement
     item.type = 'button'
     item.setAttribute('aria-pressed', String(picked.has(card)))
+    items.set(card, item)
     item.append(
       cardIcon(card),
       el('div', 'lobby-codex-name', getCardName(card)),
@@ -618,7 +645,7 @@ function openSquad(unlocked: CardKey[]): void {
   }
 
   paint()
-  foot.append(count, note, go)
+  foot.append(count, note, advice, rec, go)
   showPanel('출전 편성', grid, foot)
   grid.parentElement?.classList.add('squad-panel')
 }

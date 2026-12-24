@@ -4,8 +4,9 @@ import { BlendModes, Scene, type GameObjects, type Input, type Types } from 'pha
 import { playSfx } from '../audio'
 import { hasArt, loadArt, setupArt } from '../battle/art'
 import { computeCanvasSafeInsets, readEffectiveSafeArea } from '../device'
+import { nextGoal } from '../goals'
 import { facingFor, turnToward, walkDirection } from './walk-motion'
-import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, type PanelKind } from './lobby'
+import { deploy, getLobbySave, isPanelOpen, lobbyReady, openPanel, squadUnlocked, type PanelKind } from './lobby'
 import {
   getRankName,
   loadAlarmFx,
@@ -449,13 +450,10 @@ export class WalkScene extends Scene {
   private makeButtons(): void {
     const H = this.scale.height
     const bottomBase = H - this.safeBottom
+    this.makeGoal(bottomBase)
     if (H > this.offY + MAP_H + 20) {
       this.add
-        .text(32, bottomBase - 56, '화면을 드래그해 생활관 이동', {
-          fontFamily: FONT,
-          fontSize: '19px',
-          color: '#a8a28f',
-        })
+        .text(32, bottomBase - 122, '화면을 드래그해 생활관 이동', { fontFamily: FONT, fontSize: '18px', color: '#a8a28f' })
         .setOrigin(0, 0.5)
         .setDepth(905)
     }
@@ -471,6 +469,23 @@ export class WalkScene extends Scene {
     go.add(this.add.text(0, -12, '전투 투입', { fontFamily: FONT, fontSize: '30px', fontStyle: 'bold', color: '#ffffff' }).setOrigin(0.5))
     go.add(this.add.text(0, 22, '위병소 방어선으로', { fontFamily: FONT, fontSize: '16px', color: '#e2e6c4' }).setOrigin(0.5))
     go.setSize(190, 84).setInteractive({ useHandCursor: true }).on('pointerup', () => !isPanelOpen() && deploy())
+  }
+
+  // 왼쪽 아래: 다음 목표 하나와 진행 막대. "전투 투입" 버튼과 같은 높이다
+  private makeGoal(bottomBase: number): void {
+    const goal = nextGoal(getLobbySave(), squadUnlocked())
+    const x = 16, w = 480, h = 84, pad = 14
+    const top = bottomBase - 56 - h / 2
+    const text = (tx: number, ty: number, s: string, size: number, color: string): GameObjects.Text =>
+      this.add.text(tx, ty, s, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: 'bold', color }).setDepth(906)
+    this.add.rectangle(x, top, w, h, 0x0b0e12, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0x5d5236).setDepth(905)
+    text(x + pad, top + 8, '다음 목표', 17, '#e8c35a')
+    text(x + w - pad, top + 8, `${goal.unit} ${goal.now} / ${goal.of}`, 17, '#b3ad9c').setOrigin(1, 0)
+    text(x + pad, top + 31, goal.text, 24, '#ece6d3')
+    const gap = 4
+    const cell = (w - pad * 2 - gap * (goal.of - 1)) / goal.of
+    for (let i = 0; i < goal.of; i++)
+      this.add.rectangle(x + pad + i * (cell + gap), top + h - 16, cell, 7, i < goal.now ? 0xe8c35a : 0x2b333b).setOrigin(0, 0).setDepth(906)
   }
 
   private drawStick(): void {
