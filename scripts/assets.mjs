@@ -34,9 +34,10 @@ function getMaxFrames(key, minFrames) {
 
 /**
  * 키 이름으로 피벗 기준을 판별한다 (docs/ART.md §2, §4).
- * 유닛(ally_*, enemy_*)은 발 중앙(y=116), 보스·이펙트·카드·아이콘·배경·타일·계급장은 정중앙.
+ * 유닛(ally_*, enemy_*)은 발 중앙(y=116), 엄폐물(cover_*)은 바닥 중앙, 보스·이펙트·카드·아이콘·배경·타일·계급장은 정중앙.
  */
 export function getPivotMode(key) {
+  if (/^cover_/.test(key)) return 'bottom'
   return /^(ally|enemy)_/.test(key) ? 'feet' : 'center'
 }
 
@@ -300,6 +301,49 @@ export function removeConnectedMagentaHalo(png) {
       data[idx + 3] = 0
       queue.push(ni)
     }
+  }
+  return png
+}
+
+/**
+ * 테두리에 섞여 남은 자홍 물기를 뺀다. 투명 배경에서 depth px 안쪽까지만 손대고, 픽셀은 지우지 않아 외곽선 두께가 유지된다.
+ * meta.json "despill"이 있는 키에만 쓴다(기존 그림의 처리 결과를 바꾸지 않으려고). true면 2px, 숫자면 그 깊이까지다.
+ * 회색 철판처럼 안쪽까지 보랏빛이 돌면 큰 숫자를 준다.
+ */
+export function despillMagentaEdge(png, depth = 2) {
+  const { width, height, data } = png
+  let edge = new Set()
+  const touches = (x, y, isOutside) => {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (let dx = -1; dx <= 1; dx++) {
+        if (isOutside(x + dx, y + dy)) return true
+      }
+    }
+    return false
+  }
+  for (let d = 0; d < depth; d++) {
+    const prev = edge
+    const next = new Set(prev)
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const i = y * width + x
+        if (data[i * 4 + 3] === 0 || prev.has(i)) continue
+        const outside = (nx, ny) =>
+          nx < 0 || nx >= width || ny < 0 || ny >= height ||
+          data[(ny * width + nx) * 4 + 3] === 0 || prev.has(ny * width + nx)
+        if (touches(x, y, outside)) next.add(i)
+      }
+    }
+    if (next.size === prev.size) break
+    edge = next
+  }
+  for (const i of edge) {
+    const idx = i * 4
+    // 자홍 = 빨강과 파랑이 함께 초록보다 높다. 넘친 만큼만 똑같이 뺀다(살색·갈색은 파랑이 낮아 그대로다)
+    const spill = Math.min(data[idx], data[idx + 2]) - data[idx + 1]
+    if (spill <= 0) continue
+    data[idx] -= spill
+    data[idx + 2] -= spill
   }
   return png
 }
@@ -685,10 +729,12 @@ export function splitSheetByChunks(cleanedPng, contract) {
 /**
  * 단일 프레임을 내용 경계로 잘라 계약 캔버스에 정렬한다.
  * - pivot === 'feet': 가로 중앙, 발끝(가장 아래 불투명 픽셀)을 y = 116에 정렬
+ * - pivot === 'bottom': 가로 중앙, 캔버스 맨 아랫줄에 정렬 (엄폐물이 낮아져도 바닥에 붙는다)
  * - pivot === 'center': 가로·세로 정중앙 정렬
+ * - nudgeX: 가로 중앙에서 옮길 px. 총이나 뻗은 팔 때문에 몸이 옆으로 튀는 프레임을 바로잡는다. 캔버스를 넘지 않게 자른다.
  * - 내용이 캔버스보다 크면 축소하지 않고 에러를 던진다.
  */
-export function alignFrameToCanvas(cleanedPng, contract, baselineY = BASELINE_Y) {
+export function alignFrameToCanvas(cleanedPng, contract, baselineY = BASELINE_Y, nudgeX = 0) {
   const bbox = findBoundingBox(cleanedPng)
   if (!bbox) {
     throw new Error(`[${contract.key}] 프레임에 불투명 픽셀이 없습니다.`)
@@ -704,7 +750,7 @@ export function alignFrameToCanvas(cleanedPng, contract, baselineY = BASELINE_Y)
     )
   }
 
-  const destX = Math.floor((canvasW - contentW) / 2)
+  const destX = Math.max(0, Math.min(canvasW - contentW, Math.floor((canvasW - contentW) / 2) + nudgeX))
   let destY
   if (pivot === 'feet') {
     destY = baselineY - contentH + 1
@@ -713,6 +759,8 @@ export function alignFrameToCanvas(cleanedPng, contract, baselineY = BASELINE_Y)
         `[${contract.key}] 내용 높이(${contentW}×${contentH})가 발끝 기준선(y=${baselineY}) 배치 허용 높이(${baselineY + 1}px, 캔버스 ${canvasW}×${canvasH})를 초과합니다.`
       )
     }
+  } else if (pivot === 'bottom') {
+    destY = canvasH - contentH
   } else {
     destY = Math.floor((canvasH - contentH) / 2)
   }
@@ -756,8 +804,9 @@ function getUnitScaleInfo(key, ledgerEntries) {
 /**
  * 키 종류에 따라 모든 프레임을 한 배율로 자동 축소한다 (H-103 §3).
  * 확대는 하지 않는다 (scale <= 1).
+ * targetHeight는 기준 키(_idle·_walk·_run)에만 쓰인다. 숙인 캐릭터가 96px을 채워 머리가 커지는 것을 막는다.
  */
-export function fitFramesToContract(cleanedFrames, contract, ledgerEntries = [], matchFirstFrame = false) {
+export function fitFramesToContract(cleanedFrames, contract, ledgerEntries = [], matchFirstFrame = false, targetHeight = UNIT_TARGET_HEIGHT) {
   const croppedFrames = cleanedFrames.map((frame) => {
     const bbox = findBoundingBox(frame)
     if (!bbox) {
@@ -782,7 +831,7 @@ export function fitFramesToContract(cleanedFrames, contract, ledgerEntries = [],
         : unitInfo.refEntry.scale
       scaleRefKey = unitInfo.refEntry.id
     } else {
-      scale = Math.min(1, UNIT_TARGET_HEIGHT / maxH)
+      scale = Math.min(1, targetHeight / maxH)
     }
     // 가로 폭이나 발끝 기준선 높이를 넘지 않도록 안전 상한 적용
     const maxAllowedH = BASELINE_Y + 1
@@ -796,6 +845,9 @@ export function fitFramesToContract(cleanedFrames, contract, ledgerEntries = [],
     scale = Math.min(1, 240 / maxW, 300 / maxH)
   } else if (/^(boss_|fx_|mine)/.test(contract.key)) {
     scale = Math.min(1, (contract.w * 0.9) / maxW, (contract.h * 0.9) / maxH)
+  } else if (/^cover_/.test(contract.key)) {
+    // 양옆 2px을 비워 스트립에서 옆 프레임과 맞닿지 않게 한다
+    scale = Math.min(1, (contract.w - 4) / maxW, contract.h / maxH)
   } else {
     scale = Math.min(1, contract.w / maxW, contract.h / maxH)
   }
@@ -1010,14 +1062,15 @@ export function processAssetKey(key, options = {}) {
 
     let framesToAlign = cleanedFrames
     if (meta.fit !== false) {
-      const fitted = fitFramesToContract(cleanedFrames, contract, ledgerData.entries, meta.matchFirstFrame === true)
+      const fitted = fitFramesToContract(cleanedFrames, contract, ledgerData.entries, meta.matchFirstFrame === true, meta.targetHeight)
       framesToAlign = fitted.frames
       scale = fitted.scale
       scaleRefKey = fitted.scaleRefKey
     }
 
+    if (meta.despill) framesToAlign.forEach((frame) => despillMagentaEdge(frame, meta.despill === true ? 2 : meta.despill))
     if (/^(ally|enemy)_/.test(key)) poseHeight = findBoundingBox(framesToAlign[0])?.height
-    const alignedFrames = framesToAlign.map((frame) => alignFrameToCanvas(frame, contract))
+    const alignedFrames = framesToAlign.map((frame, i) => alignFrameToCanvas(frame, contract, BASELINE_Y, meta.nudgeX?.[i] ?? 0))
     sheetPng = mergeFramesToSheet(alignedFrames, contract)
     frameCount = alignedFrames.length
   }

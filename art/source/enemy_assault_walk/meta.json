@@ -1,0 +1,7 @@
+{
+  "tool": "codex-gpt-6.3-astra",
+  "prompt": "docs/tickets/A-130-v2-art.md",
+  "despill": true,
+  "targetHeight": 84,
+  "nudgeX": [-1, 0, 0, 0]
+}
