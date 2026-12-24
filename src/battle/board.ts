@@ -69,7 +69,7 @@ export function drawRank(gfx: GameObjects.Graphics, rank: number): void {
 
 const labelStyle = (color: string) => ({ fontFamily: UI.text.fontFamily, fontSize: `${UI.text.fontPx}px`, color })
 
-export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
+export function createBoard(scene: Scene, opts: { dy: number; line: string; onSell: (refund: number) => void; onMerge?: (card: CardKey, rank: number) => void; onHold?: (unit: Unit | null) => void; name?: (card: CardKey) => string; onSpecialty?: (unit: Unit, done: (spec: 'A' | 'B') => void) => void; keep?: boolean }): Board {
   const { dy } = opts
   // keep(훈련): 병사를 팔거나 배치 구역에서 빼지 못한다. 배울 병사가 없어지면 훈련이 막힌다
   const allowed = (from: Zone, to: Zone, outcome: ReturnType<typeof dropOutcome>) => !(opts.keep && (to === 'sell' || (to === 'bench' && from === 'deploy'))) && dropAllowed(phase, from, to, outcome)
@@ -109,7 +109,7 @@ export function createBoard(scene: Scene, opts: { dy: number; onSell: (refund: n
     for (let c = 0; c < cols; c++) grid(marginX + c * cell, LAYOUT.deployY + r * cell, cell, cell, UI.colors.deployCell, true)
   // 방어선
   gfx.fillStyle(UI.colors.line).fillRect(0, LAYOUT.lineY, LAYOUT.width, LAYOUT.lineH)
-  const lineLabel = label(UI.text.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
+  const lineLabel = label(opts.line, LAYOUT.width / 2, LAYOUT.lineY + LAYOUT.lineH / 2, UI.text.lineLabelColor)
   // 대기석 띠 + 칸 + 판매 칸
   gfx.fillStyle(UI.colors.bench).fillRect(0, LAYOUT.benchY, LAYOUT.width, LAYOUT.benchH)
   const benchTop = LAYOUT.benchY + (LAYOUT.benchH - LAYOUT.benchCell) / 2

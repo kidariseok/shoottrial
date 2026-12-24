@@ -293,6 +293,23 @@ export function bossIntro(scene: Scene, name: string): void {
   title(scene, 'boss', name, y + c.nameDy, c, 1, c.slide)
 }
 
+// 판을 시작할 때: 어두운 띠에 전선 이름과 임무가 떠올랐다 사라진다. 입력은 막지 않는다
+export function frontIntro(scene: Scene, name: string, order: string): void {
+  const c = FX2.front
+  const { width, height } = scene.scale
+  const y = height * c.y
+  const bar = (dy: number, h: number, tint: number) => sprite(scene, 'big', 'px', width / 2, y + dy, c.depth)?.setTint(tint).setDisplaySize(width, h)
+  const parts = [[bar(0, c.bandH, c.bandColor), c.bandAlpha], [bar(-c.bandH / 2, c.lineH, c.lineColor), 1], [bar(c.bandH / 2, c.lineH, c.lineColor), 1]] as const
+  for (const [o, alpha] of parts) {
+    if (!o) continue
+    o.setScrollFactor(0).setAlpha(0)
+    scene.tweens.add({ targets: o, alpha, duration: c.inMs })
+    scene.tweens.add({ targets: o, alpha: 0, delay: c.inMs + c.holdMs, duration: c.outMs, onComplete: () => free(scene, o) })
+  }
+  title(scene, 'front', name, y + c.nameDy, c, 1, -c.slide)
+  title(scene, 'order', order, y + c.orderDy, { ...c, fontPx: c.orderPx, color: c.orderColor }, 1, c.slide)
+}
+
 // 마지막 처치: 빛이 크게 터지고 고리 두 개와 가로 빛줄기, 금빛 조각이 퍼진다
 export function finalBlow(scene: Scene, x: number, y: number): void {
   const c = FX2.final

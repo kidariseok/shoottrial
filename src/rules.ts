@@ -143,8 +143,8 @@ export function scoutLanes(plan: readonly SpawnEvent[]): { type: EnemyType | nul
 }
 
 // 웨이브 출현 계획. wave는 1부터. rand 호출 순서(섞기 -> 항목별 열)가 곧 시드 재현성이다
-export function spawnPlan(wave: number, rand: () => number, defcon1: boolean): SpawnEvent[] {
-  const def = WAVES[wave - 1]
+export function spawnPlan(wave: number, rand: () => number, defcon1: boolean, waves = WAVES): SpawnEvent[] {
+  const def = waves[wave - 1]
   if (!def) return []
   // (1) 단발 목록: 보병, 군견, 강화 군견, RPG병 순으로 이어 붙인다
   const singles: EnemyType[] = [
@@ -436,8 +436,8 @@ export function emptyGas(): number[][] {
 
 // GDD §5.6. 화학탄 일정. 마지막 출현 시각 T의 GAS.at 지점(횟수가 많으면 순환)에 떨어진다
 // rand는 화학탄마다 col -> row 순으로 정확히 두 번 부른다. extra는 ?gas=1 디버그용 추가 횟수
-export function gasPlan(wave: number, plan: SpawnEvent[], rand: () => number, extra = 0): GasDrop[] {
-  const def = WAVES[wave - 1]
+export function gasPlan(wave: number, plan: SpawnEvent[], rand: () => number, extra = 0, waves = WAVES): GasDrop[] {
+  const def = waves[wave - 1]
   if (!def) return []
   const last = plan.reduce((m, e) => Math.max(m, e.t), 0)
   return Array.from({ length: def.gas + extra }, (_, i) => ({

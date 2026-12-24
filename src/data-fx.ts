@@ -209,6 +209,11 @@ export const FX2 = {
     y: 0.5, bandH: 168, bandColor: 0x120d10, bandAlpha: 0.82, stripeH: 22, stripeTint: 0xff7a2e, inMs: 150, holdMs: 560, outMs: 200, slide: 260,
     fontPx: 60, nameDy: 16, color: '#ffffff', stroke: '#3a0f08', strokeW: 8, tagPx: 28, tagDy: 42, tagColor: '#ffb15a', edgeColor: 0xff4a2a, edgeAlpha: 0.38, edgeW: 220,
   },
+  // 판을 시작할 때 한 번: 전선 이름과 임무. 병사 이름과 정찰 보고(60) 위에 뜬다
+  front: {
+    y: 0.36, depth: 60.5, bandH: 190, bandColor: 0x0b1118, bandAlpha: 0.86, lineH: 4, lineColor: 0xffd23a, inMs: 260, holdMs: 1500, outMs: 420, slide: 120,
+    fontPx: 66, nameDy: -22, color: '#ffffff', stroke: '#0b1118', strokeW: 6, orderPx: 34, orderDy: 46, orderColor: '#ffe066',
+  },
   final: {
     y: 0.3, fontPx: 64, color: '#fff3c4', stroke: '#3a2a08', strokeW: 9, inMs: 160, holdMs: 560, outMs: 240, popScale: 1.8, stars: 20, embers: 12,
     glow: { from: 120, to: 620, ms: 420, alpha: 0.95, color: 0xfff0c0 },

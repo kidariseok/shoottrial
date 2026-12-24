@@ -271,7 +271,7 @@ export const UI = {
     stackDone: '최고 계급',
     combo: '연계!', // 밀어 넣기 지뢰 보너스 팝업
     sell: '판매',
-    line: '위병소 방어선',
+    line: '방어선', // 앞에 전선 이름이 붙는다
     pickLeft: '남은 시간', // K9·수류탄 자리를 고르는 동안
     fontPx: 26,
     fontFamily: 'sans-serif',
@@ -282,7 +282,6 @@ export const UI = {
     lineLabelColor: '#2b2b2b', // 노란 방어선 띠 위 라벨(밝은 라벨색은 안 읽힌다)
     bannerPoor: '보급이 부족합니다',
     bannerBenchFull: '대기석이 가득 찼습니다',
-    bannerIntro: '적 침투 — 병력을 배치하라',
     // 첫 판 안내 말풍선(rules.coachId가 고른다)
     coach: {
       buy: { anchor: 'shop', text: '카드를 눌러 병사를 데려오세요' },
@@ -293,7 +292,7 @@ export const UI = {
       cover: { anchor: 'command', text: '여럿이 함께 조준하면 전원 엄폐! 모래주머니도 보수됩니다' },
     },
     bannerFlag: '대규모 적 접근!',
-    bannerFinal: '최종 방어전 · 장갑차', // 뒤에 대수가 붙는다
+    bannerFinal: '최종 방어전 · 장갑차', // 앞에 전선 이름, 뒤에 대수가 붙는다
     bannerDefcon: '데프콘 1 — 칵키드 피스톨',
     bannerUnlock: '새 보직 해금',
     bannerBossDown: '장갑차 격파',
