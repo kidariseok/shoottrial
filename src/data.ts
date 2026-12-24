@@ -813,7 +813,7 @@ export const TRAINING = {
     { no: 4, id: 'go', anchor: 'go', text: '준비 끝. 전투 투입!' },
     { no: 5, id: 'counter', anchor: 'field', text: '붉은 고리가 뜬 적을 누르세요. 사격이 끊깁니다', aims: 1, foes: [['marksman', 3, 1.8]] },
     { no: 6, id: 'cover', anchor: 'command', text: '여럿이 조준할 때는 전원 엄폐!', button: 'cover', aims: 2, foes: [['marksman', 1, 1.8], ['rpg', 2, 1.5], ['marksman', 3, 1.8]] },
-    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
+    { no: 7, id: 'grenade', anchor: 'command', text: '적이 뭉쳤습니다. 수류탄을 누르세요', aim: '적이 뭉친 곳을 누르세요', after: '지휘력은 시간이 지나거나 적을 쓰러뜨리면 찹니다', button: 'grenade', foes: [['infantry', 2, 1.4], ['infantry', 1, 1.8], ['infantry', 3, 1.8], ['infantry', 2, 2.3]] },
     { no: 8, id: 'support', anchor: 'command', text: 'K9 포격을 누르세요. 웨이브마다 한 번 채워집니다', aim: '적이 늘어선 열을 누르세요', button: 'support', foes: [['shield', 2, 1.2], ['infantry', 2, 2.3], ['shield', 2, 3.4]] },
     { no: 9, id: 'line', anchor: 'top', text: '적이 방어선에 닿으면 저지선이 터집니다', after: '저지선 한 칸을 썼습니다. 다섯 칸을 다 쓰면 집니다', foes: [['assault', 3, 4.4]] },
     { no: 10, id: 'down', anchor: 'top', text: '쓰러진 병사는 잠시 뒤 스스로 돌아옵니다', after: '같은 웨이브에 또 쓰러지면 더 오래 걸립니다', foes: [['marksman', 3, 1.8]] },

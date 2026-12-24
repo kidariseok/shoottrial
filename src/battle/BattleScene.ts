@@ -72,6 +72,7 @@ export class BattleScene extends Scene {
   private step = 0
   private bought = 0
   private did = false // 이 단계에서 시킨 일을 했는가
+  private used = false // 이 단계의 수류탄·K9을 쐈다. 떨어진 것을 볼 때까지 did는 아직이다
   private armed = false // 이 단계의 적이 한 번이라도 함께 조준했는가
   private gapLeft = 0 // 다음 단계의 적이 나오기까지
   private trainKey = ''
@@ -142,6 +143,7 @@ export class BattleScene extends Scene {
     this.step = 0
     this.bought = 0
     this.did = false
+    this.used = false
     this.armed = false
     this.gapLeft = 0
     this.trainKey = ''
@@ -605,11 +607,11 @@ export class BattleScene extends Scene {
     this.endAim()
     if (this.inputBlocked() || this.phase !== 'fight' || col < -0.5 || col > LAYOUT.cols - 0.5 || y < 0 || y > GRID.lineY || !this.spend(grenadeCost(this.mods))) return
     this.lobs.push({ col, y, left: COMMAND.grenadeFlight })
+    this.used = true
     const from = this.board.toScreen(col, GRID.lineY)
     const to = this.board.toScreen(col, y)
     lob(this, from.x, from.y, to.x, to.y, COMMAND.grenadeFlight, 'grenade')
     commandFx(this, 'grenade', to.x, to.y)
-    this.did = true
     this.log({ e: 'command', wave: this.wave, kind: 'grenade' })
   }
 
@@ -638,7 +640,7 @@ export class BattleScene extends Scene {
       if (this.focusLeft <= 0 || this.focus.hp <= 0 || this.focus.gone) this.endFocus()
       else this.focusMark?.setPosition(this.focus.view.x, this.focus.view.y)
     }
-    if (this.aiming) {
+    if (this.aiming && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.aimLeft -= dt
       if (this.aimLeft <= 0) this.endAim()
     }
@@ -799,6 +801,7 @@ export class BattleScene extends Scene {
     if (this.inputBlocked() || this.picking <= 0) return
     this.endPick()
     if (col < 0) return
+    this.used = true
     if (this.supportBase > 0) this.supportBase -= 1
     else this.supportExtra -= 1
     const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha)
@@ -831,7 +834,7 @@ export class BattleScene extends Scene {
 
   // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포탄의 낙하를 재고, 때가 되면 차례로 터뜨린다
   private tickSupport(dt: number) {
-    if (this.picking > 0) {
+    if (this.picking > 0 && !this.training) { // 훈련에서는 고를 때까지 기다린다
       this.picking -= dt
       if (this.picking <= 0) this.endPick()
     }
@@ -1150,11 +1153,12 @@ export class BattleScene extends Scene {
   private may(id: TrainingId): boolean {
     if (!this.training) return true
     const step = TRAINING.steps[this.step]
-    return step?.id === id && !this.did && this.gapLeft <= 0 && (!('aims' in step) || this.armed)
+    return step?.id === id && !this.did && !this.used && this.gapLeft <= 0 && (!('aims' in step) || this.armed)
   }
 
   // ?step=N으로 중간부터 열면 앞 단계에서 해 두었을 배치를 만들어 준다
   private dealTraining() {
+    this.command = COMMAND.max
     const past = (id: TrainingId) => this.step > TRAINING.steps.findIndex((s) => s.id === id)
     const [col, row] = TRAINING.place
     const rifle = { card: ROOKIE.card, rank: 1 }
@@ -1179,13 +1183,13 @@ export class BattleScene extends Scene {
   }
 
   private tickTraining(real: number, dt: number) {
-    if (this.phase === 'fight') this.command = COMMAND.max // 지휘력은 채워 준다
     this.drawTrainMarks(real)
     if (this.gapLeft > 0) {
       this.gapLeft -= dt
       if (this.gapLeft > 0) return
       for (const e of this.enemies) e.gone = true
       this.rockets = []
+      this.command = COMMAND.max // 단계마다 지휘력을 채워 준다. 쓴 만큼 줄어드는 것은 그대로 보인다
       this.spawnTraining()
     }
     const step = TRAINING.steps[this.step]!
@@ -1203,6 +1207,7 @@ export class BattleScene extends Scene {
         a.combat.hp = Math.max(a.combat.hp, a.combat.maxHp * TRAINING.guard.floor)
       }
       if ('aims' in step && this.aims() >= step.aims) this.armed = true
+      if (step.id === 'grenade') seen = confirm = this.used && this.lobs.length === 0
       if (step.id === 'line') seen = confirm = this.lineUsed.some(Boolean)
       if (step.id === 'down' && fallen) {
         if (!this.armed) {
@@ -1214,7 +1219,7 @@ export class BattleScene extends Scene {
         }
         seen = confirm = fallen.combat.alive
       }
-      const over = step.id === 'line' ? seen : step.id === 'down' && this.armed
+      const over = step.id === 'line' ? seen : step.id === 'down' ? this.armed : this.used
       if (!over && !this.did && this.strikes.length + this.lobs.length === 0 && !this.enemies.some((e) => e.hp > 0 && !e.gone)) this.spawnTraining()
     }
     const next = nextTraining(this.step, {
@@ -1223,13 +1228,14 @@ export class BattleScene extends Scene {
       rank: Math.max(...units.map((u) => u.unit.rank)),
     })
     if (next !== this.step) return this.enterTraining(next)
-    const waiting = 'aims' in step && !this.armed
+    const waiting = ('aims' in step && !this.armed) || (this.used && !seen) // 쏜 뒤에는 떨어질 때까지 지시를 숨긴다
     this.showTraining(waiting ? '' : trainingText(next, this.aiming !== null || this.picking > 0, seen), confirm)
   }
 
   private enterTraining(next: number) {
     this.step = next
     this.did = false
+    this.used = false
     this.armed = false
     this.showTraining('', false)
     if (next >= TRAINING.steps.length) return this.endTraining(true)
