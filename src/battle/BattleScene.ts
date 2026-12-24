@@ -2,7 +2,7 @@ import { Scene, type GameObjects, type Input } from 'phaser'
 import { TRAINING, COACH, COMMAND, COVER, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { activeBranches, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { defaultSave, leaveTraining, load, save, type Save } from '../save'
 import { RUBBLE, WAVES } from '../stages'
 import * as ui from '../ui/screens'
@@ -529,10 +529,11 @@ export class BattleScene extends Scene {
     return true
   }
 
-  // 누른 자리에서 가장 가까운 적을 집중 사격 표적으로 삼는다
+  // 누른 자리의 적을 집중 사격 표적으로 삼는다. 붉은 고리(조준 중)가 먼저다
   focusAt(col: number, y: number) {
-    const near = this.enemies.filter((e) => e.hp > 0 && !e.gone).map((e) => ({ e, d: dist({ col, y }, e) })).filter((x) => x.d <= COMMAND.focusPick).sort((p, q) => p.d - q.d)[0]
-    if (near) this.focusEnemy(near.e)
+    const foes = this.enemies.filter((e) => e.hp > 0 && !e.gone)
+    const i = pickFocus({ col, y }, foes.map((e) => ({ col: e.col, y: e.y, aiming: !!e.aim })), COMMAND.focusPick)
+    if (i !== null) this.focusEnemy(foes[i]!)
   }
 
   focusEnemy(e: Enemy) {

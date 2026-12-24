@@ -555,6 +555,11 @@ export function colAt(x: number): number {
   return c >= 0 && c < LAYOUT.cols ? c : -1
 }
 
+// 누른 자리에서 집중 사격할 적의 번호. reach칸 안에 조준 중인 적이 있으면 그중 가까운 적, 없으면 가장 가까운 적. 거리가 같으면 앞 번호
+export function pickFocus(at: Pos, foes: readonly (Pos & { aiming: boolean })[], reach: number): number | null {
+  return foes.map((f, i) => ({ i, aiming: f.aiming, d: dist(at, f) })).filter((f) => f.d <= reach).sort((a, b) => Number(b.aiming) - Number(a.aiming) || a.d - b.d)[0]?.i ?? null
+}
+
 // ---- 저지선(docs/V2-DESIGN.md §6.6) ----
 
 // 적이 col 열의 방어선에 닿았을 때 쓰는 저지선의 열. 자기 열이 이미 쓰였으면 가장 가까운 열(거리가 같으면 왼쪽)이 대신한다. 남은 것이 없으면 null
