@@ -44,6 +44,18 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
+  it('v2 적 3종의 4개 동작과 엄폐물 2종이 약속한 크기로 존재한다 (docs/V2-DESIGN.md §10)', () => {
+    const byKey = new Map(ASSET_CONTRACTS.map((c) => [c.key, c]))
+    for (const unit of ['assault', 'shield', 'marksman']) {
+      for (const act of ['walk', 'attack', 'hit', 'down']) {
+        expect(byKey.get(`enemy_${unit}_${act}`)).toMatchObject({ w: 128, h: 128 })
+      }
+    }
+    for (const key of ['cover_sandbag', 'cover_rubble']) {
+      expect(byKey.get(key)).toMatchObject({ w: 128, h: 64, frames: 3, maxFrames: 3 })
+    }
+  })
+
   it('이펙트·판·UI 16종이 모두 존재한다', () => {
     const keys = new Set(ASSET_CONTRACTS.map((c) => c.key))
     const expectedOthers = [
@@ -69,8 +81,8 @@ describe('에셋 계약 표 (docs/ART.md §4)', () => {
     }
   })
 
-  it('총 키 개수가 114개이고 모든 규격(w, h, frames)이 유효하다', () => {
-    expect(ASSET_CONTRACTS.length).toBe(114)
+  it('총 키 개수가 128개이고 모든 규격(w, h, frames)이 유효하다', () => {
+    expect(ASSET_CONTRACTS.length).toBe(128)
     for (const item of ASSET_CONTRACTS) {
       expect(item.w).toBeGreaterThan(0)
       expect(item.h).toBeGreaterThan(0)

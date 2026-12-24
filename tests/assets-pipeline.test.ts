@@ -1,3 +1,4 @@
+import { writeFileSync } from 'node:fs'
 import { describe, it, expect, beforeAll } from 'vitest'
 import { ASSET_CONTRACTS } from '../src/assets'
 import {
@@ -34,7 +35,7 @@ describe('H-102 에셋 파이프라인 및 계약 검사 (scripts/assets.mjs, sc
     generateFixtures(FIXTURES_DIR)
   })
 
-  it('src/assets.ts에서 계약 표 101개 키를 중복·복사 없이 정확히 파싱한다', () => {
+  it('src/assets.ts에서 계약 표의 모든 키를 중복·복사 없이 정확히 파싱한다', () => {
     const parsed = loadAssetContracts(ROOT_DIR)
     expect(parsed.length).toBe(ASSET_CONTRACTS.length)
     for (let i = 0; i < ASSET_CONTRACTS.length; i++) {
@@ -245,6 +246,93 @@ describe('H-103 에셋 받은편지함: 자동 분리 및 자동 축소 5종 테
 
       const maxFrameH = Math.max(...frameHeights)
       expect(Math.abs(maxFrameH - UNIT_TARGET_HEIGHT)).toBeLessThanOrEqual(1)
+    })
+  })
+
+  it('엄폐물(cover_*)은 낮아진 프레임도 바닥에 붙는다 (A-130)', () => {
+    withTempWorkspace((ws) => {
+      // 온전(높이 240)·반파(150)·파괴(60). 가운데 정렬이면 낮은 프레임이 공중에 뜬다
+      ws.writePng(ws.joinPath(ws.inboxDir, 'cover_sandbag.png'), createIrregularThreeSoldierSheet([240, 150, 60]))
+      const res = processAssetKey('cover_sandbag', {
+        rootDir: ROOT_DIR,
+        inboxDir: ws.inboxDir,
+        sourceDir: ws.sourceDir,
+        outAssetsDir: ws.outAssetsDir,
+        ledgerPath: ws.ledgerPath,
+        indexPath: ws.indexPath,
+      })
+      expect([res.frames, res.width, res.height]).toEqual([3, 384, 64])
+      const heights = [0, 1, 2].map((i) => {
+        const bbox = findBoundingBox(sliceSheetFrame(readPngFile(res.outPngPath), i, 128))
+        expect(bbox!.maxY).toBe(63)
+        return bbox!.height
+      })
+      expect(heights[0]).toBeGreaterThan(heights[1]!)
+      expect(heights[1]).toBeGreaterThan(heights[2]!)
+    })
+  })
+
+  it('meta.json의 targetHeight로 기준 높이를 낮추고 nudgeX로 프레임을 옆으로 옮긴다 (A-130)', () => {
+    withTempWorkspace((ws) => {
+      const options = {
+        rootDir: ROOT_DIR,
+        inboxDir: ws.inboxDir,
+        sourceDir: ws.sourceDir,
+        outAssetsDir: ws.outAssetsDir,
+        ledgerPath: ws.ledgerPath,
+        indexPath: ws.indexPath,
+      }
+      const boxesOf = () =>
+        [0, 1, 2].map((i) => findBoundingBox(sliceSheetFrame(readPngFile(ws.joinPath(ws.outAssetsDir, 'enemy_assault_walk.png')), i, 128))!)
+      const dir = ws.joinPath(ws.sourceDir, 'enemy_assault_walk')
+      ws.writePng(ws.joinPath(dir, 'sheet.png'), createIrregularThreeSoldierSheet([240, 240, 240]))
+      processAssetKey('enemy_assault_walk', options)
+      const before = boxesOf()
+      expect(before[0]!.height).toBe(96)
+
+      writeFileSync(ws.joinPath(dir, 'meta.json'), JSON.stringify({ targetHeight: 84 }))
+      processAssetKey('enemy_assault_walk', options)
+      const centered = boxesOf()
+      writeFileSync(ws.joinPath(dir, 'meta.json'), JSON.stringify({ targetHeight: 84, nudgeX: [3, 0, -500] }))
+      processAssetKey('enemy_assault_walk', options)
+      const nudged = boxesOf()
+
+      for (const box of nudged) expect([box.height, box.maxY]).toEqual([84, BASELINE_Y])
+      expect(nudged.map((box) => box.minX)).toEqual([centered[0]!.minX + 3, centered[1]!.minX, 0])
+    })
+  })
+
+  it('meta.json의 despill은 테두리에 밴 자홍만 빼고 안쪽 색과 외곽 크기는 그대로 둔다 (A-130)', () => {
+    withTempWorkspace((ws) => {
+      const options = {
+        rootDir: ROOT_DIR,
+        inboxDir: ws.inboxDir,
+        sourceDir: ws.sourceDir,
+        outAssetsDir: ws.outAssetsDir,
+        ledgerPath: ws.ledgerPath,
+        indexPath: ws.indexPath,
+      }
+      // 사람 모양을 어두운 자홍(110, 40, 100)으로 칠한다. 배경 제거 기준에는 안 걸리는 색이다
+      const sheet = createIrregularThreeSoldierSheet([240, 240, 240])
+      for (let i = 0; i < sheet.data.length; i += 4) {
+        const isBackground = sheet.data[i]! > 200 && sheet.data[i + 1]! < 60 && sheet.data[i + 2]! > 200
+        if (!isBackground) sheet.data.set([110, 40, 100, 255], i)
+      }
+      const dir = ws.joinPath(ws.sourceDir, 'enemy_shield_walk')
+      ws.writePng(ws.joinPath(dir, 'sheet.png'), sheet)
+      const firstFrame = () => sliceSheetFrame(readPngFile(processAssetKey('enemy_shield_walk', options).outPngPath), 0, 128)
+      const plain = firstFrame()
+      writeFileSync(ws.joinPath(dir, 'meta.json'), JSON.stringify({ despill: true }))
+      const cleaned = firstFrame()
+
+      const box = findBoundingBox(plain)!
+      expect(findBoundingBox(cleaned)).toEqual(box)
+      const midX = Math.floor((box.minX + box.maxX) / 2)
+      const midY = Math.floor((box.minY + box.maxY) / 2)
+      const footX = Array.from({ length: 128 }, (_, x) => x).find((x) => getPixel(plain, x, box.maxY).a > 0)!
+      expect(getPixel(plain, footX, box.maxY)).toMatchObject({ r: 110, g: 40, b: 100 })
+      expect(getPixel(cleaned, footX, box.maxY)).toMatchObject({ r: 50, g: 40, b: 40, a: 255 })
+      expect(getPixel(cleaned, midX, midY)).toMatchObject({ r: 110, g: 40, b: 100, a: 255 })
     })
   })
 

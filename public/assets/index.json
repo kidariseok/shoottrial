@@ -95,5 +95,19 @@
   "walk_lee_idle",
   "walk_park_idle",
   "walk_lee_sit",
-  "walk_park_sit"
+  "walk_park_sit",
+  "enemy_assault_walk",
+  "enemy_assault_attack",
+  "enemy_assault_hit",
+  "enemy_assault_down",
+  "enemy_shield_walk",
+  "enemy_shield_attack",
+  "enemy_shield_hit",
+  "enemy_shield_down",
+  "enemy_marksman_walk",
+  "enemy_marksman_attack",
+  "enemy_marksman_hit",
+  "enemy_marksman_down",
+  "cover_sandbag",
+  "cover_rubble"
 ]
