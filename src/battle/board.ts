@@ -5,6 +5,7 @@ import { debug, type DeckItem } from '../debug'
 import { ELITE_FX, GROUNDS, type GroundId } from '../data-fx'
 import { drawBridge, riverMist } from './bridge'
 import { drawHill } from './hill'
+import { drawField } from './field'
 import { createSky, type Sky } from './sky'
 import { addSprite, applyRankArt, bodyCard, syncPlate, hasArt, setupMotion, promoteMotion } from './art'
 import { promoteFx } from './fx'
@@ -35,6 +36,7 @@ export type Board = {
   lock(on: boolean): void
   // 논리 좌표(열, 칸 단위 y: 적 진입 구역 맨 위 = 0) -> 월드 좌표(화면 내림 포함)
   toScreen(col: number, y: number): { x: number; y: number }
+  scroll(p: number): void // 배경을 아래로 p판(0~1)만큼 흘린다
   // 월드 좌표 -> 논리 좌표(toScreen의 반대). 누른 자리를 읽을 때 쓴다
   toCell(x: number, y: number): { col: number; y: number }
   // LAYOUT 기준 y -> 월드 y(화면 내림 포함)
@@ -80,10 +82,16 @@ export function createBoard(scene: Scene, opts: { dy: number; line: string; grou
   // 판 전체를 dy만큼 내린다. HUD 띠(0~hudH)는 이 컨테이너 밖이라 움직이지 않는다
   // 배경 그림이 있으면 판 뒤에 깔고(먼저 만들어 맨 아래), 판 칸 색은 반투명으로 그 위에 남긴다
   const ground = GROUNDS[opts.ground]
-  if (!hasArt(ground.bg) && ground.draw) (opts.ground === 'bridge' ? drawBridge : drawHill)(scene, ground.bg)
+  if (opts.ground === 'fence' || opts.ground === 'buffer') {
+    if (!hasArt(ground.bg)) drawField(scene, ground.bg, opts.ground)
+  } else if (!hasArt(ground.bg) && ground.draw) (opts.ground === 'bridge' ? drawBridge : drawHill)(scene, ground.bg)
   const bg = hasArt(ground.bg) || ground.draw
-  if (bg) scene.add.image(0, 0, ground.bg).setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
-  if (opts.ground === 'bridge') riverMist(scene)
+  // 나아가는 전선은 배경을 이어 붙여 흘린다
+  const land = opts.ground === 'fence' ? scene.add.tileSprite(0, 0, LAYOUT.width, scene.scale.height, ground.bg).setOrigin(0, 0) : null
+  const src = land && scene.textures.get(ground.bg).getSourceImage()
+  if (land && src) land.setTileScale(LAYOUT.width / src.width, scene.scale.height / src.height)
+  else if (bg) scene.add.image(0, 0, ground.bg).setOrigin(0, 0).setDisplaySize(LAYOUT.width, scene.scale.height)
+  if (opts.ground === 'bridge' || opts.ground === 'buffer') riverMist(scene)
   const sky = createSky(scene, ground.sky)
   const layer = scene.add.container(0, dy)
   const gfx = scene.add.graphics().setAlpha(bg ? ground.alpha : 1)
@@ -562,6 +570,7 @@ export function createBoard(scene: Scene, opts: { dy: number; line: string; grou
     move,
     dealDeck,
     toScreen,
+    scroll: (p) => { if (land && src) land.tilePositionY = -p * src.height },
     sky,
     toCell,
     worldY,

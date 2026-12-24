@@ -1083,7 +1083,7 @@ export function result(
 
   const header = document.createElement('div')
   header.className = `modal-header ${r.win ? 'win' : 'lose'}`
-  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? `작전 성공 — ${placeOf(front)} 사수` : `작전 실패 — ${placeOf(front)} 함락`
+  header.textContent = r.gaveUp ? '작전 중단 — 자발적 포기' : r.win ? `작전 성공 — ${stageOf(front).words?.won ?? `${placeOf(front)} 사수`}` : `작전 실패 — ${stageOf(front).words?.lost ?? `${placeOf(front)} 함락`}`
 
   const body = document.createElement('div')
   body.className = 'modal-body'

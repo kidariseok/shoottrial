@@ -1,9 +1,9 @@
 import { Scene, type GameObjects, type Input } from 'phaser'
 import { forecastStrip, type Forecast, guideBottom, hudBottom, scoutStrip } from './scout'
-import { SCOUT, TRAINING, COACH, COMMAND, COVER, ELITE, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, isElite, type EliteKey, CHARACTERS, ECONOMY, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
+import { SCOUT, TRAINING, COACH, COMMAND, COVER, ELITE, RANKS, SUPPRESS, ORDERS, ORDER_WAVES, SQUAD, V2_FX, type Mods, BATTLE, BATTLE_AUDIO, BRANCHES, BRANCH_FX, type Branch, CARD_KEYS, CARDS, isElite, type EliteKey, CHARACTERS, ECONOMY, ADVANCE, POST, SURGE, ENEMIES, ENEMY_GUIDE, FX, GRID, LAYOUT, LOG, REWARD, ROOKIE, RUN, SUPPORT, UI, UNLOCK, type CardKey, type EnemyType } from '../data'
 import { playAmb, playAt, playBgm, playSfx, stopSfx } from '../audio'
 import { createRng, debug } from '../debug'
-import { heavyText, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
+import { chargeAt, marchTo, postAhead, rubbleOf, surgePlan, heavyText, isAir, isHeavy, blizzardSoon, windOf, aceOf, waveNotice, waveReport, activeBranches, behindSandbag, baseFallen, breachLines, coachId, type CoachId, nextTraining, trainingAt, trainingText, type TrainingId, dist, pickFocus, gainCommand, grenadeCost, grenadeDamage, orderMods, rollOrders, motionPhase, artKey, newEnemies, afterRun, guideTip, colAt, defconOf, gasPlan, income, mineTokenPlan, cookSupplyBonus, unitInfoRows, mergeUnlocked, nextRun, nextUnlock, spawnPlan, synergies, signalIntervalMult, supportGrant, supportDamage, supportHit, supportHits, supportRefill, type SupportSource, type FlowPhase, type GasDrop, type LogEvent, type RunResult, type SpawnEvent } from '../rules'
 import { awardMedals, eliteOf, frontOf, levelOf, proveElite, recordHeld } from '../career'
 import { CAREER, FRONTS, LEVELS } from '../data-career'
 import { medalsEarned } from '../medals'
@@ -15,12 +15,13 @@ import { armGas, clearGas, createGas, tickGas, type Gas } from './gas'
 import { createBoard, deployIndex, type Board, type Unit } from './board'
 import { drawLog } from './log'
 import { foeArt, reveal } from './foes'
+import { createLand, heliShadows, inOut, stepUp, sunrise, type Land } from './advance'
 import { commanderDown, counter, dropAim, hurtEnemy, removeEnemy, spawnEnemy, suppress, tickEnemies, tickMines, tickRockets, type Enemy, type Rocket } from './enemies'
-import { blastCovers, buildSandbag, createCovers, layRubble, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
+import { blastCovers, buildSandbag, createCovers, layRubble, leaveSandbags, patchCovers, reinforce, sandbags, settleCovers, type Covers } from './cover'
 import { gunDust, bossIntro, commandFx, finalBlow, frontIntro, weather, howitzer, lob, scorch, streak } from './fx-v2'
 import { ELITE_FX, GROUNDS } from '../data-fx'
 import { lowFpsStreak } from './budget'
-import { colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
+import { burst, colBand, explosion, fall, promoteFx, hitStop, isLowFx, laneFlash, lineBreach, resetStop, setFxOptions, setLowFx, shake, stopping } from './fx'
 import { orderNow } from '../orders'
 import { loadRuns, readKey, removeKey, saveRun } from './persist'
 import { buyCard, createShop, refill, toOffers, useAdReroll, useAdSupply, type Shop } from './shop'
@@ -30,7 +31,7 @@ import { clearAlliedActions, branchesOf, collectAllies, endWave, hunker, powerOf
 // ponytail: 같은 시드로 재시작해도 판마다 다른 시퀀스. 디버그에서 두 번째 판을 재현하려면 페이지를 새로 연다
 let runsThisPage = 0
 
-type Strike = { col: number; left: number; damage: number; line: GameObjects.Rectangle; sent: number; landed: number; kills: number; gun?: Ally } // gun: 정예 K9 자주포반이 스스로 쏜 포격
+type Strike = { col: number; left: number; damage: number; line: GameObjects.Rectangle; sent: number; landed: number; kills: number; gun?: Ally; aid?: true } // gun: 정예 K9 자주포반이 스스로 쏜 포격, aid: 완충지대의 지원군이 쏘는 포격
 
 export class BattleScene extends Scene {
   // 헤드리스 검증이 읽으므로 모두 public
@@ -104,6 +105,16 @@ export class BattleScene extends Scene {
   public ordering = false // 작전 카드를 고르는 중(전투 시간 정지)
   private orderRand!: () => number
   private fireRand!: () => number
+  // T-147 나아가는 싸움. 보상·돌격·총공세
+  private land: Land | null = null
+  private march = 0 // 다음 땅으로 나아가는 장면이 남은 실제 초
+  public freeBags = 0 // 공짜로 세울 수 있는 모래주머니
+  public charging = false // 초소만 남아 전원 돌격 중
+  private siege = 0 // 우리 포탄이 초소에 떨어지기까지
+  private shelled = false // 그 포탄을 이미 날렸는가
+  public surge = 0 // 이어진 총공세의 번호(0: 첫 파도)
+  public surgeAt = 0 // 지금 파도가 시작된 전투 시각
+  private surgeRand!: () => number
   private showWin: (() => void) | null = null // 이긴 전장을 잠깐 보여 준 뒤 결과 창을 연다
   private winLeft = 0
   private noticeAt = 0 // 이 시각(전투 초)부터 끝 알림을 다시 띄운다
@@ -200,6 +211,12 @@ export class BattleScene extends Scene {
     this.supportBase = 0
     this.supportExtra = Number(sup) || 0 // ?support=N: 채우지 않고 N회로 시작한다
     this.rockets = []
+    this.land = null
+    this.march = 0
+    this.freeBags = 0
+    this.charging = false
+    this.surge = 0
+    this.surgeAt = 0
     this.command = COMMAND.start
     this.coaching = null
     this.guideLeft = 0
@@ -318,6 +335,7 @@ export class BattleScene extends Scene {
     this.gasRand = createRng(base + RUN.gasSeed)
     this.orderRand = createRng(base + RUN.orderSeed)
     this.fireRand = createRng(base + RUN.fireSeed)
+    this.surgeRand = createRng(base + RUN.surgeSeed)
     // ponytail: 게이트 때 debug.ts로 옮긴다
     this.gasExtra = Number(new URLSearchParams(location.search).get('gas') ?? 0) || 0
     this.store = createShop(base + 2)
@@ -372,7 +390,7 @@ export class BattleScene extends Scene {
     this.board = createBoard(this, {
       dy,
       ground: this.stage.ground,
-      line: `${FRONTS[this.front]!.name} ${UI.text.line}`,
+      line: this.stage.words?.line ?? `${FRONTS[this.front]!.name} ${UI.text.line}`,
       keep: this.training,
       name: (card) => card === 'rifle' ? sv.name || ROOKIE.name : CHARACTERS[card].name,
       onSpecialty: (unit, done) => this.chooseSpecialty(unit, done),
@@ -392,6 +410,7 @@ export class BattleScene extends Scene {
     })
     weather(this, this.stage.weather)
     this.covers = createCovers(this, this.board, GROUNDS[this.stage.ground].cover) // 카드보다 먼저 만들어 모래주머니가 카드 뒤에 깔린다
+    if (this.stage.waves.some((w) => w.post > 0)) this.land = createLand(this, this.board)
     for (const [col, row] of COVER.start) buildSandbag(this.covers, col, row, this.mods)
     // 신병을 먼저 놓아야 디버그 덱이 같은 칸을 차지하지 않는다
     this.board.place('deploy', deployIndex(ROOKIE.col, ROOKIE.row), { card: ROOKIE.card, rank: 1, name: sv.name || ROOKIE.name })
@@ -420,6 +439,7 @@ export class BattleScene extends Scene {
     })
     this.input.on('pointerdown', (p: Input.Pointer) => {
       if (this.inputBlocked()) return
+      if (this.march > 0) return this.arrive()
       if (this.picking > 0) return this.pickColumn(colAt(p.worldX))
       const at = this.board.toCell(p.worldX, p.worldY)
       if (this.aiming === 'grenade') return this.throwGrenade(at.col, at.y)
@@ -536,6 +556,8 @@ export class BattleScene extends Scene {
     this.waveRewarded = false
     this.dealMines()
     this.board.sky.set(this.wave)
+    if (this.land) this.land.post(postAhead(this.stage, this.wave) ? 'stand' : 'none')
+    if (this.stage.legs) layRubble(this.covers, rubbleOf(this.stage, this.wave))
     this.prepLeft = this.wave === 1 ? BATTLE.prepFirst : BATTLE.prepNext
     if (this.training) {
       this.store.offers = [...TRAINING.offers]
@@ -750,15 +772,16 @@ export class BattleScene extends Scene {
 
   buildCover() {
     if (this.inputBlocked() || this.phase !== 'prep') return
-    if (this.supply < COVER.buildCost) return ui.banner(UI.text.bannerPoor, 'info')
+    if (this.supply < this.bagCost) return ui.banner(UI.text.bannerPoor, 'info')
     this.aimAt('build')
   }
 
   build(col: number, row: number): boolean {
     this.endAim()
-    if (this.inputBlocked() || this.phase !== 'prep' || this.supply < COVER.buildCost || !buildSandbag(this.covers, col, row, this.mods)) return false
+    if (this.inputBlocked() || this.phase !== 'prep' || this.supply < this.bagCost || !buildSandbag(this.covers, col, row, this.mods)) return false
     playAt(BATTLE_AUDIO.build, col)
-    this.supply -= COVER.buildCost
+    this.supply -= this.bagCost
+    this.freeBags = Math.max(0, this.freeBags - 1)
     this.log({ e: 'command', wave: this.wave, kind: 'build' })
     this.syncShop()
     return true
@@ -836,7 +859,7 @@ export class BattleScene extends Scene {
     this.board.setPhase('fight')
     this.board.setTokens(0, false) // 쓰지 않은 토큰은 사라지고 묻힌 지뢰는 남는다
     this.endAim()
-    layRubble(this.covers, this.stage.rubble)
+    layRubble(this.covers, rubbleOf(this.stage, this.wave))
     startWave(collectAllies(this.board), this.mods)
     this.killTimes = []
     this.gasDrops = this.training ? [] : gasPlan(this.wave, this.plan, this.gasRand, this.gasExtra, this.stage.waves)
@@ -849,14 +872,141 @@ export class BattleScene extends Scene {
     this.noticeText = ''
     this.bossDowns = 0
     this.tankDowns = 0
+    this.charging = false
+    this.surge = 0
+    this.surgeAt = 0
     if (this.wave === BATTLE.defcon1From && !this.stage.waves[this.wave - 1]?.flag) {
       ui.banner(UI.text.bannerDefcon, 'defcon') // 사이렌은 배너가 낸다. 웨이브 시작 소리와 겹치지 않게 하나만
       shake(this, 'heavy')
     } else {
       playSfx(BATTLE_AUDIO.waveStart)
-      if (this.stage.waves[this.wave - 1]?.flag) ui.banner(this.wave === this.stage.waves.length ? `${FRONTS[this.front]!.name} ${UI.text.bannerFinal} · ${heavyText(this.plan.map((ev) => ev.type))}` : UI.text.bannerFlag, 'flag')
+      if (this.stage.waves[this.wave - 1]?.flag) ui.banner(this.wave === this.stage.waves.length ? `${this.lastStand()} · ${heavyText(this.plan.map((ev) => ev.type))}` : UI.text.bannerFlag, 'flag')
     }
     this.syncShop()
+  }
+
+  // 마지막 웨이브의 이름
+  private lastStand(): string {
+    const { legs, surges } = this.stage
+    if (surges) return `${SURGE.text} ${this.surge + 1}/${surges.length + 1}`
+    return legs?.at(-1)?.name ?? `${FRONTS[this.front]!.name} ${UI.text.bannerFinal}`
+  }
+
+  // ---- T-147 나아가는 싸움 ----
+
+  // 초소만 남으면 전원 돌격. 우리 포탄이 초소를 조금씩 깎아, 쏠 병사가 없어도 언젠가는 무너진다
+  private tickCharge(dt: number) {
+    const post = chargeAt(this.enemies, this.nextIdx >= this.plan.length)
+    if (!post) return
+    if (!this.charging) {
+      this.charging = true
+      this.siege = POST.siege.first
+      this.shelled = false
+      this.noticeAt = this.clock + FX.noticeHoldSec
+      this.noticeText = ''
+      ui.banner(POST.banner, 'flag')
+      playSfx(BATTLE_AUDIO.waveStart)
+    }
+    this.siege -= dt
+    const { x, y } = post.view
+    if (!this.shelled && this.siege <= SUPPORT.flight) {
+      this.shelled = true
+      howitzer(this, x, y, Math.max(0, this.siege))
+    }
+    if (this.siege > 0) return
+    this.siege = POST.siege.every
+    this.shelled = false
+    playAt(BATTLE_AUDIO.explosion, post.col)
+    explosion(this, x, y)
+    shake(this, 'light')
+    hurtEnemy(this, post, post.maxHp * POST.siege.share)
+  }
+
+  // 초소를 부쉈다: 무너진 초소 위로 우리 깃발이 오른다
+  private capture(e: Enemy) {
+    this.land?.post('ruin')
+    explosion(this, e.view.x, e.view.y)
+    shake(this, 'heavy')
+    hitStop()
+    playAt(BATTLE_AUDIO.bossDown, e.col)
+    playSfx(BATTLE_AUDIO.merge)
+    removeEnemy(e)
+  }
+
+  // 다음 땅으로. 병사는 자리를 지키고 땅이 아래로 흐른다. 모래주머니는 두고 온다
+  private startMarch() {
+    const leg = marchTo(this.stage, this.wave)!
+    this.march = ADVANCE.sec
+    playSfx(BATTLE_AUDIO.waveStart)
+    this.board.sky.set(this.wave)
+    layRubble(this.covers, leg.rubble)
+    this.land?.post(postAhead(this.stage, this.wave) ? 'stand' : 'none', true)
+    this.tickMarch(0)
+    ui.banner(`${leg.name}으로 ${ADVANCE.to}${leg.reward ? ` · ${ADVANCE.reward[leg.reward].text}` : ''}`, 'info')
+  }
+
+  private tickMarch(real: number) {
+    this.march -= real
+    if (this.march <= 0) return this.arrive()
+    const sec = ADVANCE.sec - this.march
+    const p = inOut(sec / ADVANCE.sec)
+    const h = this.scale.height
+    this.land?.scroll(p)
+    this.covers.back.setY(p * h).setAlpha(1 - p)
+    this.covers.front.setY((p - 1) * h)
+    stepUp(this, this.board.deployed().map((d) => d.view), sec, false)
+  }
+
+  private arrive() {
+    this.march = 0
+    this.land?.scroll(1, true)
+    stepUp(this, this.board.deployed().map((d) => d.view), 0, true)
+    this.covers.back.setY(0).setAlpha(1)
+    this.covers.front.setY(0)
+    leaveSandbags(this.covers)
+    const { reward } = marchTo(this.stage, this.wave)!
+    const got = reward && ADVANCE.reward[reward]
+    this.freeBags += got?.bags ?? 0
+    this.supportExtra += got?.support ?? 0
+    this.supply += got?.supply ?? 0
+    this.startPrep()
+  }
+
+  private get bagCost(): number {
+    return this.freeBags > 0 ? 0 : COVER.buildCost
+  }
+
+  // 마지막 총공세: 준비 없이 다음 파도가 온다. 마지막 파도에는 지원군이 함께 온다
+  private nextSurge(): boolean {
+    const def = this.stage.surges?.[this.surge]
+    if (!def || this.wave !== this.stage.waves.length) return false
+    this.surge += 1
+    this.surgeAt = this.clock
+    const late = surgePlan(def, this.surgeRand, this.clock + SURGE.gap)
+    this.plan = [...this.plan, ...late]
+    this.noticeAt = this.clock + FX.noticeHoldSec
+    this.noticeText = ''
+    playSfx(BATTLE_AUDIO.waveStart)
+    if (this.surge < this.stage.surges!.length) ui.banner(`${this.lastStand()} · ${heavyText(late.map((ev) => ev.type))}`, 'flag')
+    else this.reinforce()
+    return true
+  }
+
+  // 지원군: 모두 일어나 체력을 되찾고, 헬기가 지나간 뒤 다섯 열에 포격이 쏟아진다. 하늘이 밝아지기 시작한다
+  private reinforce() {
+    ui.banner(SURGE.aid, 'flag')
+    playSfx(BATTLE_AUDIO.supportCall)
+    playSfx(BATTLE_AUDIO.gust)
+    const allies = collectAllies(this.board)
+    endWave(allies)
+    startWave(allies, this.mods)
+    for (const a of allies) burst(this, 'star', a.view.x, a.view.y)
+    heliShadows(this)
+    this.board.sky.set(this.stage.waves.length + 1)
+    for (const at of SURGE.volleys) SURGE.cols.forEach((col, k) => {
+      const line = colBand(this, this.board.toScreen(col, 0).x, this.board.worldY(LAYOUT.entryY), this.board.worldY(LAYOUT.lineY), UI.fx.supportLineW, UI.colors.supportWarn, UI.fx.supportLineAlpha * SURGE.line)
+      this.strikes.push({ col, left: at + k * SURGE.step, damage: supportDamage([], this.wave) * SURGE.damage, line, sent: 0, landed: 0, kills: 0, aid: true })
+    })
   }
 
   // 상점 패널. 값이 바뀔 때만 ui.shop을 부른다(부를 때마다 5칸을 새로 그린다)
@@ -1039,7 +1189,7 @@ export class BattleScene extends Scene {
   private endStrike(s: Strike) {
     s.line.destroy()
     stopSfx(s)
-    if (s.landed > 0 && !s.gun) this.log({ e: 'fire_support', wave: this.wave, col: s.col, kills: s.kills })
+    if (s.landed > 0 && !s.gun && !s.aid) this.log({ e: 'fire_support', wave: this.wave, col: s.col, kills: s.kills })
   }
 
   // dt는 배속·일시정지가 반영된 값. 고르기 제한과 포탄의 낙하를 재고, 때가 되면 차례로 터뜨린다
@@ -1051,9 +1201,10 @@ export class BattleScene extends Scene {
     }
     this.strikes = this.strikes.filter((s) => {
       s.left -= dt
+      if (s.aid) s.line.setVisible(s.left < SUPPORT.delay)
       const due = (k: number) => s.left + k * SUPPORT.gap // k번째 포탄이 떨어지기까지
       while (s.sent < SUPPORT.at.length && due(s.sent) <= SUPPORT.flight) {
-        const p = this.board.toScreen(s.col, SUPPORT.at[s.sent]!)
+        const p = this.board.toScreen(s.col, (s.aid ? SURGE.at : SUPPORT.at)[s.sent]!)
         if (s.gun) this.gunFire(s.gun)
         howitzer(this, p.x, p.y, Math.max(0, due(s.sent)), s.gun && { x: s.gun.view.x, y: s.gun.view.y - ELITE_FX.k9.muzzleDy })
         s.sent += 1
@@ -1067,7 +1218,7 @@ export class BattleScene extends Scene {
 
   // K9 포탄 한 발. 처치 수는 기존 정리 단계가 센다
   private landShell(s: Strike) {
-    const y = SUPPORT.at[s.landed]!
+    const y = (s.aid ? SURGE.at : SUPPORT.at)[s.landed]!
     const p = this.board.toScreen(s.col, y)
     s.landed += 1
     if (this.trainingId === 'support' && !s.gun) this.did = true
@@ -1079,8 +1230,8 @@ export class BattleScene extends Scene {
     }
     explosion(this, p.x, p.y)
     scorch(this, p.x, p.y, SUPPORT.radius * LAYOUT.cell)
-    shake(this, s.gun ? 'light' : 'heavy')
-    if (s.landed === 1 && !s.gun) hitStop() // 멈칫은 포격 한 번에 한 번
+    shake(this, s.gun || s.aid ? 'light' : 'heavy')
+    if (s.landed === 1 && !s.gun && !s.aid) hitStop() // 멈칫은 포격 한 번에 한 번
   }
 
   startSettle() {
@@ -1100,7 +1251,8 @@ export class BattleScene extends Scene {
     // 이자는 정산 시점 보급 기준. 마지막 웨이브 승리는 이 함수를 거치지 않는다
     this.supply += income({ supply: this.supply, flag: this.stage.waves[this.wave - 1]?.flag ?? false, early: false }) + this.mods.income
     const lost = this.runEvents.filter((ev) => ev.e === 'line_lost' && ev.wave === this.wave).length
-    if (!this.training) ui.banner(waveReport({ wave: this.wave, kills: this.kills - this.killsBefore, lost, bosses: this.bossDowns, tanks: this.tankDowns, supply: this.supply - before }), 'info')
+    if (this.stage.waves[this.wave - 1]?.post) ui.banner(POST.down, 'info')
+    else if (!this.training) ui.banner(waveReport({ wave: this.wave, kills: this.kills - this.killsBefore, lost, bosses: this.bossDowns, tanks: this.tankDowns, supply: this.supply - before }), 'info')
     this.syncShop()
   }
 
@@ -1141,6 +1293,7 @@ export class BattleScene extends Scene {
     }
     if (this.result) return // 마지막 처치의 쓰러짐·페이드는 결과 화면에서도 끝낸다
     this.wallSec += real
+    this.land?.tick(real)
     // 프레임 속도가 오래 낮으면 연출을 절반으로 낮춘다(휴대폰 대비). 시작 직후의 로딩 끊김은 세지 않는다
     this.lowFpsSec = this.wallSec > FX.autoLowGraceSec ? lowFpsStreak(this.lowFpsSec, this.game.loop.actualFps, real, FX.autoLowFps) : 0
     if (this.lowFpsSec >= FX.autoLowSec && !isLowFx()) setLowFx(true)
@@ -1155,10 +1308,15 @@ export class BattleScene extends Scene {
         this.fightTick(dt)
         break
       case 'settle':
+        if (this.march > 0) {
+          this.tickMarch(real)
+          break
+        }
         this.settleLeft -= dt
         if (this.settleLeft <= 0) {
           this.wave += 1
-          this.startPrep()
+          if (marchTo(this.stage, this.wave)) this.startMarch()
+          else this.startPrep()
         }
         break
     }
@@ -1173,13 +1331,15 @@ export class BattleScene extends Scene {
     this.clock += dt
     for (let ev = this.plan[this.nextIdx]; ev && ev.t <= this.clock; ev = this.plan[this.nextIdx]) {
       this.enemies.push(spawnEnemy(this, this.board, ev, this.wave))
-      if (isHeavy(ev.type)) {
+      if (ev.type === 'post') this.land?.post('none') // 서 있던 초소가 적이 된다
+      else if (isHeavy(ev.type)) {
         bossIntro(this, ENEMIES[ev.type].name)
         playAt(BATTLE_AUDIO.bossEnter, ev.col)
       }
       this.spawned.push(ev)
       this.nextIdx += 1
     }
+    if (this.land) this.tickCharge(dt)
     // 2. 아군 수집(매 틱 새로)
     const allies = collectAllies(this.board)
     // 3. 적 행동, 방어선 도달 처리
@@ -1195,7 +1355,7 @@ export class BattleScene extends Scene {
     for (const { col, line } of breachLines(this.lineUsed, through.map((e) => e.col))) this.sweepLine(col, line, through.find((e) => e.col === col)?.type)
     this.tickCommands(dt, branches)
     tickGas({ scene: this, board: this.board, gas: this.gas, allies, wave: this.wave, log: (ev) => this.log(ev) }, this.clock, dt)
-    tickAllies({ scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand, wind, rockets: this.rockets, strike: (col, damage, gun) => this.autoStrike(col, damage, gun) }, dt)
+    tickAllies({ charge: this.charging ? this.enemies.find((e) => e.type === 'post' && e.hp > 0) : null, scene: this, board: this.board, enemies: this.enemies, allies, defcon1: defconOf(this.wave) === 1, gas: this.gas.cells, clock: this.clock, wave: this.wave, covers: this.covers, focus: this.focus, mods: this.mods, rand: this.fireRand, wind, rockets: this.rockets, strike: (col, damage, gun) => this.autoStrike(col, damage, gun) }, dt)
     // 지뢰: 아군 사격 뒤, 정리 전(터진 지뢰의 사망도 같은 틱 정리가 센다)
     tickMines({ scene: this, board: this.board, enemies: this.enemies, clock: this.clock, wave: this.wave, mods: this.mods, log: (ev) => this.log(ev) })
     this.tickSupport(dt)
@@ -1215,9 +1375,13 @@ export class BattleScene extends Scene {
         this.killTimes = [...this.killTimes.filter((s) => this.clock - s <= FX.streakSec), this.clock]
         if (this.killTimes.length >= FX.streakMin) streak(this, this.killTimes.length)
         dropAim(e)
-        if (!this.training && this.nextIdx >= this.plan.length && this.enemies.every((o) => o === e || o.gone || o.hp <= 0)) finalBlow(this, e.view.x, e.view.y)
+        if (!this.training && this.nextIdx >= this.plan.length && this.surge >= (this.wave === this.stage.waves.length ? this.stage.surges?.length ?? 0 : 0) && this.enemies.every((o) => o === e || o.gone || o.hp <= 0)) finalBlow(this, e.view.x, e.view.y)
         if (e.vuln > 0) this.vulnKills += 1
         if (e.type === 'commander') commanderDown(this, this.enemies, e)
+        if (e.type === 'post') {
+          this.capture(e)
+          return false
+        }
         if (isHeavy(e.type)) {
           if (e.type === 'tank') this.tankDowns += 1
           else this.bossDowns += 1
@@ -1242,11 +1406,17 @@ export class BattleScene extends Scene {
     // 5. 종료 판정
     if (baseFallen(this.lineUsed)) this.onBaseDown()
     else if (this.nextIdx >= this.plan.length && this.enemies.length === 0) {
+      if (this.nextSurge()) return
       if (this.wave === this.stage.waves.length) {
         this.clearWave()
         this.finish(true)
       } else this.startSettle()
-    } else this.tickNotice(allies)
+    } else if (!this.charging) this.tickNotice(allies)
+    // 마지막 파도의 적이 반 넘게 쓰러지면 동이 튼다
+    if (this.stage.surges && this.surge === this.stage.surges.length && !this.result) {
+      const late = this.plan.filter((ev) => ev.t > this.surgeAt).length
+      if (late > 0 && (this.plan.length - this.nextIdx + this.enemies.length) / late < 0.5) this.board.sky.set(this.stage.waves.length + 2)
+    }
   }
 
   // 웨이브의 끝: 모두 부상이면 가장 빠른 복귀까지 남은 초, 적이 다 나온 뒤에는 남은 적 수. 바뀌면 바로, 그대로면 배너가 꺼지기 전에 다시 띄운다
@@ -1265,7 +1435,7 @@ export class BattleScene extends Scene {
   // 저지선 하나가 터져 col 열의 적을 모두 쓸어낸다. line은 쓴 저지선의 열(rules.breachLines)
   private sweepLine(col: number, line: number, type?: EnemyType) {
     for (const o of this.enemies) {
-      if (o.col !== col || o.gone || o.hp <= 0) continue
+      if (o.col !== col || o.gone || o.hp <= 0 || o.type === 'post') continue
       o.gone = true
       removeEnemy(o)
     }
@@ -1330,7 +1500,8 @@ export class BattleScene extends Scene {
     this.result = win ? 'win' : 'lose'
     this.setForecast(null)
     if (win) {
-      this.board.sky.set(this.stage.waves.length + 1)
+      this.board.sky.set(Infinity) // 그 전선의 마지막 하늘
+      if (this.stage.surges) sunrise(this)
       weather(this, 'none') // 이긴 아침에는 갠다
     }
     this.syncLock()
@@ -1372,7 +1543,7 @@ export class BattleScene extends Scene {
       },
     )
     if (!win) return show()
-    this.winLeft = FX.winHoldSec
+    this.winLeft = this.stage.surges ? SURGE.winHoldSec : FX.winHoldSec
     this.showWin = show
   }
 
@@ -1622,7 +1793,7 @@ export class BattleScene extends Scene {
       focusCooldown: Math.ceil(this.focusCd),
       grenadeCost: grenadeCost(this.mods),
       coverCost: COMMAND.coverCost,
-      buildCost: COVER.buildCost,
+      buildCost: this.bagCost,
       aiming: this.picking > 0 ? 'support' : this.aiming,
       training: this.training ? { no: TRAINING.steps[this.step]?.no ?? 0, of: TRAINING.steps.at(-1)!.no } : undefined,
       orders: this.orders.map((id) => ({ id, name: ORDERS[id]?.name ?? id, tier: ORDERS[id]?.tier ?? 1 })),
