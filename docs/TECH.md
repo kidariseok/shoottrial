@@ -99,6 +99,13 @@ shoottrial/
 | AdMob 보상형 광고 이벤트 이름, 테스트 광고 ID | ❓ | R-101 |
 | 백버튼 이벤트, 앱 백그라운드·복귀 이벤트 | ❓ | R-101 |
 
+### 4.1 시작 화면 (2026-12-30, 시뮬레이터와 가상 폰에서 확인)
+
+- **아이폰은 시작 화면 그림이 25MB(가로×세로×4)를 넘으면 그리지 않고 검은 화면을 띄운다.** Capacitor가 기본으로 넣는 2732×2732가 여기에 걸려, 2026-12-30까지는 기본 그림도 나오지 않았다. 지금은 2048×2048 한 장(`LaunchFace.imageset`)이다. 오류는 시뮬레이터에서 `log show --predicate 'process == "splashboardd"'`로만 보인다.
+- 덮어 깔 때 시스템(`splashboardd`)이 옛 앱의 그림 목록을 붙들고 있으면 얼굴 없이 바탕색만 저장되고, 껐다 켜도 그대로다. 껐다 켠 **다음 다시 깔면** 나온다. 폰에 깔기 전에 `devicectl device info processes`로 그 프로그램이 없는지 본다.
+- `capacitor.config.ts`의 `backgroundColor`를 정하지 않으면 웹뷰가 흰색이라 시작 화면과 게임 사이에 흰 화면이 낀다. `index.html`의 바탕색, 시작 화면 가장자리 색과 셋을 같게 둔다.
+- 안드로이드는 테마의 `windowSplashScreenBackground`와 `windowSplashScreenAnimatedIcon`(288dp, 내용은 지름 192dp 동그라미 안)을 쓴다. 정하지 않으면 기본 로봇 그림이 나온다.
+
 ## 5. 세이브
 
 ```ts
